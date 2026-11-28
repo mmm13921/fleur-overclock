@@ -1,0 +1,129 @@
+name: MDM Modem Resume Test
+run-name: MDM MODEM TEST #${{ github.run_number }}
+on:
+  push:
+    branches:
+      - MDM
+    paths:
+      - '.github/workflows/build-mdm-test.yml'
+      - 'scripts/build_kernel.sh'
+      - 'scripts/apply_modem_pm_compat.py'
+      - 'patches/modem/**'
+      - 'docs/modem-resume-comparison.md'
+      - 'scripts/modem_runtime_check.sh'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mdm-modem-test-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build-mdm:
+    name: Build Fleux V12 with MDM resume candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      SOURCE_REF: v12
+      BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
+      BUILD_LABEL: MEYS-MDM
+    steps:
+      - name: Check out MDM branch
+        uses: actions/checkout@v4
+      - name: Validate patcher and diagnostic script
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash -n scripts/build_kernel.sh
+          sh -n scripts/modem_runtime_check.sh
+          python3 -m py_compile scripts/apply_modem_pm_compat.py
+          cmp -s scripts/apply_modem_pm_compat.py patches/modem/apply_modem_pm_compat.py
+          grep -Fq 'MD_STATE is diagnostic-only' scripts/apply_modem_pm_compat.py
+          ! grep -Fq 'md_state != READY' scripts/apply_modem_pm_compat.py
+          grep -Fq '"MEYS-MDM"' scripts/build_kernel.sh
+          mkdir -p artifacts
+          required=(
+            apply_official_419191_fs_mount.py apply_f2fs_projectid_compat.py
+            apply_modem_pm_compat.py apply_fuse_passthrough_coherency.py
+            0001-eevdf-core-618.py apply_eevdf_legacy_cleanup.py
+            apply_scheduler_modes.py apply_walt_mt6781.py apply_hmp_mt6781.py
+            apply_walt_controls_mt6781.py apply_waltgov_mt6781.py
+            apply_capacity_margin_1.py apply_capacity_margin_stock.py
+            apply_schedutil_static_capacity.py apply_schedutil_capacity_frequency.py
+            patch_dbs_sampling_rate.py apply_tunable_limits.py
+            audit_conservative_governor.py configure_cgroup_v2.sh configure_hyperos_fs.sh
+          )
+          for item in "${required[@]}"; do
+            grep -Fq "$item" scripts/build_kernel.sh || { echo "Missing preserved layer: $item" >&2; exit 1; }
+            echo "PASS: $item"
+          done | tee artifacts/preserved-layers-audit.txt
+          echo 'result=PASS' >> artifacts/preserved-layers-audit.txt
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 python3-pip dwarves zip unzip
+      - name: Install checksum-verified Android Clang r563880c
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/clang-r563880c"
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL "https://github.com/SA9990/Toolchain/releases/download/clang-r563880c/clang-r563880c.tar.gz" -o "$RUNNER_TEMP/clang-r563880c.tar.gz"
+          echo "57b456636aa9c3f5e159bc1dd6eddd7c6de654281cad84376e408a5d35f91bab  $RUNNER_TEMP/clang-r563880c.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/clang-r563880c.tar.gz" -C "$RUNNER_TEMP/clang-r563880c"
+          test -x "$RUNNER_TEMP/clang-r563880c/bin/clang"
+          echo "$RUNNER_TEMP/clang-r563880c/bin" >> "$GITHUB_PATH"
+          echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
+      - name: Build Fleux V12
+        run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
+      - name: Package MDM AnyKernel3 test ZIP
+        env:
+          AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+        run: |
+          set -Eeuo pipefail
+          AK_DIR="$RUNNER_TEMP/AnyKernel3"
+          mkdir -p "$AK_DIR"
+          git -C "$AK_DIR" init
+          git -C "$AK_DIR" remote add origin https://github.com/osm0sis/AnyKernel3.git
+          git -C "$AK_DIR" fetch --depth=1 origin "$AK3_COMMIT"
+          git -C "$AK_DIR" checkout --detach FETCH_HEAD
+          rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
+          cp scripts/anykernel_meys_v12_stability.sh "$AK_DIR/anykernel.sh"
+          cp scripts/walt_runtime_check.sh artifacts/walt_runtime_check.sh
+          cp scripts/modem_runtime_check.sh artifacts/modem_runtime_check.sh
+          cp artifacts/walt_runtime_check.sh artifacts/modem_runtime_check.sh "$AK_DIR/"
+          cp README.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md "$AK_DIR/"
+          cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/preserved-layers-audit.txt "$AK_DIR/"
+          cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt "$AK_DIR/"
+          (
+            cd "$AK_DIR"
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/MDM-AnyKernel3.zip" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt preserved-layers-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt
+          )
+          unzip -t "$GITHUB_WORKSPACE/artifacts/MDM-AnyKernel3.zip"
+          sha256sum "$GITHUB_WORKSPACE/artifacts/MDM-AnyKernel3.zip" | tee artifacts/MDM-SHA256.txt
+      - name: Publish MDM test prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mdm-test-${{ github.run_number }}
+          name: MDM TEST #${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            Experimental MDM branch test kernel for Redmi Note 11S 4G / fleur / MT6781.
+            The candidate keeps DPMAIF-state gating, adds NULL-safe syscore callbacks, and records modem FSM state without using it as a resume gate.
+            CI compile/package success does not prove radio recovery. Device testing must capture full logcat and dmesg using modem_runtime_check.sh.
+          files: |
+            artifacts/MDM-AnyKernel3.zip
+            artifacts/MDM-SHA256.txt
+            artifacts/build-manifest.txt
+            artifacts/modem-pm-audit.txt
+            artifacts/preserved-layers-audit.txt
+            artifacts/modem_runtime_check.sh
+      - name: Upload MDM artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MDM-TEST
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30

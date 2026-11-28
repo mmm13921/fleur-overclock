@@ -22,6 +22,7 @@ def replace_once(text, pattern, replacement, label):
 resume_impl = """static void dpmaif_sysresume(void)
 {
 	enum MD_STATE md_state;
+	int dpmaif_state;
 	int ret;
 
 	if (!dpmaif_ctrl) {
@@ -30,24 +31,24 @@ resume_impl = """static void dpmaif_sysresume(void)
 	}
 
 	md_state = ccci_fsm_get_md_state(dpmaif_ctrl->md_id);
-	if (md_state != READY && md_state != EXCEPTION) {
-		CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-			"[%s] skip restore for md_state=%d\\n",
-			__func__, md_state);
-		return;
-	}
+	dpmaif_state = dpmaif_ctrl->dpmaif_state;
 
-	if (dpmaif_ctrl->dpmaif_state != HIFDPMAIF_STATE_PWRON &&
-	    dpmaif_ctrl->dpmaif_state != HIFDPMAIF_STATE_EXCEPTION) {
+	/*
+	 * Keep the original DPMAIF hardware-state gate. Do not gate this
+	 * transport restore on MD_STATE: CCCI uses DPMAIF during HS1/HS2
+	 * startup/recovery, before the FSM reaches READY.
+	 */
+	if (dpmaif_state != HIFDPMAIF_STATE_PWRON &&
+	    dpmaif_state != HIFDPMAIF_STATE_EXCEPTION) {
 		CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-			"[%s] skip restore for dpmaif_state=%d\\n",
-			__func__, dpmaif_ctrl->dpmaif_state);
+			"[%s] skip restore: dpmaif_state=%d md_state=%d\\n",
+			__func__, dpmaif_state, md_state);
 		return;
 	}
 
 	CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-		"[%s] restore DPMAIF (md_state=%d, dpmaif_state=%d)\\n",
-		__func__, md_state, dpmaif_ctrl->dpmaif_state);
+		"[%s] restore DPMAIF: dpmaif_state=%d md_state=%d\\n",
+		__func__, dpmaif_state, md_state);
 	ret = dpmaif_resume(dpmaif_ctrl->hif_id);
 	if (ret < 0)
 		CCCI_ERROR_LOG(dpmaif_ctrl->md_id, TAG,
@@ -56,11 +57,17 @@ resume_impl = """static void dpmaif_sysresume(void)
 
 suspend_impl = """static int dpmaif_syssuspend(void)
 {
+	enum MD_STATE md_state;
+
 	if (!dpmaif_ctrl) {
 		CCCI_ERROR_LOG(-1, TAG, "[%s] dpmaif_ctrl is NULL\\n", __func__);
 		return 0;
 	}
 
+	md_state = ccci_fsm_get_md_state(dpmaif_ctrl->md_id);
+	CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
+		"[%s] syscore suspend: dpmaif_state=%d md_state=%d\\n",
+		__func__, dpmaif_ctrl->dpmaif_state, md_state);
 	return dpmaif_suspend(dpmaif_ctrl->hif_id);
 }"""
 
@@ -80,6 +87,8 @@ dpmaif = replace_once(
 if '#include "ccci_fsm.h"' not in dpmaif:
     raise SystemExit("DPMAIF source no longer includes ccci_fsm.h; refusing unsafe patch")
 
+# An MD_STATE resume gate can block DPMAIF during HS1/HS2 handshake.
+# Keep FSM state diagnostic-only at the syscore boundary.
 dpmaif = replace_once(
     dpmaif,
     r'CCCI_DEBUG_LOG\(0, TAG, "sys_resume no need restore\\n"\);',
@@ -88,5 +97,13 @@ dpmaif = replace_once(
 )
 
 dpmaif_path.write_text(dpmaif)
-print("Applied MT6781 DPMAIF syscore PM safety patch.")
-print("Preserved the Fleux 4.19 syscore path and added the 4.14 modem-state resume guard.")
+resume_start = dpmaif.index("static void dpmaif_sysresume(void)")
+resume_end = dpmaif.index("static int dpmaif_suspend(", resume_start)
+resume_body = dpmaif[resume_start:resume_end]
+if re.search(r"md_state\\s*!=\\s*(READY|EXCEPTION)", resume_body):
+    raise SystemExit("Unsafe MD_STATE gate found in DPMAIF syscore resume")
+if "dpmaif_state != HIFDPMAIF_STATE_PWRON" not in resume_body:
+    raise SystemExit("Original DPMAIF hardware-state gate is missing")
+
+print("Applied MT6781 DPMAIF syscore NULL-safety and resume diagnostics.")
+print("MD_STATE is diagnostic-only; DPMAIF hardware state remains the restore gate.")

@@ -23,11 +23,13 @@ The comparison covered the CCCI modem lifecycle and transport layers: `ccci_core
 
 The 4.14 source is useful as a platform-behavior reference, but it has older modem lifecycle, CCIF/CLDMA reset, power-on/off, and clock-control paths. Its CCCI platform flow is not source-compatible with the 4.19.325 tree. No whole-directory replacement is justified. The test therefore keeps the Fleux/Sea 4.19 transport and applies only a narrow state guard at the DPMAIF syscore boundary.
 
-## Test change
+## MDM investigation and test change
 
-The test patch makes the DPMAIF syscore callbacks NULL-safe and permits DPMAIF restore only when the CCCI modem FSM is `READY` or `EXCEPTION`, while retaining the existing DPMAIF hardware-state check. This prevents the AP data path from being restored while the modem is still GATED, RESET, or in a boot handshake. It does not restart the modem, alter RF behavior, change CLDMA/CCIF sequencing, or claim that DPMAIF is the cause of RF loss.
+The first experimental patch added a second resume gate requiring the CCCI modem FSM to be `READY` or `EXCEPTION`. Review of the Fleux V12 FSM shows that modem startup reaches `READY` only after HS1 and HS2. DPMAIF is part of the modem HIF transport used during this sequence. A `READY`-only precondition at the syscore boundary can therefore suppress transport restoration during a boot/recovery handshake.
 
-No changes are made to the modem firmware, RF calibration, device tree, modem power rails, or baseband image.
+The MDM candidate removes that FSM precondition. It keeps the original DPMAIF hardware-state gate (`PWRON` or `EXCEPTION`), adds NULL checks to the DPMAIF syscore suspend/resume wrappers, and logs the CCCI FSM state for diagnosis without using it to block restoration. The existing DPMAIF power-down check and descriptor/interrupt restoration implementation are otherwise preserved.
+
+No changes are made to modem firmware, RF calibration, device tree, modem power rails, or the baseband image. This is a targeted kernel-side candidate, not proof that DPMAIF caused the observed RIL-daemon exit or that radio recovery is fixed. Device validation remains required.
 
 ## Validation boundary
 
