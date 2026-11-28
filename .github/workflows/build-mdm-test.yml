@@ -25,7 +25,7 @@ jobs:
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: MEYS-MDM
+      BUILD_LABEL: MEYS-V6
     steps:
       - name: Check out MDM branch
         uses: actions/checkout@v4
@@ -39,7 +39,7 @@ jobs:
           cmp -s scripts/apply_modem_pm_compat.py patches/modem/apply_modem_pm_compat.py
           grep -Fq 'MD_STATE is diagnostic-only' scripts/apply_modem_pm_compat.py
           ! grep -Fq 'md_state != READY' scripts/apply_modem_pm_compat.py
-          grep -Fq '"MEYS-MDM"' scripts/build_kernel.sh
+          grep -Fq '"MEYS-V6"' scripts/build_kernel.sh
           mkdir -p artifacts
           required=(
             apply_official_419191_fs_mount.py apply_f2fs_projectid_compat.py
