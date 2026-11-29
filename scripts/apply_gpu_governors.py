@@ -574,7 +574,7 @@ if source.count(init_anchor) != 1:
 source = source.replace(
     init_anchor,
     init_anchor + "\n\tif (meys_gpu_sysfs_init())\n"
-    "\t\tpr_err(\"MEYS GPU: failed to create /sys/kernel/gpu\n\");",
+    "\t\tpr_err(\"MEYS GPU: failed to create /sys/kernel/gpu\\n\");",
     1,
 )
 
