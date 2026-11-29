@@ -1,0 +1,672 @@
+#!/usr/bin/env python3
+"""Backport EEVDF delayed dequeue to Fleux 4.19 with legacy scheduler accounting."""
+from pathlib import Path
+import re
+import sys
+
+if len(sys.argv) != 3:
+    raise SystemExit("usage: 0002-delayed-dequeue-618.py SOURCE_DIR AUDIT_FILE")
+root = Path(sys.argv[1])
+audit = Path(sys.argv[2])
+
+def read(path):
+    return (root / path).read_text()
+
+def write(path, data):
+    (root / path).write_text(data)
+
+def replace_once(path, old, new, label):
+    src = read(path)
+    count = src.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor in {path}, found {count}")
+    write(path, src.replace(old, new))
+
+def replace_function(path, name, transform, expected=1):
+    src = read(path)
+    pat = re.compile(r"static\s+void\s+" + re.escape(name) + r"\s*\([^;]*?\)\s*\{")
+    matches = list(pat.finditer(src))
+    if len(matches) != expected:
+        raise SystemExit(f"{name}: expected {expected} function definition(s) in {path}, found {len(matches)}")
+    for m in reversed(matches):
+        brace = src.find("{", m.start())
+        depth = 0
+        end = None
+        for i in range(brace, len(src)):
+            if src[i] == "{":
+                depth += 1
+            elif src[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = i + 1
+                    break
+        if end is None:
+            raise SystemExit(f"{name}: unterminated function")
+        old = src[m.start():end]
+        new = transform(old)
+        src = src[:m.start()] + new + src[end:]
+    write(path, src)
+
+# Entity state and generic scheduler flags.
+replace_once(
+    "include/linux/sched.h",
+    "\tstruct list_head\t\tgroup_node;\n"
+    "\tunsigned int\t\t\ton_rq;\n",
+    "\tstruct list_head\t\tgroup_node;\n"
+    "\tunsigned int\t\t\ton_rq;\n"
+    "\tunsigned char\t\t\tsched_delayed;\n",
+    "sched_entity delayed state",
+)
+replace_once(
+    "kernel/sched/sched.h",
+    "#define DEQUEUE_NOCLOCK\t\t0x08 /* Matches ENQUEUE_NOCLOCK */\n",
+    "#define DEQUEUE_NOCLOCK\t\t0x08 /* Matches ENQUEUE_NOCLOCK */\n"
+    "#define DEQUEUE_SPECIAL\t\t0x10 /* Special states must not be delayed */\n"
+    "#define DEQUEUE_DELAYED\t\t0x200 /* Final removal of a delayed entity */\n",
+    "dequeue flags",
+)
+replace_once(
+    "kernel/sched/sched.h",
+    "#define ENQUEUE_INITIAL\t\t0x80\n",
+    "#define ENQUEUE_INITIAL\t\t0x80\n"
+    "#define ENQUEUE_DELAYED\t\t0x200 /* Re-activate a delayed entity */\n",
+    "enqueue delayed flag",
+)
+replace_once(
+    "kernel/sched/sched.h",
+    "\tvoid (*dequeue_task) (struct rq *rq, struct task_struct *p, int flags);",
+    "\tbool (*dequeue_task) (struct rq *rq, struct task_struct *p, int flags);",
+    "sched_class dequeue callback contract",
+)
+replace_once(
+    "kernel/sched/sched.h",
+    "static inline long se_runnable(struct sched_entity *se)\n{\n"
+    "\treturn scale_load_down(se->runnable_weight);\n}",
+    "static inline long se_runnable(struct sched_entity *se)\n{\n"
+    "\tif (se->sched_delayed)\n"
+    "\t\treturn 0;\n"
+    "\treturn scale_load_down(se->runnable_weight);\n}",
+    "PELT excludes delayed entities",
+)
+replace_once(
+    "kernel/sched/sched.h",
+    "extern void deactivate_task(struct rq *rq, struct task_struct *p, int flags);",
+    "extern void deactivate_task(struct rq *rq, struct task_struct *p, int flags);\n"
+    "extern void __block_task(struct rq *rq, struct task_struct *p);",
+    "delayed block helper declaration",
+)
+
+# The generic dequeue operation must be able to leave a task on the runqueue
+# while the fair class delays its removal. Bookkeeping is performed exactly
+# once: a delayed task is already absent from PSI/uclamp until it wakes.
+replace_once(
+    "kernel/sched/core.c",
+    "static inline void dequeue_task(struct rq *rq, struct task_struct *p, int flags)\n"
+    "{\n"
+    "\tif (!(flags & DEQUEUE_NOCLOCK))\n"
+    "\t\tupdate_rq_clock(rq);\n\n"
+    "\tif (!(flags & DEQUEUE_SAVE)) {\n"
+    "\t\tsched_info_dequeued(rq, p);\n"
+    "\t\tpsi_dequeue(p, flags & DEQUEUE_SLEEP);\n"
+    "\t}\n\n"
+    "\tuclamp_rq_dec(rq, p);\n"
+    "\tp->sched_class->dequeue_task(rq, p, flags);\n"
+    "}",
+    "static inline bool dequeue_task(struct rq *rq, struct task_struct *p, int flags)\n"
+    "{\n"
+    "\tif (!(flags & DEQUEUE_NOCLOCK))\n"
+    "\t\tupdate_rq_clock(rq);\n\n"
+    "\tif (!p->se.sched_delayed && !(flags & DEQUEUE_SAVE)) {\n"
+    "\t\tsched_info_dequeued(rq, p);\n"
+    "\t\tpsi_dequeue(p, flags & DEQUEUE_SLEEP);\n"
+    "\t}\n\n"
+    "\tif (!p->se.sched_delayed)\n"
+    "\t\tuclamp_rq_dec(rq, p);\n"
+    "\treturn p->sched_class->dequeue_task(rq, p, flags);\n"
+    "}",
+    "generic bool dequeue",
+)
+replace_once(
+    "kernel/sched/core.c",
+    "static inline void enqueue_task(struct rq *rq, struct task_struct *p, int flags)\n"
+    "{\n"
+    "\tif (!(flags & ENQUEUE_NOCLOCK))\n"
+    "\t\tupdate_rq_clock(rq);\n\n"
+    "\tif (!(flags & ENQUEUE_RESTORE)) {\n"
+    "\t\tsched_info_queued(rq, p);\n"
+    "\t\tpsi_enqueue(p, flags & ENQUEUE_WAKEUP);\n"
+    "\t}\n\n"
+    "\tuclamp_rq_inc(rq, p);\n"
+    "\tp->sched_class->enqueue_task(rq, p, flags);\n\n"
+    "\t/* update last_enqueued_ts for big task rotation */\n"
+    "\tp->last_enqueued_ts = ktime_get_ns();\n"
+    "}",
+    "static inline void enqueue_task(struct rq *rq, struct task_struct *p, int flags)\n"
+    "{\n"
+    "\tif (!(flags & ENQUEUE_NOCLOCK))\n"
+    "\t\tupdate_rq_clock(rq);\n\n"
+    "\tif ((!p->se.sched_delayed || (flags & ENQUEUE_DELAYED)) &&\n"
+    "\t    !(flags & ENQUEUE_RESTORE)) {\n"
+    "\t\tsched_info_queued(rq, p);\n"
+    "\t\tpsi_enqueue(p, flags & ENQUEUE_WAKEUP);\n"
+    "\t}\n\n"
+    "\tif (!p->se.sched_delayed || (flags & ENQUEUE_DELAYED))\n"
+    "\t\tuclamp_rq_inc(rq, p);\n"
+    "\tp->sched_class->enqueue_task(rq, p, flags);\n\n"
+    "\t/* update last_enqueued_ts for big task rotation */\n"
+    "\tif (!p->se.sched_delayed || (flags & ENQUEUE_DELAYED))\n"
+    "\t\tp->last_enqueued_ts = ktime_get_ns();\n"
+    "}",
+    "generic delayed enqueue bookkeeping",
+)
+
+# Split the sleep transition from ordinary dequeue. A false return means the
+# fair class retained the entity for lag decay and must not clear task->on_rq.
+replace_once(
+    "kernel/sched/core.c",
+    "void deactivate_task(struct rq *rq, struct task_struct *p, int flags)\n"
+    "{\n"
+    "\tif (task_contributes_to_load(p))\n"
+    "\t\trq->nr_uninterruptible++;\n\n"
+    "\tdequeue_task(rq, p, flags);\n"
+    "}",
+    "void deactivate_task(struct rq *rq, struct task_struct *p, int flags)\n"
+    "{\n"
+    "\tif (task_contributes_to_load(p))\n"
+    "\t\trq->nr_uninterruptible++;\n\n"
+    "\tdequeue_task(rq, p, flags);\n"
+    "}\n\n"
+    "void __block_task(struct rq *rq, struct task_struct *p)\n"
+    "{\n"
+    "\tif (task_contributes_to_load(p))\n"
+    "\t\trq->nr_uninterruptible++;\n\n"
+    "\tif (p->in_iowait) {\n"
+    "\t\tatomic_inc(&rq->nr_iowait);\n"
+    "\t\tdelayacct_blkio_start();\n"
+    "\t}\n\n"
+    "\tWRITE_ONCE(p->on_rq, 0);\n"
+    "}\n\n"
+    "static void block_task(struct rq *rq, struct task_struct *p, int flags)\n"
+    "{\n"
+    "\tif (dequeue_task(rq, p, DEQUEUE_SLEEP | flags))\n"
+    "\t\t__block_task(rq, p);\n"
+    "}",
+    "split block and dequeue",
+)
+replace_once(
+    "kernel/sched/core.c",
+    "\t\t} else {\n"
+    "\t\t\tdeactivate_task(rq, prev, DEQUEUE_SLEEP | DEQUEUE_NOCLOCK);\n"
+    "\t\t\tprev->on_rq = 0;\n\n"
+    "\t\t\tif (prev->in_iowait) {\n"
+    "\t\t\t\tatomic_inc(&rq->nr_iowait);\n"
+    "\t\t\t\tdelayacct_blkio_start();\n"
+    "\t\t\t}\n",
+    "\t\t} else {\n"
+    "\t\t\tint block_flags = DEQUEUE_NOCLOCK;\n"
+    "\t\t\tif (prev->state & (TASK_STOPPED | TASK_TRACED | TASK_DEAD))\n"
+    "\t\t\t\tblock_flags |= DEQUEUE_SPECIAL;\n"
+    "#ifdef TASK_FROZEN\n"
+    "\t\t\tif (prev->state & TASK_FROZEN)\n"
+    "\t\t\t\tblock_flags |= DEQUEUE_SPECIAL;\n"
+    "#endif\n"
+    "\t\t\tblock_task(rq, prev, block_flags);\n",
+    "schedule delayed sleep transition",
+)
+# Wakeups of an entity that is still queued but delayed must requeue it before
+# the wakeup is made visible to the fair picker.
+replace_once(
+    "kernel/sched/core.c",
+    "\tif (task_on_rq_queued(p)) {\n"
+    "\t\t/* check_preempt_curr() may use rq clock */\n"
+    "\t\tupdate_rq_clock(rq);\n"
+    "\t\tttwu_do_wakeup(rq, p, wake_flags, &rf);",
+    "\tif (task_on_rq_queued(p)) {\n"
+    "\t\t/* check_preempt_curr() may use rq clock */\n"
+    "\t\tupdate_rq_clock(rq);\n"
+    "\t\tif (p->se.sched_delayed)\n"
+    "\t\t\tenqueue_task(rq, p, ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n"
+    "\t\tttwu_do_wakeup(rq, p, wake_flags, &rf);",
+    "remote delayed wakeup",
+)
+replace_once(
+    "kernel/sched/core.c",
+    "\tif (!(p->state & TASK_NORMAL))\n"
+    "\t\tgoto out;\n\n"
+    "\ttrace_sched_waking(p);\n\n"
+    "\tif (!task_on_rq_queued(p)) {",
+    "\tif (!(p->state & TASK_NORMAL))\n"
+    "\t\tgoto out;\n\n"
+    "\ttrace_sched_waking(p);\n\n"
+    "\tif (task_on_rq_queued(p) && p->se.sched_delayed)\n"
+    "\t\tenqueue_task(rq, p, ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n\n"
+    "\tif (!task_on_rq_queued(p)) {",
+    "local delayed wakeup",
+)
+replace_once(
+    "kernel/sched/core.c",
+    "\tp->se.vlag\t\t\t= 0;\n"
+    "\tp->se.slice\t\t\t= sysctl_sched_min_granularity;",
+    "\tp->se.vlag\t\t\t= 0;\n"
+    "\tp->se.sched_delayed\t\t= 0;\n"
+    "\tp->se.slice\t\t\t= sysctl_sched_min_granularity;",
+    "fork delayed state initialization",
+)
+
+# Every non-fair scheduling class completes a dequeue synchronously.
+for path, name in [
+    ("kernel/sched/rt.c", "dequeue_task_rt"),
+    ("kernel/sched/deadline.c", "dequeue_task_dl"),
+    ("kernel/sched/stop_task.c", "dequeue_task_stop"),
+    ("kernel/sched/idle.c", "dequeue_task_idle"),
+]:
+    def sync_dequeue(fn):
+        fn = fn.replace("static void", "static bool", 1)
+        close = fn.rfind("}")
+        fn = fn[:close].rstrip() + "\n\treturn true;\n" + fn[close:]
+        return fn
+    replace_function(path, name, sync_dequeue)
+
+# EEVDF delayed state machine in the fair class.
+replace_once(
+    "kernel/sched/features.h",
+    "SCHED_FEAT(PLACE_DEADLINE_INITIAL, true)\n"
+    "SCHED_FEAT(PLACE_REL_DEADLINE, true)\n"
+    "SCHED_FEAT(RUN_TO_PARITY, true)",
+    "SCHED_FEAT(PLACE_DEADLINE_INITIAL, true)\n"
+    "SCHED_FEAT(PLACE_REL_DEADLINE, true)\n"
+    "SCHED_FEAT(RUN_TO_PARITY, true)\n"
+    "/* Keep ineligible sleeping tasks in the EEVDF competition until selected. */\n"
+    "SCHED_FEAT(DELAY_DEQUEUE, true)\n"
+    "/* Clip positive lag when delayed tasks wake or are finally dequeued. */\n"
+    "SCHED_FEAT(DELAY_ZERO, true)",
+    "delayed dequeue features",
+)
+
+fair = read("kernel/sched/fair.c")
+anchor = "static __always_inline void return_cfs_rq_runtime(struct cfs_rq *cfs_rq);\n\nstatic void\n"
+if fair.count(anchor) != 1:
+    raise SystemExit("delayed helpers: expected unique dequeue_entity preamble")
+helpers = r'''static __always_inline void return_cfs_rq_runtime(struct cfs_rq *cfs_rq);
+
+static void set_delayed(struct sched_entity *se)
+{
+	se->sched_delayed = 1;
+
+	/* Only task entities contribute to hierarchical runnable counts. */
+	if (!entity_is_task(se))
+		return;
+
+	for_each_sched_entity(se) {
+		struct cfs_rq *cfs_rq = cfs_rq_of(se);
+
+		cfs_rq->h_nr_running--;
+		update_load_avg(cfs_rq, se, UPDATE_TG);
+		update_cfs_group(se);
+	}
+}
+
+static void clear_delayed(struct sched_entity *se)
+{
+	se->sched_delayed = 0;
+
+	if (!entity_is_task(se))
+		return;
+
+	for_each_sched_entity(se) {
+		struct cfs_rq *cfs_rq = cfs_rq_of(se);
+
+		cfs_rq->h_nr_running++;
+		update_load_avg(cfs_rq, se, UPDATE_TG);
+		update_cfs_group(se);
+	}
+}
+
+static inline void finish_delayed_dequeue_entity(struct sched_entity *se)
+{
+	clear_delayed(se);
+	if (sched_feat(DELAY_ZERO) && se->vlag > 0)
+		se->vlag = 0;
+}
+
+static void requeue_delayed_entity(struct sched_entity *se)
+{
+	struct cfs_rq *cfs_rq = cfs_rq_of(se);
+
+	WARN_ON_ONCE(!se->sched_delayed);
+	WARN_ON_ONCE(!se->on_rq);
+
+	if (sched_feat(DELAY_ZERO)) {
+		update_entity_lag(cfs_rq, se);
+		if (se->vlag > 0) {
+			if (se != cfs_rq->curr)
+				__dequeue_entity(cfs_rq, se);
+			se->vlag = 0;
+			place_entity(cfs_rq, se, 0);
+			if (se != cfs_rq->curr)
+				__enqueue_entity(cfs_rq, se);
+		}
+	}
+
+	clear_delayed(se);
+	update_load_avg(cfs_rq, se, 0);
+}
+
+static bool
+'''
+fair = fair.replace(anchor, helpers, 1)
+write("kernel/sched/fair.c", fair)
+
+# Convert dequeue_entity to a fallible operation. A false return means the
+# entity is retained in the tree and its task remains queued-but-not-runnable.
+replace_function(
+    "kernel/sched/fair.c",
+    "dequeue_entity",
+    lambda fn: (
+        fn.replace("static void", "static bool", 1)
+        .replace(
+            "\t/*\n\t * Update run-time statistics of the 'current'.\n\t */\n\tupdate_curr(cfs_rq);",
+            "\tif (flags & DEQUEUE_DELAYED) {\n"
+            "\t\tWARN_ON_ONCE(!se->sched_delayed);\n"
+            "\t} else {\n"
+            "\t\tbool delay = flags & DEQUEUE_SLEEP;\n"
+            "\t\tif (flags & DEQUEUE_SPECIAL)\n"
+            "\t\t\tdelay = false;\n"
+            "\t\tWARN_ON_ONCE(delay && se->sched_delayed);\n"
+            "\t\tupdate_curr(cfs_rq);\n"
+            "\t\tif (sched_feat(DELAY_DEQUEUE) && delay &&\n"
+            "\t\t    entity_is_task(se) && !entity_eligible(cfs_rq, se)) {\n"
+            "\t\t\tif (cfs_rq->next == se)\n"
+            "\t\t\t\tcfs_rq->next = NULL;\n"
+            "\t\t\tset_delayed(se);\n"
+            "\t\t\treturn false;\n"
+            "\t\t}\n"
+            "\t}",
+            1
+        )
+        .replace(
+            "\tif ((flags & (DEQUEUE_SAVE | DEQUEUE_MOVE)) != DEQUEUE_SAVE)\n"
+            "\t\tupdate_min_vruntime(cfs_rq);\n"
+            "}",
+            "\tif ((flags & (DEQUEUE_SAVE | DEQUEUE_MOVE)) != DEQUEUE_SAVE)\n"
+            "\t\tupdate_min_vruntime(cfs_rq);\n\n"
+            "\tif (flags & DEQUEUE_DELAYED)\n"
+            "\t\tfinish_delayed_dequeue_entity(se);\n\n"
+            "\treturn true;\n"
+            "}",
+            1
+        )
+    )
+)
+
+# Keep the throttling path synchronous; a throttled entity cannot wait for
+# virtual-time eligibility while its CFS bandwidth is being removed.
+fair = read("kernel/sched/fair.c")
+old = "dequeue_entity(cfs_rq, se, DEQUEUE_SLEEP);"
+if fair.count(old) != 1:
+    raise SystemExit("throttle dequeue: expected one legacy callsite")
+fair = fair.replace(
+    old,
+    "dequeue_entity(cfs_rq, se, DEQUEUE_SLEEP | DEQUEUE_SPECIAL |\n"
+    "\t\t\t(se->sched_delayed ? DEQUEUE_DELAYED : 0));",
+    1,
+)
+write("kernel/sched/fair.c", fair)
+
+# The fair dequeue callback is now bool and owns the one-time runqueue count
+# decrement. A delayed migration removes/re-adds tree membership without
+# changing runnable counts; final delayed removal blocks the task exactly once.
+fair = read("kernel/sched/fair.c")
+start = fair.index("static void dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)")
+end = fair.index("\n#ifdef CONFIG_SMP", start)
+new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
+{
+	struct cfs_rq *cfs_rq;
+	struct sched_entity *se = &p->se;
+	bool task_delayed = se->sched_delayed;
+	bool delayed_dequeue = flags & DEQUEUE_DELAYED;
+	bool delayed_migration = task_delayed && !delayed_dequeue;
+	int task_sleep = flags & DEQUEUE_SLEEP;
+
+	if (!task_delayed && !delayed_dequeue) {
+		schedtune_dequeue_task(p, cpu_of(rq));
+		util_est_dequeue(&rq->cfs, p, task_sleep);
+	}
+
+	for_each_sched_entity(se) {
+		cfs_rq = cfs_rq_of(se);
+		if (!dequeue_entity(cfs_rq, se, flags)) {
+			/* The task stays queued in the EEVDF tree, but is no longer runnable. */
+			sub_nr_running(rq, 1);
+			hrtick_update(rq);
+			return false;
+		}
+
+		if (!delayed_migration)
+			cfs_rq->h_nr_running--;
+
+		if (cfs_rq_throttled(cfs_rq))
+			break;
+
+		/* Don't dequeue parent if it has other entities besides us. */
+		if (cfs_rq->load.weight) {
+			se = parent_entity(se);
+			if (task_sleep && se && !throttled_hierarchy(cfs_rq))
+				set_next_buddy(se);
+			break;
+		}
+
+		flags |= DEQUEUE_SLEEP;
+		flags &= ~(DEQUEUE_DELAYED | DEQUEUE_SPECIAL);
+	}
+
+	for_each_sched_entity(se) {
+		cfs_rq = cfs_rq_of(se);
+		if (!delayed_migration)
+			cfs_rq->h_nr_running--;
+
+		if (cfs_rq_throttled(cfs_rq))
+			break;
+
+		update_load_avg(cfs_rq, se, UPDATE_TG);
+		update_cfs_group(se);
+	}
+
+	if (!se && !delayed_migration && !delayed_dequeue) {
+#ifdef CONFIG_MTK_CORE_CTL
+		inc_nr_heavy_running(3, p, -1, false);
+#endif
+		sub_nr_running(rq, 1);
+	}
+
+	if (delayed_dequeue) {
+		hrtick_update(rq);
+		/* Must be last: after this, wakeup may migrate and free the task. */
+		__block_task(rq, p);
+		return true;
+	}
+
+	hrtick_update(rq);
+	return true;
+}
+'''
+fair = fair[:start] + new_dequeue + fair[end:]
+write("kernel/sched/fair.c", fair)
+
+# Delayed wakeups rejoin the existing tree entity; migration/affinity changes
+# reinsert the entity without making it runnable.
+fair = read("kernel/sched/fair.c")
+old = "\tstruct sched_entity *se = &p->se;\n\tint task_new = !(flags & ENQUEUE_WAKEUP);"
+new = "\tstruct sched_entity *se = &p->se;\n"
+new += "\tbool task_delayed = se->sched_delayed;\n"
+new += "\tint task_new = !(flags & ENQUEUE_WAKEUP);"
+if fair.count(old) != 1:
+    raise SystemExit("enqueue_task_fair state anchor mismatch")
+fair = fair.replace(old, new, 1)
+fair = fair.replace(
+    "\tutil_est_enqueue(&rq->cfs, p);",
+    "\tif (!task_delayed || (flags & ENQUEUE_DELAYED))\n"
+    "\t\tutil_est_enqueue(&rq->cfs, p);",
+    1,
+)
+fair = fair.replace(
+    "\tschedtune_enqueue_task(p, cpu_of(rq));",
+    "\tif (!task_delayed || (flags & ENQUEUE_DELAYED))\n"
+    "\t\tschedtune_enqueue_task(p, cpu_of(rq));",
+    1,
+)
+# Delayed wakeup: generic core already restored PSI/uclamp; restore fair-only
+# accounting, clear the delayed state and do not enqueue the RB node twice.
+marker = "\t/*\n\t * If in_iowait is set, the code below may not trigger any cpufreq"
+insert = (
+    "\tif (flags & ENQUEUE_DELAYED) {\n"
+    "\t\trequeue_delayed_entity(se);\n"
+    "\t\tschedtune_enqueue_task(p, cpu_of(rq));\n"
+    "\t\tadd_nr_running(rq, 1);\n"
+    "\t\thrtick_update(rq);\n"
+    "\t\treturn;\n"
+    "\t}\n\n"
+)
+if fair.count(marker) != 1:
+    raise SystemExit("enqueue delayed insertion anchor mismatch")
+fair = fair.replace(marker, insert + marker, 1)
+fair = fair.replace(
+    "\tif (p->in_iowait)\n\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);",
+    "\tif (p->in_iowait && !task_delayed)\n\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);",
+    1,
+)
+fair = fair.replace("\t\tcfs_rq->h_nr_running++;", "\t\tcfs_rq->h_nr_running += !task_delayed;", 1)
+fair = fair.replace("\t\tcfs_rq->h_nr_running++;", "\t\tcfs_rq->h_nr_running += !task_delayed;", 1)
+fair = fair.replace(
+    "\t\tadd_nr_running(rq, 1);",
+    "\t\tif (!task_delayed)\n\t\t\tadd_nr_running(rq, 1);",
+    1,
+)
+write("kernel/sched/fair.c", fair)
+
+# If EEVDF selects a delayed task, remove it from the tree and block it before
+# returning a runnable entity. The task pointer is not touched afterwards.
+fair = read("kernel/sched/fair.c")
+proto = "static bool dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags);\n"
+if fair.count(proto) != 1:
+    # The prototype is near the CFS bandwidth code; insert before picker.
+    pick_anchor = "static struct sched_entity *\npick_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *curr)"
+    if fair.count(pick_anchor) != 1:
+        raise SystemExit("pick_next_entity declaration anchor missing")
+    fair = fair.replace(pick_anchor, proto + "\n" + pick_anchor, 1)
+old = "\treturn pick_eevdf(cfs_rq);\n}"
+new = (
+    "\t{\n"
+    "\t\tstruct sched_entity *se = pick_eevdf(cfs_rq);\n"
+    "\t\tif (se && se->sched_delayed) {\n"
+    "\t\t\tif (entity_is_task(se))\n"
+    "\t\t\t\tdequeue_task_fair(rq_of(cfs_rq), task_of(se),\n"
+    "\t\t\t\t\t\t  DEQUEUE_SLEEP | DEQUEUE_DELAYED);\n"
+    "\t\t\treturn NULL;\n"
+    "\t\t}\n"
+    "\t\treturn se;\n"
+    "\t}\n"
+    "}"
+)
+if fair.count(old) != 1:
+    raise SystemExit("pick_next_entity return anchor mismatch")
+fair = fair.replace(old, new, 1)
+# A delayed entity can be removed while selecting; restart from the root.
+fair = fair.replace(
+    "\t\tse = pick_next_entity(cfs_rq, curr);\n"
+    "\t\tcfs_rq = group_cfs_rq(se);",
+    "\t\tse = pick_next_entity(cfs_rq, curr);\n"
+    "\t\tif (!se) {\n"
+    "\t\t\tcfs_rq = &rq->cfs;\n"
+    "\t\t\tgoto again;\n"
+    "\t\t}\n"
+    "\t\tcfs_rq = group_cfs_rq(se);",
+    1,
+)
+fair = fair.replace(
+    "simple:\n#endif\n\n\tput_prev_task(rq, prev);\n\n\tdo {\n\t\tse = pick_next_entity(cfs_rq, NULL);\n"
+    "\t\tset_next_entity(cfs_rq, se);\n"
+    "\t\tcfs_rq = group_cfs_rq(se);\n"
+    "\t} while (cfs_rq);",
+    "simple:\n#endif\n\n\tput_prev_task(rq, prev);\n\nsimple_pick:\n\tdo {\n\t\tse = pick_next_entity(cfs_rq, NULL);\n"
+    "\t\tif (!se) {\n"
+    "\t\t\tcfs_rq = &rq->cfs;\n"
+    "\t\t\tif (!cfs_rq->nr_running)\n"
+    "\t\t\t\tgoto idle;\n"
+    "\t\t\tgoto simple_pick;\n"
+    "\t\t}\n"
+    "\t\tset_next_entity(cfs_rq, se);\n"
+    "\t\tcfs_rq = group_cfs_rq(se);\n"
+    "\t} while (cfs_rq);",
+    1,
+)
+write("kernel/sched/fair.c", fair)
+
+# Defensive invariants: delayed entities may not be selected as current or
+# used to trigger wakeup preemption.
+replace_once(
+    "kernel/sched/fair.c",
+    "\tupdate_stats_curr_start(cfs_rq, se);\n\tcfs_rq->curr = se;",
+    "\tWARN_ON_ONCE(se->sched_delayed);\n"
+    "\tupdate_stats_curr_start(cfs_rq, se);\n\tcfs_rq->curr = se;",
+    "do not run delayed entities",
+)
+replace_once(
+    "kernel/sched/fair.c",
+    "\tif (unlikely(se == pse))\n\t\treturn;",
+    "\tif (unlikely(se == pse))\n\t\treturn;\n"
+    "\tif (unlikely(pse->sched_delayed))\n\t\treturn;",
+    "delayed task cannot preempt",
+)
+
+# Audit the actual source state. This is not a substitute for runtime tests.
+paths = {
+    "fair": root / "kernel/sched/fair.c",
+    "features": root / "kernel/sched/features.h",
+    "entity": root / "include/linux/sched.h",
+    "core": root / "kernel/sched/core.c",
+    "sched": root / "kernel/sched/sched.h",
+    "rt": root / "kernel/sched/rt.c",
+    "dl": root / "kernel/sched/deadline.c",
+    "stop": root / "kernel/sched/stop_task.c",
+    "idle": root / "kernel/sched/idle.c",
+}
+src = {k: p.read_text(errors="replace") for k, p in paths.items()}
+checks = {
+    "feature_delay_dequeue": "SCHED_FEAT(DELAY_DEQUEUE, true)" in src["features"],
+    "feature_delay_zero": "SCHED_FEAT(DELAY_ZERO, true)" in src["features"],
+    "entity_delayed_state": "sched_delayed" in src["entity"],
+    "entity_pelt_exclusion": "if (se->sched_delayed)" in src["sched"] and "return 0;" in src["sched"],
+    "delayed_mark_clear": "set_delayed(" in src["fair"] and "clear_delayed(" in src["fair"],
+    "delay_zero_final": "finish_delayed_dequeue_entity(" in src["fair"] and "DELAY_ZERO" in src["fair"],
+    "delay_zero_wakeup": "requeue_delayed_entity(" in src["fair"] and "place_entity(cfs_rq, se, 0)" in src["fair"],
+    "fallible_fair_dequeue": "static bool dequeue_task_fair(" in src["fair"] and "return false;" in src["fair"],
+    "fallible_class_callback": "bool (*dequeue_task)" in src["sched"] and "return p->sched_class->dequeue_task" in src["core"],
+    "generic_block_split": "static void block_task(" in src["core"] and "void __block_task(" in src["core"],
+    "delayed_pick_cleanup": "DEQUEUE_SLEEP | DEQUEUE_DELAYED" in src["fair"],
+    "delayed_remote_wakeup": "ENQUEUE_NOCLOCK | ENQUEUE_DELAYED" in src["core"],
+    "delayed_migration_preserved": "bool delayed_migration" in src["fair"] and "if (!delayed_migration)" in src["fair"],
+    "special_state_exemption": "DEQUEUE_SPECIAL" in src["sched"] and "DEQUEUE_SPECIAL" in src["fair"],
+    "no_delayed_preemption": "pse->sched_delayed" in src["fair"],
+    "other_classes_return_success": all(
+        re.search(r"static bool\s+" + name + r"\s*\(", src[k]) and
+        re.search(r"return true;", src[k])
+        for k, name in [("rt", "dequeue_task_rt"), ("dl", "dequeue_task_dl"),
+                        ("stop", "dequeue_task_stop"), ("idle", "dequeue_task_idle")]
+    ),
+}
+lines = ["Meys EEVDF DELAY_DEQUEUE backport — Fleux V12 / Linux 4.19",
+         "scope=task-level delayed dequeue with legacy CFS hierarchy and MDM/EAS hooks",
+         "reference=Linux v6.18 EEVDF delayed-dequeue state machine",
+         "runtime_test=NOT_RUN",
+         "device_boot=NOT_TESTED"]
+for name, ok in checks.items():
+    lines.append(("PASS=" if ok else "FAIL=") + name)
+missing = [name for name, ok in checks.items() if not ok]
+lines.append("result=" + ("PASS" if not missing else "FAIL"))
+report = "\n".join(lines) + "\n"
+audit.parent.mkdir(parents=True, exist_ok=True)
+audit.write_text(report)
+print(report, end="")
+if missing:
+    raise SystemExit("Delayed dequeue source audit failed: " + ", ".join(missing))
