@@ -60,6 +60,7 @@ checks = [
     ("delay.psi_migration_guard", "if (!p->se.sched_delayed)\\n\\t\\t\\tpsi_ttwu_dequeue(p);" in src["core"]),
     ("delay.uninterruptible_guard", "!!task_contributes_to_load(p) &&" in src["core"] and "!p->se.sched_delayed;" in src["core"]),
     ("delay.local_wakeup_load_guard", "p->sched_contributes_to_load = 0;" in src["core"] and "ENQUEUE_DELAYED" in src["core"]),
+    ("delay.remote_wakeup_load_guard", "p->sched_contributes_to_load = 0;" in src["core"] and "ttwu_do_wakeup(rq, p, wake_flags, &rf);" in src["core"]),
     ("delay.migration_tasklist", "list_move(&p->se.group_node, &rq->cfs_tasks);" in src["fair"]),
     ("delay.bandwidth_leaf_lists", "list_add_leaf_cfs_rq(cfs_rq)" in src["fair"] and "assert_list_leaf_cfs_rq(rq);" in src["fair"]),
     ("delay.group_entity_cleanup", "dequeue_delayed_group_entity(cfs_rq, se)" in src["fair"] and "entity_is_task(se)" in src["fair"]),
