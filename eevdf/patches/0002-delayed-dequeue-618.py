@@ -397,6 +397,9 @@ static void set_delayed(struct sched_entity *se)
 		cfs_rq->h_nr_running--;
 		update_load_avg(cfs_rq, se, UPDATE_TG);
 		update_cfs_group(se);
+
+		if (cfs_rq_throttled(cfs_rq))
+			break;
 	}
 }
 
@@ -407,25 +410,17 @@ static void clear_delayed(struct sched_entity *se, bool requeue)
 	if (!entity_is_task(se))
 		return;
 
-	{
-		bool first = true;
+	for_each_sched_entity(se) {
+		struct cfs_rq *cfs_rq = cfs_rq_of(se);
 
-		for_each_sched_entity(se) {
-			struct cfs_rq *cfs_rq = cfs_rq_of(se);
-
-			if (requeue && !first && cfs_rq_throttled(cfs_rq))
-				break;
-
-			cfs_rq->h_nr_running++;
-			if (requeue) {
-				update_load_avg(cfs_rq, se, UPDATE_TG);
-				update_cfs_group(se);
-			}
-
-			if (cfs_rq_throttled(cfs_rq))
-				break;
-			first = false;
+		cfs_rq->h_nr_running++;
+		if (requeue) {
+			update_load_avg(cfs_rq, se, UPDATE_TG);
+			update_cfs_group(se);
 		}
+
+		if (cfs_rq_throttled(cfs_rq))
+			break;
 	}
 }
 
