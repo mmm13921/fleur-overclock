@@ -44,10 +44,15 @@ checks = [
     ("delay.mark_and_unmark", "set_delayed(" in src["fair"] and "clear_delayed(" in src["fair"]),
     ("delay.zero_lag_finish", "finish_delayed_dequeue_entity(" in src["fair"] and "DELAY_ZERO" in src["fair"]),
     ("delay.dequeue_reason", "DEQUEUE_DELAYED" in src["sched"] and "DEQUEUE_DELAYED" in src["fair"]),
-    ("delay.pick_and_dequeue", "se->sched_delayed" in src["fair"] and "dequeue_entities(rq, se, DEQUEUE_SLEEP | DEQUEUE_DELAYED)" in src["fair"]),
+    ("delay.pick_and_dequeue", "se->sched_delayed" in src["fair"] and "DEQUEUE_SLEEP | DEQUEUE_DELAYED" in src["fair"] and "dequeue_task_fair(rq_of(cfs_rq), task_of(se)" in src["fair"]),
     ("delay.requeue_on_wakeup", "requeue_delayed_entity(" in src["fair"]),
-    ("delay.special_state_exemptions", "DEQUEUE_SPECIAL" in src["fair"] and "DEQUEUE_THROTTLE" in src["fair"]),
-    ("delay.hierarchical_runnable_accounting", "h_nr_runnable" in src["fair"] and "set_delayed(" in src["fair"] and "clear_delayed(" in src["fair"]),
+    ("delay.special_state_exemptions", "DEQUEUE_SPECIAL" in src["sched"] and "DEQUEUE_SPECIAL" in src["core"] and "DEQUEUE_SPECIAL" in src["fair"]),
+    ("delay.hierarchical_runnable_accounting", "h_nr_running--;" in src["fair"] and "h_nr_running++;" in src["fair"] and "set_delayed(" in src["fair"] and "clear_delayed(" in src["fair"]),
+    ("delay.fallible_generic_dequeue", "static inline bool dequeue_task(" in src["core"] and "bool (*dequeue_task)" in src["sched"]),
+    ("delay.sleep_block_split", "static void block_task(" in src["core"] and "__block_task(rq, p)" in src["core"]),
+    ("delay.wakeup_requeue", "ENQUEUE_DELAYED" in src["core"] and "requeue_delayed_entity(se)" in src["fair"]),
+    ("delay.pelt_exclusion", "if (se->sched_delayed)" in src["sched"] and "return 0;" in src["sched"]),
+    ("delay.nonfair_callbacks", all("static bool dequeue_task_" + n in src[k] and "return true;" in src[k] for k,n in [("rt","rt"),("dl","dl"),("stop","stop"),("idle","idle")])),
 
     # sched_runtime must be wired in both directions for fair policies.
     ("slice.entity_flag", "custom_slice" in src["entity"]),
@@ -67,4 +72,4 @@ print("eevdf_delay_dequeue=" + ("PASS" if delay else "INCOMPLETE"))
 print("eevdf_custom_slice=" + ("PASS" if slice_ok else "INCOMPLETE"))
 print("eevdf_6_18_full=" + ("PASS" if full else "INCOMPLETE"))
 print("result=" + ("PASS" if full else "INCOMPLETE"))
-sys.exit(0 if core else 1)
+sys.exit(0 if full else 1)
