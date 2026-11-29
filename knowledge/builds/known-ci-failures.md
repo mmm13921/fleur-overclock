@@ -37,3 +37,8 @@ A further EEVDF build error was reported in conversation, but the message availa
 
 ## الزام ثبت برای بیلدهای بعدی
 هر run باید branch، commit SHA، workflow name، run ID و URL، مرحلهٔ failure، 30–100 خط اطراف اولین خطای واقعی، root cause certainty، فایل‌های تغییرکرده، fix commit و وضعیت audit/build/package/artifact/device test داشته باشد.
+
+
+## Capacity margin sysctl table insertion — 2026-11-30
+
+اولین build attempt برای patch جدید sysctl به‌علت درج entry پیش از comma پایانی `sched_cpu_mode` شکست خورد. patcher اصلاح شد تا comma را صریحاً پیدا و validate کند و سپس insertion را بعد از آن انجام دهد. Fix commit: [935d5f19aee10741e868fe5a530e32b7e929a5df](https://github.com/mmm13921/fleur-overclock/commit/935d5f19aee10741e868fe5a530e32b7e929a5df). Final run [46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094) passed and user confirmed boot. Initial failed run ID was not available; do not fabricate one.
