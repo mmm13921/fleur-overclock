@@ -578,6 +578,8 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 				flags &= ~DEQUEUE_DELAYED;
 		}
 		if (!se->on_rq) {
+			if (cfs_rq_throttled(cfs_rq))
+				break;
 			if (!delayed_migration)
 				cfs_rq->h_nr_running--;
 			if (cfs_rq->load.weight) {
