@@ -270,8 +270,8 @@ static ssize_t available_governors_show(struct kobject *kobj,
                                         char *buf)
 {
     return scnprintf(buf, PAGE_SIZE,
-        "ged simple_ondemand dummy performance powersave userspace "
-        "ondemand conservative interactive\n");
+        "ged\nsimple_ondemand\ndummy\nperformance\npowersave\n"
+        "userspace\nondemand\nconservative\ninteractive\n");
 }
 
 static ssize_t min_freq_show(struct kobject *kobj,
@@ -605,7 +605,7 @@ audit.write_text(
     "sysfs=/sys/kernel/gpu\n"
     "governors=ged,simple_ondemand,dummy,performance,powersave,userspace,"
     "ondemand,conservative,interactive\n"
-    "controls=gpu_governor(list+write),gpu_min_clock,gpu_max_clock,up_threshold,down_threshold\n"
+    "controls=gpu_governor(current+write),gpu_available_governor(list),gpu_min_clock,gpu_max_clock,up_threshold,down_threshold\n"
     "identification=gpu_model(Mali-G57 MC2),gpu_freq_table(MHz)\n"
     "telemetry=gpu_busy,gpu_clock,gpu_load,current_freq\n"
     "ged_ski_abi=gpu_governor(current+write),gpu_available_governor(list),gpu_min_clock,gpu_max_clock\n"
