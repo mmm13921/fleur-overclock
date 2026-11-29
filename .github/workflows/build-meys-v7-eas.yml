@@ -1,5 +1,5 @@
 name: Meys V7 EAS / MEYS-1 EEVDF 6.18
-run-name: ${{ github.ref_name == 'E6.18' && 'MEYS-1 / Build 1' || format('Meys V7 EAS / MDM Build #{0}', github.run_number) }}
+run-name: MEYS-1 EEVDF 6.18 / Build 1
 on:
   push:
     branches:
