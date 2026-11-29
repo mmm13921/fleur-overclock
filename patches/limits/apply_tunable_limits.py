@@ -47,7 +47,37 @@ def matching_brace(text, start):
 
 # Dedicated type-correct zero values for signed, unsigned-int and unsigned-long
 # minmax handlers. Add them before kern_table so all entries can reference them.
-anchor = "static struct ctl_table kern_table[] = {"
+anchor = "static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
+		void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	char *kbuf, *value;
+	size_t len = *lenp;
+	int ret;
+
+	if (!write)
+		return proc_douintvec_minmax(table, write, buffer, lenp, ppos);
+
+	if (!table->data || table->maxlen != sizeof(unsigned int) ||
+	    !len || len > PAGE_SIZE - 1 || *ppos)
+		return -EINVAL;
+
+	kbuf = memdup_user_nul(buffer, len);
+	if (IS_ERR(kbuf))
+		return PTR_ERR(kbuf);
+
+	value = strim(kbuf);
+	if (!strcmp(value, "-1")) {
+		*(unsigned int *)table->data = UINT_MAX;
+		*ppos += len;
+		ret = 0;
+	} else {
+		ret = proc_douintvec_minmax(table, write, buffer, lenp, ppos);
+	}
+	kfree(kbuf);
+	return ret;
+}
+
+static struct ctl_table kern_table[] = {"
 if source.count(anchor) != 1:
     raise SystemExit("kern_table declaration anchor not found exactly once")
 zero_decls = (
@@ -99,6 +129,28 @@ for match in matches:
             raise SystemExit(f"{name}: expected VM bounds were not found")
         edits.append((start, end, new_entry))
         vm_changed.append(name)
+        continue
+
+    # EEVDF base slice is unsigned int. The old EEVDF layer registered it
+    # with proc_dointvec_minmax (signed parser) and a 100 ms artificial cap,
+    # so values above INT_MAX were rejected and -1 could never mean UINT_MAX.
+    if name == "sched_base_slice":
+        data = re.search(r'\\.data\\s*=\\s*&([A-Za-z0-9_]+)', entry)
+        if not data or data.group(1) != "sysctl_sched_base_slice":
+            raise SystemExit("sched_base_slice: unexpected backing variable")
+        new_entry = re.sub(r'(?m)^\\s*\\.extra1\\s*=.*\\n', "", entry)
+        new_entry = re.sub(r'(?m)^\\s*\\.extra2\\s*=.*\\n', "", new_entry)
+        new_entry = re.sub(
+            r'(\\.proc_handler\\s*=\\s*)[A-Za-z0-9_]+(\\s*,)',
+            r'\\1sched_proc_douintvec_minus_one\\2', new_entry, count=1)
+        if new_entry == entry or "sched_proc_douintvec_minus_one" not in new_entry:
+            raise SystemExit("sched_base_slice: unsigned -1 handler conversion failed")
+        new_entry = new_entry.replace(
+            "\\t\\t.proc_handler\\t= sched_proc_douintvec_minus_one,",
+            "\\t\\t.extra1\\t\\t= &sched_minimum_zero_uint,\\n"
+            "\\t\\t.proc_handler\\t= sched_proc_douintvec_minus_one,")
+        edits.append((start, end, new_entry))
+        changed.append(name)
         continue
 
     # Scheduler granularity/latency controls use sched_proc_update_handler,
@@ -194,6 +246,16 @@ for match in list(re.finditer(r'\.procname\s*=\s*"([^"]+)"', source)):
 
 if "static int sched_minimum_zero = 0;" not in source:
     raise SystemExit("signed scheduler zero value missing")
+base_entry_match = re.search(r'\\.procname\\s*=\\s*"sched_base_slice"([\\s\\S]*?\\n\\t\\},)', source)
+if not base_entry_match:
+    raise SystemExit("sched_base_slice sysctl entry missing after patch")
+base_entry = base_entry_match.group(0)
+if ".data" not in base_entry or "&sysctl_sched_base_slice" not in base_entry:
+    raise SystemExit("sched_base_slice backing variable mismatch")
+if "sched_proc_douintvec_minus_one" not in base_entry or "&sched_minimum_zero_uint" not in base_entry:
+    raise SystemExit("sched_base_slice unsigned handler/minimum not installed")
+if ".extra2" in base_entry:
+    raise SystemExit("sched_base_slice artificial maximum remains")
 for required in ('"sched_walt_cpu_high_irqload"',
                  '"extfrag_threshold"', '"watermark_scale_factor"', '"swappiness"'):
     if required not in source:
