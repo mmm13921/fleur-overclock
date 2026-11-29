@@ -55,10 +55,15 @@ static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
 	size_t len = *lenp;
 	int ret;
 
-	if (!write)
+	if (!write) {
+		if (table->maxlen == sizeof(unsigned long))
+			return proc_doulongvec_minmax(table, write, buffer, lenp, ppos);
 		return proc_douintvec(table, write, buffer, lenp, ppos);
+	}
 
-	if (!table->data || table->maxlen != sizeof(unsigned int) ||
+	if (!table->data ||
+	    (table->maxlen != sizeof(unsigned int) &&
+	     table->maxlen != sizeof(unsigned long)) ||
 	    !len || len > PAGE_SIZE - 1 || *ppos)
 		return -EINVAL;
 
@@ -68,9 +73,14 @@ static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
 
 	value = strim(kbuf);
 	if (!strcmp(value, "-1")) {
-		*(unsigned int *)table->data = UINT_MAX;
+		if (table->maxlen == sizeof(unsigned long))
+			*(unsigned long *)table->data = ULONG_MAX;
+		else
+			*(unsigned int *)table->data = UINT_MAX;
 		*ppos += len;
 		ret = 0;
+	} else if (table->maxlen == sizeof(unsigned long)) {
+		ret = proc_doulongvec_minmax(table, write, buffer, lenp, ppos);
 	} else {
 		ret = proc_douintvec(table, write, buffer, lenp, ppos);
 	}
@@ -219,8 +229,8 @@ audit.write_text(
     "result=PASS\n"
     "scope=all numeric scheduler sysctls except protected booleans/enums/RT-coupled controls\n"
     "scheduler_minimum=0\n"
-    "scheduler_minus_one=-1 maps to UINT_MAX for unsigned-int scheduler tunables\n"
-    "scheduler_maximum=UINT_MAX (4294967295) for 32-bit unsigned scheduler tunables\n"
+    "scheduler_minus_one=-1 maps to UINT_MAX or ULONG_MAX by scheduler sysctl storage width\n"
+    "scheduler_maximum=native unsigned storage maximum (32-bit UINT_MAX; 64-bit ULONG_MAX)\n"
     "scheduler_bounds_normalized=" + (",".join(sorted(changed)) or "none") + "\n"
     "scheduler_already_unbounded=" + (",".join(sorted(already_unbounded)) or "none") + "\n"
     "vm_bounds_removed=" + (",".join(sorted(vm_changed)) or "none") + "\n"
