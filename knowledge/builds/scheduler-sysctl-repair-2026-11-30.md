@@ -44,3 +44,8 @@ The first repair introduced custom `-1` adapters but used the wrong callback buf
 
 ## Device validation and safety
 The source fix and new image are CI-verified, but the device runtime behavior and boot are not yet user-confirmed. First test ordinary writes and read-back on the device (for example `sched_base_slice=700000`), then test values above `INT_MAX`. Only briefly test `-1` / `UINT_MAX` on a tunable whose downstream arithmetic has been checked; extreme timeslices can make the scheduler unusable. Restore normal values immediately after testing. Do not promote this build to the stable baseline until the user explicitly confirms boot and runtime behavior.
+
+
+## وضعیت baseline پس از این گزارش — 2026-11-30
+
+این گزارش، run 46316865185 / checkpoint قبلی scheduler ABI را مستند می‌کند. کاربر پس از آن build، MEYS V7 با sysctl ظرفیت را بوت کرد و run [46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094) را صریحاً به‌عنوان baseline جدید پذیرفت. بنابراین این run دیگر baseline فعال نیست؛ اصلاح callback ABI `void *buffer` + `kmalloc/memcpy` همچنان باید در patch stack حفظ شود. وضعیت جاری در [current-state.md](../current-state.md) آمده است.
