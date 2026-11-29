@@ -232,6 +232,11 @@ if [[ ! -s "$IMAGE" ]]; then
   exit 1
 fi
 cp "$IMAGE" "$ARTIFACT_DIR/Image.gz-dtb"
+# Apply the verified MT6781 Mali-G57 1003 MHz top-OPP patch to the built image.
+python3 -m py_compile "$WORKSPACE/scripts/port_mods.py" "$WORKSPACE/scripts/apply_gpu_1003.py"
+python3 "$WORKSPACE/scripts/apply_gpu_1003.py" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/Image.gz-dtb"
+mv "$ARTIFACT_DIR/Image.gz-dtb.audit" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
+grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 cp "$OUT_DIR/.config" "$ARTIFACT_DIR/kernel.config"
 cp "$OUT_DIR/hyperos-filesystem-audit.txt" "$ARTIFACT_DIR/hyperos-filesystem-audit.txt"
 git -C "$SRC_DIR" diff HEAD --binary > "$ARTIFACT_DIR/hmp-hybrid-source.patch"
@@ -249,6 +254,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "modem_pm=Fleur 4.14 FSM lifecycle guard adapted to Fleux 4.19 per-HIF DPMAIF/CLDMA syscore resume; skip GATED/WAITING_TO_STOP/INVALID; allow HS1/HS2/recovery; preserve hardware-state gates and original restore bodies; NULL-safe callbacks; no duplicate generic HIF restore"
   echo "gpu_governors=/sys/kernel/gpu; ged default; simple_ondemand,dummy,performance,powersave,userspace,ondemand,conservative,interactive; GED OPP-index policy; native MTK thermal clamps retained"
   echo "gpu_compat=ged_ski ABI; gpu_available_governor,gpu_governor,gpu_min_clock,gpu_max_clock,gpu_freq_table,gpu_model,gpu_busy,gpu_clock; MHz interface with native OPP conversion; gpu_tmu omitted because MT6781 source has no verified GPU temperature API"
+  echo "gpu_overclock=MT6781 Mali-G57 MC2 top four OPPs 1003/1002/1001/1000 MHz; 1003 MHz voltage 93125 and VSRAM 103125; Fleux V6+ native DDS/posdiv verified; no legacy DDS patch"
   echo "fuse_passthrough=Android FUSE writeback/cache-coherency backport for Linux 4.19"
   echo "eevdf=Linux 6.18 semantic backport layer 1; DELAY_DEQUEUE and DELAY_ZERO not implemented"
   echo "kernel_version=4.19.325${LOCALVERSION}"
@@ -300,7 +306,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
-  sha256sum "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/capacity-margin-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
+  sha256sum "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/capacity-margin-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/conservative-governor-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/conservative-governor-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt"; fi
