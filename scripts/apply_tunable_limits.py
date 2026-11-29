@@ -10,11 +10,21 @@ audit = Path(sys.argv[2])
 path = root / "kernel/sysctl.c"
 source = path.read_text()
 
+# Linux 4.19 proc_handler callbacks receive a kernel buffer, not a __user pointer.
+sysctl_header = (root / "include/linux/sysctl.h").read_text()
+if not re.search(
+    r'typedef\s+int\s+proc_handler\s*\(struct\s+ctl_table\s*\*\s*ctl,\s*int\s+write,\s*void\s+\*\s*buffer',
+    sysctl_header,
+):
+    raise SystemExit("unexpected proc_handler ABI; expected kernel void *buffer")
+if "memdup_user_nul(buffer, len)" in source:
+    raise SystemExit("sysctl proc_handler must not use userspace-copy helpers")
+
 # Type-correct EEVDF base-slice sysctl parser. The tunable is unsigned int,
 # so proc_dointvec_minmax incorrectly rejects values above INT_MAX.
 base_slice_handler = r'''
 static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
-		void __user *buffer, size_t *lenp, loff_t *ppos)
+		void *buffer, size_t *lenp, loff_t *ppos)
 {
 	char *kbuf, *value;
 	size_t len = *lenp;
@@ -27,9 +37,11 @@ static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
 	    !len || len > PAGE_SIZE - 1 || *ppos)
 		return -EINVAL;
 
-	kbuf = memdup_user_nul(buffer, len);
-	if (IS_ERR(kbuf))
-		return PTR_ERR(kbuf);
+	kbuf = kmalloc(len + 1, GFP_KERNEL);
+	if (!kbuf)
+		return -ENOMEM;
+	memcpy(kbuf, buffer, len);
+	kbuf[len] = '\0';
 
 	value = strim(kbuf);
 	if (!strcmp(value, "-1")) {
@@ -47,7 +59,7 @@ source = source.replace(
     "static struct ctl_table kern_table[] = {",
     base_slice_handler + "\n" + r'''
 static int sched_proc_dointvec_minmax_minus_one(struct ctl_table *table, int write,
-		void __user *buffer, size_t *lenp, loff_t *ppos)
+		void *buffer, size_t *lenp, loff_t *ppos)
 {
 	char *kbuf, *value;
 	size_t len = *lenp;
@@ -58,9 +70,11 @@ static int sched_proc_dointvec_minmax_minus_one(struct ctl_table *table, int wri
 	if (!table->data || table->maxlen != sizeof(int) ||
 	    !len || len > PAGE_SIZE - 1 || *ppos)
 		return -EINVAL;
-	kbuf = memdup_user_nul(buffer, len);
-	if (IS_ERR(kbuf))
-		return PTR_ERR(kbuf);
+	kbuf = kmalloc(len + 1, GFP_KERNEL);
+	if (!kbuf)
+		return -ENOMEM;
+	memcpy(kbuf, buffer, len);
+	kbuf[len] = '\0';
 	value = strim(kbuf);
 	if (!strcmp(value, "-1")) {
 		*(int *)table->data = INT_MAX;
@@ -74,7 +88,7 @@ static int sched_proc_dointvec_minmax_minus_one(struct ctl_table *table, int wri
 }
 
 static int sched_proc_doulongvec_minmax_minus_one(struct ctl_table *table, int write,
-		void __user *buffer, size_t *lenp, loff_t *ppos)
+		void *buffer, size_t *lenp, loff_t *ppos)
 {
 	char *kbuf, *value;
 	size_t len = *lenp;
@@ -85,9 +99,11 @@ static int sched_proc_doulongvec_minmax_minus_one(struct ctl_table *table, int w
 	if (!table->data || table->maxlen != sizeof(unsigned long) ||
 	    !len || len > PAGE_SIZE - 1 || *ppos)
 		return -EINVAL;
-	kbuf = memdup_user_nul(buffer, len);
-	if (IS_ERR(kbuf))
-		return PTR_ERR(kbuf);
+	kbuf = kmalloc(len + 1, GFP_KERNEL);
+	if (!kbuf)
+		return -ENOMEM;
+	memcpy(kbuf, buffer, len);
+	kbuf[len] = '\0';
 	value = strim(kbuf);
 	if (!strcmp(value, "-1")) {
 		*(unsigned long *)table->data = ULONG_MAX;
@@ -369,6 +385,24 @@ for match in list(re.finditer(r'\.procname\s*=\s*"([^"]+)"', source)):
     if name in changed and ".extra1" not in entry and "proc_douintvec" not in entry:
         raise SystemExit(f"{name}: scheduler zero minimum pointer missing")
 
+# Verify every custom adapter matches the kernel-buffer proc_handler ABI.
+for adapter in (
+    "sched_proc_douintvec_minus_one",
+    "sched_proc_dointvec_minmax_minus_one",
+    "sched_proc_doulongvec_minmax_minus_one",
+):
+    start = source.find("static int " + adapter + "(")
+    if start < 0:
+        raise SystemExit(f"{adapter}: handler missing")
+    end = source.find("\n}", start)
+    body = source[start:end + 2]
+    if "void *buffer" not in body or "void __user *buffer" in body:
+        raise SystemExit(f"{adapter}: incompatible proc_handler buffer type")
+    if "kmalloc(len + 1, GFP_KERNEL)" not in body or "memcpy(kbuf, buffer, len)" not in body:
+        raise SystemExit(f"{adapter}: kernel-buffer copy is not safe")
+    if "memdup_user_nul" in body:
+        raise SystemExit(f"{adapter}: invalid userspace-copy helper in kernel callback")
+
 if "static int sched_minimum_zero = 0;" not in source:
     raise SystemExit("signed scheduler zero value missing")
 base_entry_match = re.search(r'\.procname\s*=\s*"sched_base_slice"([\s\S]*?\n\t\},)', source)
@@ -403,6 +437,7 @@ audit.write_text(
     "sampling_rate=handled by existing DBS unlimited patch with overflow protection\n"
     "protected_semantics=" + ",".join(sorted(SCHED_PROTECTED)) + "\n"
     "custom_handlers_review=" + (",".join(sorted(custom_handlers)) or "none") + "\n"
+    "handler_buffer_abi=void *kernel buffer; kmalloc+memcpy; no usercopy from proc_handler\n"
     "natural_type_limits=retained; signed/unsigned storage and kernel arithmetic remain finite\n"
 )
 print(audit.read_text(), end="")
