@@ -159,9 +159,11 @@ for match in matches:
         if ".extra2" in new_entry:
             raise SystemExit(f"{name}: maximum pointer could not be removed")
         edits.append((start, end, new_entry))
-        changed.append(name)
         if name in granularity_names:
             already_unbounded.append(name + ":minimum-zero")
+        else:
+            custom_handlers.append(f"{name}:{handler_name}")
+            already_unbounded.append(name)
         continue
 
     if handler_name in GENERIC_MINMAX or handler_name in {"proc_dointvec", "proc_douintvec"}:
@@ -175,11 +177,6 @@ for match in matches:
         ) + new_entry[handler_line.end():]
         edits.append((start, end, new_entry))
         changed.append(name)
-        continue
-
-    if ".extra2" in entry:
-            raise SystemExit(f"{name}: unsigned plain handler unexpectedly has extra2")
-        already_unbounded.append(name)
         continue
 
     if ".extra2" in entry:
