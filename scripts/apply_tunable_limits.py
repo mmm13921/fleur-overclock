@@ -286,7 +286,7 @@ for match in matches:
         else:
             new_entry = re.sub(
                 r'(\.proc_handler\s*=\s*)proc_dointvec(\s*,)',
-                r'\1proc_dointvec_minmax\2', entry, count=1)
+                r'\1sched_proc_dointvec_minmax_minus_one\2', entry, count=1)
             minimum_line = "\t\t.extra1\t\t= &sched_minimum_zero,\n"
         if new_entry == entry:
             raise SystemExit(f"{name}: proc_dointvec handler conversion failed")
