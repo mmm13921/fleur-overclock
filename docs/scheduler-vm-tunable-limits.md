@@ -1,15 +1,19 @@
-# LIMIT-56 scheduler and VM tunable bounds
+# Scheduler and VM tunable limits
 
-LIMIT-56 is based on the known LIMIT-54 source and build profile. It does not use the broad kernel-wide SYSCTL-UNLIMIT pass from LIMIT-55.
+The active patch is `scripts/apply_tunable_limits.py`; the archived copy in this folder must be byte-for-byte identical.
 
-The build applies a narrow patch to generic min/max bounds in `kernel/sysctl.c`:
+## Scheduler policy
 
-- Scheduler controls named `sched_*` that use generic `proc_dointvec_minmax`, `proc_douintvec_minmax`, or `proc_doulongvec_minmax` have their artificial `.extra1` / `.extra2` bounds removed.
-- Boolean and enumerated scheduler controls, plus tunables with required positive or semantic ranges, are preserved.
-- `extfrag_threshold`, `watermark_scale_factor`, and `swappiness` have their generic min/max bounds removed.
-- `sched_walt_cpu_high_irqload` already uses plain `proc_dointvec`, so it has no `.extra1` / `.extra2` range restriction.
-- Conservative and Ondemand `sampling_rate` continue to use the existing unlimited-input patch, including overflow guards.
+- Preserve Boolean, enumeration, and coupled RT controls with their semantic bounds.
+- Numeric scheduler controls use a zero lower bound where their handler supports it; no artificial `.extra2` cap is retained unless required by the handler's contract.
+- Signed, unsigned-int, and unsigned-long sysctl entries must retain a matching parser and bound-pointer type. Never infer the C storage type from `.maxlen` alone.
+- `sched_base_slice` is an unsigned-int EEVDF control. It must use `proc_douintvec_minmax` for normal input, a zero-valued unsigned minimum, and the dedicated `sched_proc_douintvec_minus_one` wrapper. Writing `-1` stores `UINT_MAX`; ordinary writes accept `0..UINT_MAX`. The previous signed parser and 100,000,000 cap were incorrect.
+- Boolean/enum EEVDF feature switches remain bounded to 0/1 and are excluded from the unlimited numeric policy.
+- Custom scheduler handlers (including `sched_proc_update_handler`) retain their original semantics. They are not reported as supporting `-1` unless an explicit type-correct wrapper is installed and audited.
 
-This is not a claim that every integer is mathematically unbounded: the native signed/unsigned storage widths, parser behavior, and algorithmic constraints still apply. Values outside sensible operating ranges can cause scheduler instability, excessive interrupt-driven work, memory-management regressions, or boot failure. The audit file records the exact entries changed in each build.
+## Other tunables
 
-LIMIT-55's broad SYSCTL patch is intentionally not included. Device boot validation remains required.
+- `extfrag_threshold`, `watermark_scale_factor`, and `swappiness` retain the existing targeted VM-bound treatment.
+- Conservative and Ondemand `sampling_rate` use the separate unlimited-input patch with overflow protection.
+
+The native C type and scheduler arithmetic remain finite. Accepting a value does not make an extreme value safe. CI audit, compilation, AnyKernel ZIP validation, and device runtime validation are separate states; a green source audit is not proof of device behavior.
