@@ -768,6 +768,9 @@ fn = fn.replace(
     "\t\t\tinc_nr_heavy_running(2, p, 1, false);\n"
     "\t\t\t#endif\n"
     "\t\t\tadd_nr_running(rq, 1);\n"
+    "#ifdef CONFIG_SCHED_WALT\n"
+    "\t\t\twalt_inc_cumulative_runnable_avg(rq, p);\n"
+    "#endif\n"
     "\t\t\tupdate_overutilized_status(rq);\n"
     "\t\t}\n"
     "\t\tif (p->in_iowait)\n"
@@ -797,7 +800,10 @@ fn = fn.replace(
 )
 if fn.count("\t\tcfs_rq->h_nr_running++;") != 2:
     raise SystemExit("enqueue_task_fair: expected two h_nr_running increments")
-fn = fn.replace("\t\tcfs_rq->h_nr_running++;", "\t\tcfs_rq->h_nr_running += !task_delayed;")
+fn = fn.replace(
+    "\t\tcfs_rq->h_nr_running++;",
+    "\t\tif (!task_delayed)\n\t\t\teevdf_h_nr_running_inc(cfs_rq, p, true);",
+)
 fn = fn.replace(
     "\t\tinc_nr_heavy_running(2, p, 1, false);",
     "\t\tif (!task_delayed)\n\t\t\tinc_nr_heavy_running(2, p, 1, false);",
@@ -805,7 +811,12 @@ fn = fn.replace(
 )
 fn = fn.replace(
     "\t\tadd_nr_running(rq, 1);",
-    "\t\tif (!task_delayed)\n\t\t\tadd_nr_running(rq, 1);",
+    "\t\tif (!task_delayed) {\n"
+    "\t\t\tadd_nr_running(rq, 1);\n"
+    "#ifdef CONFIG_SCHED_WALT\n"
+    "\t\t\twalt_inc_cumulative_runnable_avg(rq, p);\n"
+    "#endif\n"
+    "\t\t}",
     1,
 )
 fair = fair[:fn_start] + fn + fair[fn_end:]
