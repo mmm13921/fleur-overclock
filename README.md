@@ -1,16 +1,16 @@
 # Fleur Overclock
 
-## Latest Release — Fleux OC3 2.2GHz
+## Latest Release — Meys V7
 
-**[Open the OC3 2.2GHz Release](https://github.com/mmm13921/fleur-overclock/releases/tag/oc3)**
+**[Open the Meys V7 Release](https://github.com/mmm13921/fleur-overclock/releases/tag/meys-v7)**
 
-[Download Fleux OC3 AnyKernel3 ZIP](https://github.com/mmm13921/fleur-overclock/releases/download/oc3/Fleux-OC3-2.2GHz-AnyKernel3.zip)
+[Download Meys V7 AnyKernel3 ZIP](https://github.com/mmm13921/fleur-overclock/releases/download/meys-v7/GPU-AnyKernel3.zip)
 
 Target: Redmi Note 11S 4G / POCO M4 Pro 4G (`fleur`) — MediaTek MT6781.
 
-Big cluster CPU6/CPU7 top OPP: 2.2 GHz. Runtime thermal throttling, PMIC limits, SSPM/PPM policy and watchdog protections remain enabled.
+Meys V7 is based on the device-confirmed GPU Build 29 baseline. GPU GED integration, governor selector interface, frequency controls, and the existing MediaTek thermal/OPP enforcement are retained.
 
-[OC2 release](https://github.com/mmm13921/fleur-overclock/releases/tag/oc2) · [View all releases](https://github.com/mmm13921/fleur-overclock/releases)
+[View all releases](https://github.com/mmm13921/fleur-overclock/releases)
 
 ## Credits
 
