@@ -190,10 +190,14 @@ static unsigned int meys_gpu_select_opp(unsigned int load,
 
     switch (READ_ONCE(meys_gpu_governor)) {
     case MEYS_GPU_GED:
+        /* Preserve the original GED-selected OPP. */
+        break;
     case MEYS_GPU_DUMMY:
-        /* Keep the original GED-selected OPP unchanged. */
+        /* Freeze at the current OPP; do not run a scaling policy. */
+        target = current_idx;
         break;
     case MEYS_GPU_SIMPLE_ONDEMAND:
+        target = current_idx;
         if (load >= up)
             target = (int)current_idx - (int)up_step;
         else if (load <= down)
@@ -215,12 +219,14 @@ static unsigned int meys_gpu_select_opp(unsigned int load,
         target = load >= up ? 0 : count - 1;
         break;
     case MEYS_GPU_CONSERVATIVE:
+        target = current_idx;
         if (load >= up)
             target = (int)current_idx - (int)up_step;
         else if (load <= down)
             target = (int)current_idx + (int)down_step;
         break;
     case MEYS_GPU_INTERACTIVE:
+        target = current_idx;
         if (load >= up)
             target = (int)current_idx - (int)(up_step * 2);
         else if (load <= down)
