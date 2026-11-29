@@ -6,31 +6,36 @@
 - 4.19 reference: `MiCode/Xiaomi_Kernel_OpenSource`, ref `sea-t-oss` (Redmi Note 12S, Linux 4.19.191).
 - 4.14 reference: `MiCode/Xiaomi_Kernel_OpenSource`, ref `fleur-s-oss` (Fleur, Linux 4.14.186).
 
-The MT6781 platform implementation is carried under the vendor directory `drivers/misc/mediatek/eccci/mt6785`; the directory name must not be mistaken for a different target SoC. The 4.14 branch is an older platform baseline, not a drop-in source for the 4.19.325 target.
+The MT6781 platform implementation is carried under `drivers/misc/mediatek/eccci/mt6785`; that directory name does not mean this target is MT6785. The 4.14 branch is an older platform baseline, not a drop-in source for the 4.19.325 target.
 
-## Scope
+## Key architectural difference
 
-The comparison covered the CCCI modem lifecycle and transport layers: `ccci_core.c`, `ccci_modem.c`, `ccci_fsm.c`, `modem_sys1.c`, `ccci_md_clk.c`, the HIF dispatch layer, DPMAIF, CLDMA, CCIF, and the MT6781 platform files for modem power, clock-source requests, reset, IRQ mapping, and register bases.
+Fleur 4.14 routes modem system suspend/resume through `ccci_modem_syssuspend()` and `ccci_modem_sysresume()`. Its platform resume calls `ccci_modem_restore_reg()`, which reads the CCCI FSM and returns early only for `GATED`, `WAITING_TO_STOP`, or `INVALID`. Otherwise it restores CLDMA state (where implemented) and calls `ccci_hif_resume()`. This intentionally does not require `READY`, so HS1/HS2 handshake and recovery states are not blocked.
 
-## Findings: Fleux V12 vs Sea 4.19.191
+Fleux V12 / Linux 4.19 has a different ownership model:
+- `ccci_hif_suspend()` and `ccci_hif_resume()` are empty in the generic HIF dispatcher.
+- DPMAIF registers its own `syscore_ops` in `ccci_hif_dpmaif.c`.
+- CLDMA registers its own `syscore_ops` and delegates to `cldma_plat_suspend()/cldma_plat_resume()`.
+- `ccci_modem_plt_resume()` in the MT6781 platform file is diagnostic-only; adding a generic `ccci_hif_resume()` call there would not restore the 4.19 transports and risks duplicate restoration if HIF ownership changes.
 
-1. **DPMAIF syscore resume is the clearest unsafe edge.** In both 4.19 trees, `dpmaif_sysresume()` dereferences the global `dpmaif_ctrl` without checking for NULL, then gates restoration only on `dpmaif_state == PWRON/EXCEPTION`. It does not consult the CCCI modem FSM state. The `dpmaif_syssuspend()` wrapper also dereferences `dpmaif_ctrl` without a NULL check. The DPMAIF resume implementation restores the AP-side data-path state after checking the DPMAIF power-down flag; that is not equivalent to checking that the modem itself is ready.
-2. **CLDMA syscore wrappers match closely.** Fleux and Sea both delegate suspend/resume through `cldma_ctrl->cldma_plat_ops.syssuspend/sysresume`. No reason was found to replace the whole CLDMA transport implementation.
-3. **CCCI modem lifecycle is substantially aligned.** Fleux and Sea expose the same weak modem platform suspend/resume hooks in `modem_sys1.c`; the default hooks log and do not independently power-cycle the modem. The modem state machine remains the authority for READY, EXCEPTION, RESET, and GATED transitions.
-4. **Clock and platform plumbing does not justify a bulk port.** The shared modem clock helper and the initial MT6781 platform registration/IRQ mapping are closely aligned. Differences elsewhere include vendor/kernel-version integration and must not be transplanted wholesale without matching the target device tree, secure monitor interface, and clock provider.
+Therefore the 4.14 lifecycle rule is adapted at each 4.19 transport's existing resume callback. The patch does not transplant the old generic callback architecture or replace transport implementations.
 
-## 4.14 Fleur comparison
+## Implemented MDM behavior
 
-The 4.14 source is useful as a platform-behavior reference, but it has older modem lifecycle, CCIF/CLDMA reset, power-on/off, and clock-control paths. Its CCCI platform flow is not source-compatible with the 4.19.325 tree. No whole-directory replacement is justified. The test therefore keeps the Fleux/Sea 4.19 transport and applies only a narrow state guard at the DPMAIF syscore boundary.
+Both DPMAIF and CLDMA resume callbacks now:
+1. Check their controller pointer before dereferencing it.
+2. Read and log the CCCI FSM state.
+3. Skip restoration only for `GATED`, `WAITING_TO_STOP`, and `INVALID`, matching the 4.14 lifecycle guard.
+4. Allow all other FSM states, including HS1/HS2 startup and modem recovery; there is no `READY`-only gate.
+5. Preserve each transport's original hardware-state condition: DPMAIF requires `PWRON` or `EXCEPTION`; CLDMA requires `HIF_CLDMA_STATE_PWRON`.
+6. Keep the existing DPMAIF and CLDMA per-HIF syscore callback ownership and restore bodies. No duplicate generic HIF resume call is added.
 
-## MDM investigation and test change
+The DPMAIF syscore suspend callback also checks `dpmaif_ctrl` before reading its fields. CLDMA's resume callback checks `cldma_ctrl` before reading its state. The patcher statically verifies the three FSM exclusions, the hardware-state gates, and both NULL guards. Its FSM regex uses single regex escapes so the audit actually detects the intended C conditions.
 
-The first experimental patch added a second resume gate requiring the CCCI modem FSM to be `READY` or `EXCEPTION`. Review of the Fleux V12 FSM shows that modem startup reaches `READY` only after HS1 and HS2. DPMAIF is part of the modem HIF transport used during this sequence. A `READY`-only precondition at the syscore boundary can therefore suppress transport restoration during a boot/recovery handshake.
+## What is deliberately not ported
 
-The MDM candidate removes that FSM precondition. It keeps the original DPMAIF hardware-state gate (`PWRON` or `EXCEPTION`), adds NULL checks to the DPMAIF syscore suspend/resume wrappers, and logs the CCCI FSM state for diagnosis without using it to block restoration. The existing DPMAIF power-down check and descriptor/interrupt restoration implementation are otherwise preserved.
-
-No changes are made to modem firmware, RF calibration, device tree, modem power rails, or the baseband image. This is a targeted kernel-side candidate, not proof that DPMAIF caused the observed RIL-daemon exit or that radio recovery is fixed. Device validation remains required.
+No whole 4.14 CCCI directory, modem power sequence, RF calibration, modem firmware, device tree, PMIC rails, secure-monitor calls, or clock-provider code is copied. Those paths are coupled to kernel version, platform data, and device-tree contracts. The 4.19 transport restore implementations remain authoritative.
 
 ## Validation boundary
 
-CI can establish that the patched kernel compiles and that the AnyKernel3 package is structurally valid. It cannot prove radio recovery. Device testing must include prolonged screen-off, screen wake, modem state, radio log, CCCI/DPMAIF/CLDMA/CCIF kernel messages, and airplane-mode recovery. Keep a known-good boot image available.
+CI can establish patch application, source-level invariants, kernel compilation, and AnyKernel3 archive integrity. It cannot prove radio recovery or confirm the cause of the observed RIL-daemon exit. Device validation must include long screen-off/idle periods, wake, calls, mobile data, airplane-mode cycling, and log capture from radio logcat plus CCCI/DPMAIF/CLDMA/CCIF kernel messages. Keep a known-good boot image available.
