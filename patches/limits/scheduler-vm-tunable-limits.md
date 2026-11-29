@@ -5,11 +5,13 @@ The active patch is `scripts/apply_tunable_limits.py`; the archived copy in this
 ## Type-aware numeric handling
 
 - Numeric scheduler controls use a zero lower bound where supported and have no artificial `.extra2` ceiling. Their native C storage type remains the ultimate limit.
-- Signed `int`, unsigned `int`, and unsigned `long` use separate parser wrappers. The input `-1` maps to the maximum positive value of the backing type: `INT_MAX`, `UINT_MAX`, or `ULONG_MAX`. Signedness is never inferred from `.maxlen` alone.
-- `sched_base_slice` is an unsigned-int EEVDF control. It uses the unsigned parser, an unsigned zero minimum, and the dedicated `sched_proc_douintvec_minus_one` wrapper. Writing `-1` stores `UINT_MAX`; ordinary writes accept `0..UINT_MAX`. The old signed parser and 100,000,000 cap were incorrect.
+- Signed `int`, unsigned `int`, and unsigned `long` use separate parser wrappers. The input `-1` maps to the maximum positive value of the backing type: `INT_MAX`, `UINT_MAX`, or `ULONG_MAX`.
+- All custom `-1` adapters must match the Linux 4.19 `proc_handler` ABI: `void *buffer` is a kernel buffer. The previous adapters incorrectly declared `void __user *buffer` and called `memdup_user_nul()`, even though `proc_sys_call_handler()` had already copied userspace input into kernel memory. That ABI mismatch was the reason the sentinel writes were not reliable.
+- The adapters now copy the callback's kernel buffer with `kmalloc()` and `memcpy()`, recognize the exact `-1` token, and otherwise delegate to the native signed/unsigned parser. The build audit verifies the callback signature and rejects usercopy helpers in these handlers.
+- `sched_base_slice` is an unsigned-int EEVDF control. It uses the unsigned parser, an unsigned zero minimum, and the dedicated `sched_proc_douintvec_minus_one` wrapper. Writing `-1` stores `UINT_MAX`; ordinary writes accept `0..UINT_MAX`.
 - `sched_nr_migrate`, `sched_migration_cost_ns`, and `sched_walt_cpu_high_irqload` are explicitly treated as unsigned-int controls and use `-1 -> UINT_MAX`.
-- Boolean, enumeration, percentage, window-size, utilization-clamp, HMP threshold-array, and coupled RT controls retain semantic bounds. This includes EEVDF switches; WALT flags, enums, percentages and windows; uclamp controls; and vendor switches such as `sched_cstate_aware`, `sched_sync_hint_enable`, `sched_is_big_little`, and `sched_use_walt_cpu_util/task_util`.
-- Unsupported custom numeric handlers cause the patch audit to fail rather than silently claiming `-1` support. Known semantic custom handlers (uclamp, energy-aware, RT and migration threshold handlers) are preserved.
+- Boolean, enumeration, percentage, window-size, utilization-clamp, HMP threshold-array, and coupled RT controls retain semantic bounds. They are not converted to unlimited numeric values; WALT flags and policies must remain within their documented domains.
+- Unsupported custom numeric handlers cause the patch audit to fail rather than silently claiming `-1` support.
 
 ## Other tunables
 
