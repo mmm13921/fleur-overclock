@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the first Linux 6.18 EEVDF semantic backport layer to Fleux V11/4.19."""
+"""Apply the first Linux 6.18 EEVDF semantic backport layer to Fleux V12/4.19."""
 from pathlib import Path
 import sys
 
@@ -19,7 +19,7 @@ def replace_once(path, old, new, label):
         raise SystemExit(f"{label}: expected exactly one anchor in {path}, found {count}")
     write(path, src.replace(old, new))
 
-# 1. Keep the V11 EEVDF core, but extend the augmented RB tree to track both
+# 1. Keep the V12 EEVDF core, but extend the augmented RB tree to track both
 # minimum virtual runtime and minimum requested slice (Linux 6.18 semantics).
 replace_once(
     "include/linux/sched.h",
@@ -674,7 +674,7 @@ checks = {
 }
 missing = [name for name, ok in checks.items() if not ok]
 lines = ["Meys V1 EEVDF Linux 6.18 backport — layer 1 audit",
-         "target=Fleux V11 / Linux 4.19.325",
+         "target=Fleux V12 / Linux 4.19.325",
          "implemented=augmented min_vruntime+min_slice tree, protected virtual deadline, PREEMPT_SHORT, PLACE_REL_DEADLINE, sched_base_slice, /proc/sys/kernel EEVDF feature controls, per-task custom slice via sched_attr.sched_runtime"]
 for name, ok in checks.items():
     lines.append(("PASS=" if ok else "FAIL=") + name)
