@@ -239,8 +239,10 @@ replace_once(
     "\tif (!(p->state & TASK_NORMAL))\n"
     "\t\tgoto out;\n\n"
     "\ttrace_sched_waking(p);\n\n"
-    "\tif (task_on_rq_queued(p) && p->se.sched_delayed)\n"
-    "\t\tenqueue_task(rq, p, ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n\n"
+    "\tif (task_on_rq_queued(p) && p->se.sched_delayed) {\n"
+    "\t\tp->sched_contributes_to_load = 0;\n"
+    "\t\tenqueue_task(rq, p, ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n"
+    "\t}\n\n"
     "\tif (!task_on_rq_queued(p)) {",
     "local delayed wakeup",
 )
