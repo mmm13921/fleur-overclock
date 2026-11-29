@@ -1,70 +1,68 @@
 # Delayed dequeue port map — Fleux V12 / 4.19 to Linux 6.18
 
-This is the implementation map for the next EEVDF layer. It records source-level differences observed in Fleux V12 v12 and upstream Linux v6.18; it is not a claim that delayed dequeue is implemented.
+The implementation described here is now present in `eevdf/patches/0002-delayed-dequeue-618.py`. This file records how upstream Linux 6.18 lifecycle semantics are adapted to Fleux V12's 4.19 scheduler ABI and legacy accounting. It is not a runtime-validation report.
 
-## 1. Scheduler-core contract is the first blocker
+## 1. Scheduler-core contract
 
-| Area | Fleux V12 / 4.19 | Linux 6.18 | Port requirement |
-|---|---|---|---|
-| sched_class.dequeue_task | void callback | bool callback | Design deferred dequeue without breaking all scheduler classes; trace generic dequeue_task(), deactivate_task(), block/schedule paths and class callbacks before changing the interface |
-| Fair dequeue callback | static void dequeue_task_fair(...) | static bool dequeue_task_fair(...) | Fair class must report whether the task was actually deactivated |
-| Block path | deactivate_task() unconditionally calls dequeue_task() | block_task() calls dequeue_task() and invokes __block_task() only when dequeue returns true | Preserve task state, on-rq accounting and wakeup ordering when the fair entity is delayed |
-| Generic runqueue count | nr_running adjusted through generic activation/deactivation | modern delayed path separates queued/runnable counts | Avoid decrementing global counts for a task whose fair entity remains queued |
-
-Do not simply change the fair callback return type. The 4.19 scheduler-class ABI and every caller must be audited together. The upstream bool contract is tied to generic block/schedule state transitions.
-
-## 2. Fair scheduler lifecycle mapping
-
-| Linux 6.18 path | Fleux V12 baseline | Required adaptation |
+| Area | Fleux V12 / 4.19 baseline | Ported adaptation |
 |---|---|---|
-| set_delayed() / clear_delayed() | Absent | Add delayed state and carefully adjust hierarchical runnable accounting |
-| dequeue_entity() returns bool | Existing function returns void | Add eligibility test, delayed-state handling and a distinct actual-dequeue result |
-| DEQUEUE_DELAYED | Absent | Add a dedicated flag and ensure it bypasses the initial delay decision |
-| finish_delayed_dequeue_entity() | Absent | Clear delayed state and apply DELAY_ZERO only at the correct final transition |
-| pick_next_entity(rq, cfs_rq) | Existing signature is pick_next_entity(cfs_rq, curr) | Handle selected delayed entities and avoid dereferencing an entity after its hierarchy has been dequeued |
-| requeue_delayed_entity() | Absent | Restore delayed tasks on wakeup without double-counting or bypassing lag |
-| enqueue_task_fair() | Existing 4.19 HMP/schedtune/MTK accounting | Integrate delayed wakeup before normal enqueue; preserve MTK and EAS/WALT side effects |
-| dequeue_task_fair() | Existing void callback with h_nr_running updates | Adapt return semantics and hierarchical counters without importing newer accounting blindly |
+| `sched_class.dequeue_task` | void callback | bool callback across fair, RT, DL, stop and idle classes |
+| Fair dequeue callback | void `dequeue_task_fair()` | returns false only while the fair task entity remains delayed; true after actual removal |
+| Block path | `deactivate_task()` unconditionally dequeues | `block_task()` invokes `__block_task()` only after a real dequeue |
+| Generic queue bookkeeping | tied to ordinary enqueue/dequeue | delayed enqueue/dequeue avoids duplicate PSI, uclamp, sched-info and load accounting |
+| Special states | ordinary sleep/dequeue path | frozen, parked, stopped, traced, dead and migration paths are explicitly separated |
 
-## 3. Accounting mismatch
+The upstream bool contract is adapted as a complete scheduler-core transition. The fair callback return type is not changed in isolation.
 
-Fleux V12 uses the older h_nr_running hierarchy and cfs_rq->nr_running conventions. Linux 6.18 delayed dequeue relies on newer distinctions including h_nr_runnable, h_nr_queued, nr_queued, and idle-task accounting.
+## 2. Fair entity lifecycle
 
-These counters are not interchangeable. The port must define and prove the invariant for each level:
-- runnable tasks versus entities still queued for EEVDF competition;
-- delayed entities that remain on the fair timeline but are no longer runnable;
-- group entities whose child cfs_rq has no queued tasks;
-- throttled groups and CFS bandwidth transitions;
-- migration and wakeup/requeue without transient double accounting.
+| Linux 6.18 concept | Fleux V12 adaptation |
+|---|---|
+| `sched_delayed` | state added to task and group `sched_entity` |
+| `set_delayed()` / `clear_delayed()` | task and group lifecycle with PELT and hierarchical runnable accounting |
+| bool `dequeue_entity()` | returns whether entity was actually removed; ordinary ineligible sleep can defer removal |
+| `DEQUEUE_DELAYED` | explicit final-removal reason; prevents a delayed entity from being delayed again |
+| `finish_delayed_dequeue_entity()` | clears delayed state and applies `DELAY_ZERO` at final dequeue |
+| `pick_next_entity()` | delayed task selection invokes fair final dequeue; delayed group selection performs hierarchical group cleanup |
+| `requeue_delayed_entity()` | wake reactivation clears lag/state and restores removed ancestor group entities |
+| `enqueue_task_fair()` | remote/local wake, migration and delayed requeue are separated; MTK/EAS/WALT hooks are retained |
+| `dequeue_task_fair()` | task and group entity removal preserve Fleux 4.19 `h_nr_running` and `nr_running` semantics |
 
-Do not rename h_nr_running to h_nr_runnable as a textual substitution. The old HMP, PELT, schedtune and MTK paths must retain their intended semantics.
+## 3. Legacy accounting invariants
 
-## 4. Required state transitions
+Fleux V12 uses `h_nr_running` and `cfs_rq->nr_running`; Linux 6.18 has newer distinctions such as `h_nr_runnable`, `h_nr_queued` and `nr_queued`. These counters are not interchangeable, so the port retains the 4.19 fields and explicitly accounts for delayed entities.
 
-1. A sleeping, ineligible fair entity may be marked delayed only for ordinary sleep dequeue.
-2. Special task states and throttle paths must use the real dequeue path, not delayed dequeue.
-3. A delayed entity remains represented in EEVDF competition until it becomes eligible or is woken.
-4. On delayed wakeup, requeue must clear delayed state exactly once and preserve lag/deadline semantics.
-5. On final delayed dequeue, update load, entity and group accounting exactly once; apply DELAY_ZERO only at its defined transition.
-6. Migration, cgroup movement and throttling must not leave a delayed entity attached to the wrong cfs_rq or corrupt PELT/runnable weights.
-7. A delayed entity must not be selected/preempt as if it were a normal runnable task.
+The implementation covers:
+- delayed tasks remain on the EEVDF timeline but stop contributing to runnable/PELT counts;
+- delayed group entities remain represented until eligibility, then are removed with ancestor cleanup;
+- wakeup reactivates task and group entities exactly once, including when a group entity was already removed from its parent tree;
+- migration preserves delayed state while transferring entity ownership between runqueues;
+- throttled CFS hierarchies stop runnable-count propagation at the throttle boundary and resume through unthrottle;
+- PELT, util-est, schedtune, HMP heavy-task counts, overutilized state and bandwidth leaf lists retain their legacy ownership.
 
-## 5. Implementation order
+The implementation does not rename old counters or substitute newer accounting fields textually.
 
-- Inspect all 4.19 generic call sites of dequeue_task(), deactivate_task(), block_task() equivalents and sched_class declarations.
-- Design the smallest compatible deferred-dequeue contract for this 4.19 tree.
-- Port entity state and the fair dequeue return path.
-- Port delayed pick-next and wakeup/requeue.
-- Port group/CFS accounting and throttling/migration cases.
-- Add targeted invariant checks and only then enable DELAY_DEQUEUE by default.
+## 4. Implemented state transitions
 
-## 6. Validation requirements
+1. Only ordinary ineligible fair sleep dequeue can enter delayed state.
+2. Frozen, parked, stopped, traced, dead, migration and throttle paths use the real dequeue path.
+3. A delayed task or group entity remains on the EEVDF timeline but is excluded from runnable accounting.
+4. A delayed entity selected by EEVDF or NEXT_BUDDY is finalized; delayed group entities cascade cleanup through empty ancestors.
+5. A wakeup reactivates delayed entities, restores missing group ancestors, and handles both remote and local wake paths.
+6. Migration preserves delayed flags while removing entities from the source runqueue and restoring them on the destination.
+7. `DELAY_ZERO` clips positive lag on the defined reactivation/finalization transitions.
+8. Delayed entities cannot preempt as ordinary runnable tasks.
 
-The audit must verify actual call-path integration, not only symbol presence. Required checks include:
-- all generic dequeue callers handle the chosen contract;
-- all scheduler classes retain ABI-compatible callbacks;
-- each delayed state transition has one accounting owner;
-- wakeup, migration, group scheduling and throttle paths cannot double-decrement or double-increment counters;
-- compile with the target fleur_defconfig and run scheduler stress tests before device boot claims.
+## 5. Validation boundary
+
+The patcher and its targeted structural checks passed in the first CI attempt. The complete audit then stopped on an audit-script input-map error (missing RT/DL/stop/idle source entries); that audit-script defect has been fixed.
+
+Still required:
+- full source audit pass on the corrected audit script;
+- target `fleur_defconfig` compile and AnyKernel3 packaging;
+- scheduler runtime stress testing;
+- device boot and wake/migration/throttle validation on Redmi Note 11S 4G.
+
+A structural audit or successful compile alone is not a runtime or boot guarantee.
 
 Upstream reference: https://github.com/torvalds/linux/blob/v6.18/kernel/sched/fair.c
