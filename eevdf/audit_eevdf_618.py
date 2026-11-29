@@ -57,7 +57,7 @@ checks = [
     ("delay.pelt_exclusion", "if (se->sched_delayed)" in src["sched"] and "return 0;" in src["sched"]),
     ("delay.class_change_cleanup", "delayed_class_change" in src["core"] and "DEQUEUE_DELAYED" in src["core"]),
     ("delay.iowait_guard", "p->in_iowait && !p->se.sched_delayed" in src["core"]),
-    ("delay.psi_migration_guard", "if (!p->se.sched_delayed)\\n\\t\\t\\tpsi_ttwu_dequeue(p);" in src["core"]),
+    ("delay.psi_migration_guard", "if (!p->se.sched_delayed)\n\t\t\tpsi_ttwu_dequeue(p);" in src["core"]),
     ("delay.uninterruptible_guard", "!!task_contributes_to_load(p) &&" in src["core"] and "!p->se.sched_delayed;" in src["core"]),
     ("delay.local_wakeup_load_guard", "p->sched_contributes_to_load = 0;" in src["core"] and "ENQUEUE_DELAYED" in src["core"]),
     ("delay.remote_wakeup_load_guard", "p->sched_contributes_to_load = 0;" in src["core"] and "ttwu_do_wakeup(rq, p, wake_flags, &rf);" in src["core"]),
