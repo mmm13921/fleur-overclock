@@ -466,6 +466,8 @@ static void requeue_delayed_entity(struct sched_entity *se)
 				}
 			}
 			se->sched_delayed = 0;
+			if (cfs_rq_throttled(cfs_rq))
+				break;
 			continue;
 		}
 
