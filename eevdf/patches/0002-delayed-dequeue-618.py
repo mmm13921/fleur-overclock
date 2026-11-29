@@ -457,8 +457,17 @@ static void requeue_delayed_entity(struct sched_entity *se)
 			continue;
 		}
 
-		if (WARN_ON_ONCE(!se->on_rq))
-			break;
+		if (!se->on_rq) {
+			if (sched_feat(DELAY_ZERO)) {
+				update_entity_lag(cfs_rq, se);
+				if (se->vlag > 0) {
+					se->vlag = 0;
+					place_entity(cfs_rq, se, 0);
+				}
+			}
+			se->sched_delayed = 0;
+			continue;
+		}
 
 		if (sched_feat(DELAY_ZERO)) {
 			update_entity_lag(cfs_rq, se);
