@@ -39,3 +39,8 @@
 
 - ابزارهای توسعه عمدتاً GitHub Actions و گوشی/تبلت؛ دسترسی به PC محلی فرض نشود.
 - خروجی نهایی موردنیاز معمولاً AnyKernel3 ZIP است، نه صرفاً Image.
+
+
+## وضعیت فعلی baseline — 2026-11-30
+
+مبنای فعال MEYS V7 روی HyperOS 1 / Android 13 بوت شده است. مرجع build و commit در [current-state.md](current-state.md) و [build-baselines.md](build-baselines.md) ثبت شده است. اطلاعات کاربر برای این پروژه: MT6781/Helio G96، 6×A55 + 2×A76، Mali-G57 MC2 و 8GB RAM. کاربر DRAM data rate=4266 گزارش کرده؛ آزمایش 4300 جدا از baseline است و نباید بی‌اجازه به build پایدار اضافه شود.
