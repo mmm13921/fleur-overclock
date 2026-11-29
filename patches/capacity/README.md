@@ -9,3 +9,11 @@ This folder contains the capacity-margin variants and schedutil capacity/frequen
 Only the variant explicitly selected by a build workflow is active in that build. The presence of a patch here does not mean it is enabled in the current kernel.
 
 Active build scripts remain under `scripts/`; synchronize archive copies after any change.
+
+## Runtime EAS capacity margin
+
+The MT6781 WALT/HMP/EEVDF profile exposes Fleux's EAS/MTK capacity margin at
+`/proc/sys/kernel/sched_capacity_margin`. It defaults to 1280 (25% headroom on
+a 1024 scale), accepts 0..4096, and takes effect immediately. The native HMP
+migration guard remains an independent 1280 constant; do not couple it to this
+sysctl because that guard also participates in down-migration decisions.
