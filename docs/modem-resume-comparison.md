@@ -39,3 +39,12 @@ No whole 4.14 CCCI directory, modem power sequence, RF calibration, modem firmwa
 ## Validation boundary
 
 CI can establish patch application, source-level invariants, kernel compilation, and AnyKernel3 archive integrity. It cannot prove radio recovery or confirm the cause of the observed RIL-daemon exit. Device validation must include long screen-off/idle periods, wake, calls, mobile data, airplane-mode cycling, and log capture from radio logcat plus CCCI/DPMAIF/CLDMA/CCIF kernel messages. Keep a known-good boot image available.
+
+
+## MDM branch experiment — based on Meys V7 EAS
+
+The `mdm` branch is derived from `meys-v7-eas` and keeps the existing Fleux V12 / MT6781 transport implementation. It does not transplant a whole CCCI/DPMAIF driver or alter modem firmware, RF calibration, clocks, regulators, device tree, or PMIC sequencing.
+
+The experiment extends the existing lifecycle guard: DPMAIF syscore suspend now returns without touching the transport when the CCCI FSM is `GATED`, `WAITING_TO_STOP`, or `INVALID`. The existing NULL-safe DPMAIF suspend/resume and CLDMA resume checks remain. For other FSM states, the original per-HIF suspend/resume path and hardware-state checks remain in force.
+
+**Evidence boundary:** the supplied radio log shows an AT command timeout (`AT+ERFTX=11`, 300000 ms), RILMUXD write failures (`ENODEV`), then a `muxreport` MD1 restart. The supplied file has no kernel log after its `KERNEL LOG` marker. Therefore this change is a targeted suspend/resume mitigation experiment, not a proven root-cause fix. CI can validate patch application and compilation only; prolonged screen-off/idle, wake, LTE data, calls, and airplane-mode recovery must be tested on the phone.
