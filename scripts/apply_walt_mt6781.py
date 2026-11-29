@@ -137,7 +137,7 @@ replace_once("kernel/sched/deadline.c",
     "\tsub_nr_running(rq_of_dl_rq(dl_rq), 1);\n",
     "\tsub_nr_running(rq_of_dl_rq(dl_rq), 1);\n\twalt_dec_cumulative_runnable_avg(rq_of_dl_rq(dl_rq), dl_task_of(dl_se));\n",
     "WALT deadline dequeue demand")
-stop_source = read("kernel/sched/stop_task.c")
+stop_source = (root / "kernel/sched/stop_task.c").read_text()
 stop_dequeue_anchor = "static bool\ndequeue_task_stop(" if "static bool\ndequeue_task_stop(" in stop_source else "static void\ndequeue_task_stop("
 replace_region("kernel/sched/stop_task.c",
     "static void\nenqueue_task_stop(", stop_dequeue_anchor,
@@ -187,7 +187,7 @@ replace_region("kernel/sched/fair.c",
     "\tcfs_rq = &cpu_rq(cpu)->cfs;\n\tutil = READ_ONCE(cfs_rq->avg.util_avg);\n\n\t/* Discount task's util from CPU's util */",
     "#ifdef CONFIG_SCHED_WALT\n\tif (likely(!walt_disabled && READ_ONCE(sysctl_sched_use_walt_cpu_util) && walt_ravg_window))\n\t\t{\n\t\t\tunsigned long walt_util = cpu_util(cpu);\n\t\t\tif (task_cpu(p) == cpu && p->on_rq) {\n\t\t\t\tunsigned long task = p->ravg.demand / (walt_ravg_window >> SCHED_CAPACITY_SHIFT);\n\t\t\t\twalt_util = walt_util > task ? walt_util - task : 0;\n\t\t\t}\n\t\t\treturn walt_util;\n\t\t}\n#endif\n\tcfs_rq = &cpu_rq(cpu)->cfs;\n\tutil = READ_ONCE(cfs_rq->avg.util_avg);\n\n\t/* Discount task's util from CPU's util */",
     "WALT cpu_util_without")
-fair_source = read("kernel/sched/fair.c")
+fair_source = (root / "kernel/sched/fair.c").read_text()
 fair_dequeue_anchor = "static bool dequeue_task_fair(" if "static bool dequeue_task_fair(" in fair_source else "static void dequeue_task_fair("
 if "static bool dequeue_task_fair(" not in fair_source:
     replace_region("kernel/sched/fair.c",
