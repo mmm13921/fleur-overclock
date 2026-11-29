@@ -247,6 +247,14 @@ replace_once(
 if "p->se.sched_delayed" not in read("kernel/sched/core.c"):
     raise SystemExit("layer 1 must initialize sched_delayed in __sched_fork")
 
+replace_once(
+    "kernel/sched/core.c",
+    "\tp->sched_contributes_to_load = !!task_contributes_to_load(p);",
+    "\tp->sched_contributes_to_load = !!task_contributes_to_load(p) &&\n"
+    "\t\t!p->se.sched_delayed;",
+    "delayed wake load contribution",
+)
+
 # A task woken while still delayed never entered nr_iowait or started
 # blkio delay accounting. Do not decrement/end counters that were not started.
 replace_count(
