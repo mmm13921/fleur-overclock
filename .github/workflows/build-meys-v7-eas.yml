@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - meys-v7-eas
+      - E6.18
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'
@@ -14,7 +15,10 @@ on:
       - 'docs/gpu-governors.md'
       - 'patches/modem/**'
       - 'docs/modem-resume-comparison.md'
-      - 'scripts/modem_runtime_check.sh'\n      - 'eevdf/**'
+      - 'scripts/modem_runtime_check.sh'
+      - 'eevdf/**'
+      - 'scripts/apply_eevdf_legacy_cleanup.py'
+      - 'scripts/build_kernel.sh'
   workflow_dispatch:
 permissions:
   contents: read
