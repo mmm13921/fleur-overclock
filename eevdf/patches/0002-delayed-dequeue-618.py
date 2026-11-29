@@ -656,6 +656,7 @@ fn = fn.replace(
     "\tif (!task_delayed || (flags & ENQUEUE_DELAYED))\n\t\tschedtune_enqueue_task(p, cpu_of(rq));",
     1,
 )
+marker = "\t/*\n\t * If in_iowait is set, the code below may not trigger any cpufreq"
 fn = fn.replace(
     marker,
     "\tif (!task_delayed)\n"
