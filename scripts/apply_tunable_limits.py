@@ -10,6 +10,45 @@ audit = Path(sys.argv[2])
 path = root / "kernel/sysctl.c"
 source = path.read_text()
 
+# Type-correct EEVDF base-slice sysctl parser. The tunable is unsigned int,
+# so proc_dointvec_minmax incorrectly rejects values above INT_MAX.
+base_slice_handler = r'''
+static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
+		void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	char *kbuf, *value;
+	size_t len = *lenp;
+	int ret;
+
+	if (!write)
+		return proc_douintvec_minmax(table, write, buffer, lenp, ppos);
+
+	if (!table->data || table->maxlen != sizeof(unsigned int) ||
+	    !len || len > PAGE_SIZE - 1 || *ppos)
+		return -EINVAL;
+
+	kbuf = memdup_user_nul(buffer, len);
+	if (IS_ERR(kbuf))
+		return PTR_ERR(kbuf);
+
+	value = strim(kbuf);
+	if (!strcmp(value, "-1")) {
+		*(unsigned int *)table->data = UINT_MAX;
+		*ppos += len;
+		ret = 0;
+	} else {
+		ret = proc_douintvec_minmax(table, write, buffer, lenp, ppos);
+	}
+	kfree(kbuf);
+	return ret;
+}
+'''
+source = source.replace(
+    "static struct ctl_table kern_table[] = {",
+    base_slice_handler + "\nstatic struct ctl_table kern_table[] = {", 1
+)
+
+
 # Boolean, enumeration, and coupled RT controls retain their semantic ranges.
 # Every other numeric sched_* sysctl gets a zero lower bound and no artificial
 # sysctl upper bound. Native C type limits and scheduler arithmetic still apply.
@@ -45,54 +84,8 @@ def matching_brace(text, start):
                 return i + 1
     raise SystemExit("unterminated sysctl table entry")
 
-# Kernel-side sentinel handling is required because unsigned sysctl parsers
-# reject negative input before any min/max policy can be applied.
-minus_one_handler = r'''
-static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
-		void __user *buffer, size_t *lenp, loff_t *ppos)
-{
-	char *kbuf, *value;
-	size_t len = *lenp;
-	int ret;
-
-	if (!write) {
-		if (table->maxlen == sizeof(unsigned long))
-			return proc_doulongvec_minmax(table, write, buffer, lenp, ppos);
-		return proc_douintvec(table, write, buffer, lenp, ppos);
-	}
-
-	if (!table->data ||
-	    (table->maxlen != sizeof(unsigned int) &&
-	     table->maxlen != sizeof(unsigned long)) ||
-	    !len || len > PAGE_SIZE - 1 || *ppos)
-		return -EINVAL;
-
-	kbuf = memdup_user_nul(buffer, len);
-	if (IS_ERR(kbuf))
-		return PTR_ERR(kbuf);
-
-	value = strim(kbuf);
-	if (!strcmp(value, "-1")) {
-		if (table->maxlen == sizeof(unsigned long))
-			*(unsigned long *)table->data = ULONG_MAX;
-		else
-			*(unsigned int *)table->data = UINT_MAX;
-		*ppos += len;
-		ret = 0;
-	} else if (table->maxlen == sizeof(unsigned long)) {
-		ret = proc_doulongvec_minmax(table, write, buffer, lenp, ppos);
-	} else {
-		ret = proc_douintvec(table, write, buffer, lenp, ppos);
-	}
-	kfree(kbuf);
-	return ret;
-}
-'''
-handler_anchor = "static struct ctl_table kern_table[] = {"
-if "sched_proc_douintvec_minus_one" not in source:
-    source = source.replace(handler_anchor, minus_one_handler + "\n" + handler_anchor, 1)
-
-# Dedicated type-correct zero values for the remaining minmax handlers.
+# Dedicated type-correct zero values for signed, unsigned-int and unsigned-long
+# minmax handlers. Add them before kern_table so all entries can reference them.
 anchor = "static struct ctl_table kern_table[] = {"
 if source.count(anchor) != 1:
     raise SystemExit("kern_table declaration anchor not found exactly once")
@@ -147,6 +140,26 @@ for match in matches:
         vm_changed.append(name)
         continue
 
+    # EEVDF base slice is unsigned int; use the unsigned parser and sentinel.
+    if name == "sched_base_slice":
+        data = re.search(r'\.data\s*=\s*&([A-Za-z0-9_]+)', entry)
+        if not data or data.group(1) != "sysctl_sched_base_slice":
+            raise SystemExit("sched_base_slice: unexpected backing variable")
+        new_entry = re.sub(r'(?m)^\s*\.extra1\s*=.*\n', "", entry)
+        new_entry = re.sub(r'(?m)^\s*\.extra2\s*=.*\n', "", new_entry)
+        new_entry = re.sub(
+            r'(\.proc_handler\s*=\s*)[A-Za-z0-9_]+(\s*,)',
+            r'\1sched_proc_douintvec_minus_one\2', new_entry, count=1)
+        if new_entry == entry or "sched_proc_douintvec_minus_one" not in new_entry:
+            raise SystemExit("sched_base_slice: unsigned -1 handler conversion failed")
+        new_entry = new_entry.replace(
+            "\t\t.proc_handler\t= sched_proc_douintvec_minus_one,",
+            "\t\t.extra1\t\t= &sched_minimum_zero_uint,\n"
+            "\t\t.proc_handler\t= sched_proc_douintvec_minus_one,")
+        edits.append((start, end, new_entry))
+        changed.append(name)
+        continue
+
     # Scheduler granularity/latency controls use sched_proc_update_handler,
     # which consumes extra1/extra2 as signed integer minimum/maximum pointers.
     if handler_name == "sched_proc_update_handler":
@@ -159,24 +172,49 @@ for match in matches:
         if ".extra2" in new_entry:
             raise SystemExit(f"{name}: maximum pointer could not be removed")
         edits.append((start, end, new_entry))
+        changed.append(name)
         if name in granularity_names:
             already_unbounded.append(name + ":minimum-zero")
-        else:
-            custom_handlers.append(f"{name}:{handler_name}")
-            already_unbounded.append(name)
         continue
 
-    if handler_name in GENERIC_MINMAX or handler_name in {"proc_dointvec", "proc_douintvec"}:
+    if handler_name in GENERIC_MINMAX:
+        if handler_name == "proc_douintvec_minmax":
+            zero_ptr = "&sched_minimum_zero_uint"
+        elif handler_name == "proc_doulongvec_minmax":
+            zero_ptr = "&sched_minimum_zero_ul"
+        else:
+            zero_ptr = "&sched_minimum_zero"
         new_entry = re.sub(r'(?m)^\s*\.extra1\s*=.*\n', "", entry)
         new_entry = re.sub(r'(?m)^\s*\.extra2\s*=.*\n', "", new_entry)
         handler_line = re.search(r'(?m)^\s*\.proc_handler\s*=.*\n', new_entry)
         if not handler_line:
-            raise SystemExit(f"{name}: handler line disappeared during -1 conversion")
+            raise SystemExit(f"{name}: handler line disappeared during patch")
         new_entry = new_entry[:handler_line.start()] + (
-            "\t\t.proc_handler\t= sched_proc_douintvec_minus_one,\n"
-        ) + new_entry[handler_line.end():]
+            "\t\t.extra1\t\t= " + zero_ptr + ",\n"
+        ) + new_entry[handler_line.start():]
         edits.append((start, end, new_entry))
         changed.append(name)
+        continue
+
+    if handler_name == "proc_dointvec":
+        new_entry = re.sub(
+            r'(\.proc_handler\s*=\s*)proc_dointvec(\s*,)',
+            r'\1proc_dointvec_minmax\2', entry, count=1)
+        if new_entry == entry:
+            raise SystemExit(f"{name}: proc_dointvec handler conversion failed")
+        handler_line = re.search(r'(?m)^\s*\.proc_handler\s*=.*\n', new_entry)
+        new_entry = new_entry[:handler_line.start()] + (
+            "\t\t.extra1\t\t= &sched_minimum_zero,\n"
+        ) + new_entry[handler_line.start():]
+        edits.append((start, end, new_entry))
+        changed.append(name)
+        continue
+
+    if handler_name == "proc_douintvec":
+        # Unsigned parser naturally accepts [0, UINT_MAX], with no sysctl cap.
+        if ".extra2" in entry:
+            raise SystemExit(f"{name}: unsigned plain handler unexpectedly has extra2")
+        already_unbounded.append(name)
         continue
 
     if ".extra2" in entry:
@@ -210,11 +248,21 @@ for match in list(re.finditer(r'\.procname\s*=\s*"([^"]+)"', source)):
     entry = source[start:end]
     if ".extra2" in entry:
         raise SystemExit(f"{name}: scheduler maximum pointer remains")
-    if name in changed and "sched_proc_douintvec_minus_one" not in entry:
-        raise SystemExit(f"{name}: -1-aware unsigned handler missing")
+    if name in changed and ".extra1" not in entry and "proc_douintvec" not in entry:
+        raise SystemExit(f"{name}: scheduler zero minimum pointer missing")
 
-if "sched_proc_douintvec_minus_one" not in source:
-    raise SystemExit("scheduler -1 handler missing")
+if "static int sched_minimum_zero = 0;" not in source:
+    raise SystemExit("signed scheduler zero value missing")
+base_entry_match = re.search(r'\.procname\s*=\s*"sched_base_slice"([\s\S]*?\n\t\},)', source)
+if not base_entry_match:
+    raise SystemExit("sched_base_slice sysctl entry missing after patch")
+base_entry = base_entry_match.group(0)
+if "&sysctl_sched_base_slice" not in base_entry:
+    raise SystemExit("sched_base_slice backing variable mismatch")
+if "sched_proc_douintvec_minus_one" not in base_entry or "&sched_minimum_zero_uint" not in base_entry:
+    raise SystemExit("sched_base_slice unsigned handler/minimum not installed")
+if ".extra2" in base_entry:
+    raise SystemExit("sched_base_slice artificial maximum remains")
 for required in ('"sched_walt_cpu_high_irqload"',
                  '"extfrag_threshold"', '"watermark_scale_factor"', '"swappiness"'):
     if required not in source:
@@ -226,8 +274,8 @@ audit.write_text(
     "result=PASS\n"
     "scope=all numeric scheduler sysctls except protected booleans/enums/RT-coupled controls\n"
     "scheduler_minimum=0\n"
-    "scheduler_minus_one=-1 maps to UINT_MAX or ULONG_MAX by scheduler sysctl storage width\n"
-    "scheduler_maximum=native unsigned storage maximum (32-bit UINT_MAX; 64-bit ULONG_MAX)\n"
+    "scheduler_maximum=no artificial extra2 cap; native C storage/type limits remain\n"
+    "sched_base_slice=unsigned parser; minimum=0; -1 maps to UINT_MAX; ordinary values accept 0..UINT_MAX\n"
     "scheduler_bounds_normalized=" + (",".join(sorted(changed)) or "none") + "\n"
     "scheduler_already_unbounded=" + (",".join(sorted(already_unbounded)) or "none") + "\n"
     "vm_bounds_removed=" + (",".join(sorted(vm_changed)) or "none") + "\n"
