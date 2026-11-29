@@ -235,6 +235,10 @@ for match in matches:
     # Scheduler granularity/latency controls use sched_proc_update_handler,
     # which consumes extra1/extra2 as signed integer minimum/maximum pointers.
     if handler_name == "sched_proc_update_handler":
+        if name not in SCHED_PROTECTED:
+            raise SystemExit(
+                f"{name}: custom scheduler update handler has no type-safe -1 adapter"
+            )
         minimum = re.search(r'\.extra1\s*=\s*&([A-Za-z0-9_]+)', entry)
         if not minimum:
             raise SystemExit(f"{name}: scheduler minimum pointer missing")
