@@ -436,10 +436,14 @@ static void requeue_delayed_entity(struct sched_entity *se)
 	for_each_sched_entity(se) {
 		struct cfs_rq *cfs_rq = cfs_rq_of(se);
 
-		if (!se->sched_delayed)
+		if (!se->sched_delayed) {
+			if (cfs_rq_throttled(cfs_rq))
+				break;
 			continue;
+		}
 
-		WARN_ON_ONCE(!se->on_rq);
+		if (WARN_ON_ONCE(!se->on_rq))
+			break;
 
 		if (sched_feat(DELAY_ZERO)) {
 			update_entity_lag(cfs_rq, se);
