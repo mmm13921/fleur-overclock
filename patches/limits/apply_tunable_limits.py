@@ -63,8 +63,26 @@ SCHED_PROTECTED = {
     "sched_rt_period_us",
     "sched_rt_runtime_us",
     "sched_rr_timeslice_ms",
+    "sched_eevdf_place_lag",
+    "sched_eevdf_place_deadline_initial",
+    "sched_eevdf_place_rel_deadline",
+    "sched_eevdf_run_to_parity",
+    "sched_eevdf_preempt_short",
+    "sched_walt_disabled",
+    "sched_walt_account_wait_time",
+    "sched_walt_freq_account_wait_time",
+    "sched_walt_io_is_busy",
+    "sched_walt_window_stats_policy",
+    "sched_walt_ravg_hist_size",
+    "sched_walt_init_task_load_pct",
+    "sched_walt_ravg_window",
 }
 VM_TARGETS = {"extfrag_threshold", "watermark_scale_factor", "swappiness"}
+UNSIGNED_INT_TARGETS = {
+    "sched_nr_migrate",
+    "sched_migration_cost_ns",
+    "sched_walt_cpu_high_irqload",
+}
 GENERIC_MINMAX = {
     "proc_dointvec_minmax",
     "proc_douintvec_minmax",
@@ -197,15 +215,20 @@ for match in matches:
         continue
 
     if handler_name == "proc_dointvec":
-        new_entry = re.sub(
-            r'(\.proc_handler\s*=\s*)proc_dointvec(\s*,)',
-            r'\1proc_dointvec_minmax\2', entry, count=1)
+        if name in UNSIGNED_INT_TARGETS:
+            new_entry = re.sub(
+                r'(\.proc_handler\s*=\s*)proc_dointvec(\s*,)',
+                r'\1sched_proc_douintvec_minus_one\2', entry, count=1)
+            minimum_line = "\t\t.extra1\t\t= &sched_minimum_zero_uint,\n"
+        else:
+            new_entry = re.sub(
+                r'(\.proc_handler\s*=\s*)proc_dointvec(\s*,)',
+                r'\1proc_dointvec_minmax\2', entry, count=1)
+            minimum_line = "\t\t.extra1\t\t= &sched_minimum_zero,\n"
         if new_entry == entry:
             raise SystemExit(f"{name}: proc_dointvec handler conversion failed")
         handler_line = re.search(r'(?m)^\s*\.proc_handler\s*=.*\n', new_entry)
-        new_entry = new_entry[:handler_line.start()] + (
-            "\t\t.extra1\t\t= &sched_minimum_zero,\n"
-        ) + new_entry[handler_line.start():]
+        new_entry = new_entry[:handler_line.start()] + minimum_line + new_entry[handler_line.start():]
         edits.append((start, end, new_entry))
         changed.append(name)
         continue
@@ -263,7 +286,7 @@ if "sched_proc_douintvec_minus_one" not in base_entry or "&sched_minimum_zero_ui
     raise SystemExit("sched_base_slice unsigned handler/minimum not installed")
 if ".extra2" in base_entry:
     raise SystemExit("sched_base_slice artificial maximum remains")
-for required in ('"sched_walt_cpu_high_irqload"',
+for required in ('"sched_nr_migrate"', '"sched_migration_cost_ns"', '"sched_walt_cpu_high_irqload"',
                  '"extfrag_threshold"', '"watermark_scale_factor"', '"swappiness"'):
     if required not in source:
         raise SystemExit(f"required tunable missing from sysctl.c: {required}")
@@ -276,6 +299,8 @@ audit.write_text(
     "scheduler_minimum=0\n"
     "scheduler_maximum=no artificial extra2 cap; native C storage/type limits remain\n"
     "sched_base_slice=unsigned parser; minimum=0; -1 maps to UINT_MAX; ordinary values accept 0..UINT_MAX\n"
+    "unsigned_int_scheduler_targets=sched_nr_migrate,sched_migration_cost_ns,sched_walt_cpu_high_irqload; -1 maps to UINT_MAX\n"
+    "semantic_scheduler_controls=EEVDF booleans and WALT bool/enums/percentages/windows retain their original bounds\n"
     "scheduler_bounds_normalized=" + (",".join(sorted(changed)) or "none") + "\n"
     "scheduler_already_unbounded=" + (",".join(sorted(already_unbounded)) or "none") + "\n"
     "vm_bounds_removed=" + (",".join(sorted(vm_changed)) or "none") + "\n"
