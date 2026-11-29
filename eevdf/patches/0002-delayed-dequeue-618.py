@@ -530,6 +530,8 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 		delayed_dequeue = true;
 		delayed_migration = false;
 	}
+	if (delayed_migration)
+		flags |= DEQUEUE_SPECIAL;
 
 	if (!task_delayed && !delayed_dequeue) {
 		schedtune_dequeue_task(p, cpu_of(rq));
@@ -538,6 +540,12 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 
 	for_each_sched_entity(se) {
 		cfs_rq = cfs_rq_of(se);
+		if (!delayed_migration) {
+			if (se->sched_delayed)
+				flags |= DEQUEUE_DELAYED;
+			else
+				flags &= ~DEQUEUE_DELAYED;
+		}
 		if (!dequeue_entity(cfs_rq, se, flags)) {
 			if (entity_is_task(se)) {
 				/* The task stays queued in the EEVDF tree, but is no longer runnable. */
@@ -573,7 +581,6 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 		}
 
 		flags |= DEQUEUE_SLEEP;
-		flags &= ~(DEQUEUE_DELAYED | DEQUEUE_SPECIAL);
 	}
 
 	for_each_sched_entity(se) {
