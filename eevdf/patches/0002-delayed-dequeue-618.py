@@ -223,8 +223,10 @@ replace_once(
     "\tif (task_on_rq_queued(p)) {\n"
     "\t\t/* check_preempt_curr() may use rq clock */\n"
     "\t\tupdate_rq_clock(rq);\n"
-    "\t\tif (p->se.sched_delayed)\n"
+    "\t\tif (p->se.sched_delayed) {\n"
+    "\t\t\tp->sched_contributes_to_load = 0;\n"
     "\t\t\tenqueue_task(rq, p, ENQUEUE_WAKEUP | ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n"
+    "\t\t}\n"
     "\t\tttwu_do_wakeup(rq, p, wake_flags, &rf);",
     "remote delayed wakeup",
 )
