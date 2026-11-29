@@ -417,14 +417,14 @@ replace_in_function(
     "kernel/sched/fair.c",
     r"static void\s+enqueue_entity\s*\(",
     "enqueue_runnable_load_avg(cfs_rq, se);",
-    "enqueue_runnable_load_avg(cfs_rq, se);\n#ifdef CONFIG_SCHED_HMP\n\tif (sched_feat(SCHED_HMP) && entity_is_task(se))\n\t\thmp_enqueue_entity_load_avg(cfs_rq, se);\n#endif",
+    "enqueue_runnable_load_avg(cfs_rq, se);\n#ifdef CONFIG_SCHED_HMP\n\tif (sched_feat(SCHED_HMP) && entity_is_task(se) && !se->sched_delayed)\n\t\thmp_enqueue_entity_load_avg(cfs_rq, se);\n#endif",
     "HMP enqueue accounting",
 )
 replace_in_function(
     "kernel/sched/fair.c",
-    r"static void\s+dequeue_entity\s*\(",
+    r"static (?:void|bool)\s+dequeue_entity\s*\(",
     "dequeue_runnable_load_avg(cfs_rq, se);",
-    "dequeue_runnable_load_avg(cfs_rq, se);\n#ifdef CONFIG_SCHED_HMP\n\tif (sched_feat(SCHED_HMP) && entity_is_task(se))\n\t\thmp_dequeue_entity_load_avg(cfs_rq, se);\n#endif",
+    "dequeue_runnable_load_avg(cfs_rq, se);\n#ifdef CONFIG_SCHED_HMP\n\tif (sched_feat(SCHED_HMP) && entity_is_task(se) && !se->sched_delayed)\n\t\thmp_dequeue_entity_load_avg(cfs_rq, se);\n#endif",
     "HMP dequeue accounting",
 )
 
