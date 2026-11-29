@@ -374,6 +374,129 @@ static struct kobj_attribute current_freq_attr =
 static struct kobj_attribute gpu_load_attr =
     __ATTR_RO(gpu_load);
 
+
+/* ged_ski-compatible ABI for FKM and other kernel managers. */
+static ssize_t gpu_available_governor_show(struct kobject *kobj,
+    struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "Default\n");
+}
+static ssize_t gpu_governor_show(struct kobject *kobj,
+    struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "Default\n");
+}
+static unsigned int meys_gpu_compat_to_raw(unsigned int value)
+{
+    /* ged_ski consumers commonly use MHz; accept native kHz as well. */
+    return value && value < 10000U ? value * 1000U : value;
+}
+static unsigned int meys_gpu_lowest_freq(void)
+{
+    unsigned int count = mt_gpufreq_get_dvfs_table_num();
+    return count ? mt_gpufreq_get_freq_by_idx(count - 1) : 0;
+}
+static unsigned int meys_gpu_highest_freq(void)
+{
+    unsigned int count = mt_gpufreq_get_dvfs_table_num();
+    return count ? mt_gpufreq_get_freq_by_idx(0) : 0;
+}
+static ssize_t gpu_min_clock_show(struct kobject *kobj,
+    struct kobj_attribute *attr, char *buf)
+{
+    unsigned int value = READ_ONCE(meys_gpu_min_freq);
+    if (!value)
+        value = meys_gpu_lowest_freq();
+    return scnprintf(buf, PAGE_SIZE, "%u\n", value / 1000U);
+}
+static ssize_t gpu_min_clock_store(struct kobject *kobj,
+    struct kobj_attribute *attr, const char *buf, size_t count)
+{
+    unsigned int value;
+    if (kstrtouint(buf, 0, &value))
+        return -EINVAL;
+    value = meys_gpu_compat_to_raw(value);
+    if (value && !meys_gpu_freq_valid(value))
+        return -EINVAL;
+    if (!meys_gpu_limits_valid(value, READ_ONCE(meys_gpu_max_freq)))
+        return -EINVAL;
+    WRITE_ONCE(meys_gpu_min_freq, value);
+    return count;
+}
+static ssize_t gpu_max_clock_show(struct kobject *kobj,
+    struct kobj_attribute *attr, char *buf)
+{
+    unsigned int value = READ_ONCE(meys_gpu_max_freq);
+    if (!value || value == ~0U)
+        value = meys_gpu_highest_freq();
+    return scnprintf(buf, PAGE_SIZE, "%u\n", value / 1000U);
+}
+static ssize_t gpu_max_clock_store(struct kobject *kobj,
+    struct kobj_attribute *attr, const char *buf, size_t count)
+{
+    unsigned int value;
+    if (kstrtouint(buf, 0, &value))
+        return -EINVAL;
+    value = meys_gpu_compat_to_raw(value);
+    if (value && !meys_gpu_freq_valid(value))
+        return -EINVAL;
+    if (!meys_gpu_limits_valid(READ_ONCE(meys_gpu_min_freq),
+                               value ? value : ~0U))
+        return -EINVAL;
+    WRITE_ONCE(meys_gpu_max_freq, value ? value : ~0U);
+    return count;
+}
+static ssize_t gpu_freq_table_show(struct kobject *kobj,
+    struct kobj_attribute *attr, char *buf)
+{
+    unsigned int count = mt_gpufreq_get_dvfs_table_num();
+    unsigned int i;
+    int pos = 0;
+    for (i = 0; i < count && pos < PAGE_SIZE - 16; i++) {
+        unsigned int freq = mt_gpufreq_get_freq_by_idx(i) / 1000U;
+        pos += scnprintf(buf + pos, PAGE_SIZE - pos, "%u%s",
+                         freq, i + 1 == count ? "\n" : " ");
+    }
+    if (!count)
+        pos = scnprintf(buf, PAGE_SIZE, "\n");
+    return pos;
+}
+static ssize_t gpu_model_show(struct kobject *kobj,
+    struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "Mali-G57 MC2\n");
+}
+static ssize_t gpu_busy_show(struct kobject *kobj,
+    struct kobj_attribute *attr, char *buf)
+{
+    unsigned int loading = READ_ONCE(gpu_av_loading);
+    if (loading > 100U)
+        loading = 100U;
+    return scnprintf(buf, PAGE_SIZE, "%u %%\n", loading);
+}
+static ssize_t gpu_clock_show(struct kobject *kobj,
+    struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "%u\n",
+                     mt_gpufreq_get_cur_freq() / 1000U);
+}
+static struct kobj_attribute gpu_available_governor_attr =
+    __ATTR(gpu_available_governor, 0444, gpu_available_governor_show, NULL);
+static struct kobj_attribute gpu_governor_attr =
+    __ATTR(gpu_governor, 0444, gpu_governor_show, NULL);
+static struct kobj_attribute gpu_min_clock_attr =
+    __ATTR(gpu_min_clock, 0644, gpu_min_clock_show, gpu_min_clock_store);
+static struct kobj_attribute gpu_max_clock_attr =
+    __ATTR(gpu_max_clock, 0644, gpu_max_clock_show, gpu_max_clock_store);
+static struct kobj_attribute gpu_freq_table_attr =
+    __ATTR(gpu_freq_table, 0444, gpu_freq_table_show, NULL);
+static struct kobj_attribute gpu_model_attr =
+    __ATTR(gpu_model, 0444, gpu_model_show, NULL);
+static struct kobj_attribute gpu_busy_attr =
+    __ATTR(gpu_busy, 0444, gpu_busy_show, NULL);
+static struct kobj_attribute gpu_clock_attr =
+    __ATTR(gpu_clock, 0444, gpu_clock_show, NULL);
+
 static struct attribute *meys_gpu_attrs[] = {
     &governor_attr.attr,
     &available_governors_attr.attr,
@@ -382,6 +505,14 @@ static struct attribute *meys_gpu_attrs[] = {
     &force_freq_attr.attr,
     &current_freq_attr.attr,
     &gpu_load_attr.attr,
+    &gpu_available_governor_attr.attr,
+    &gpu_governor_attr.attr,
+    &gpu_min_clock_attr.attr,
+    &gpu_max_clock_attr.attr,
+    &gpu_freq_table_attr.attr,
+    &gpu_model_attr.attr,
+    &gpu_busy_attr.attr,
+    &gpu_clock_attr.attr,
     &up_threshold_attr.attr,
     &down_threshold_attr.attr,
     &up_step_attr.attr,
@@ -464,8 +595,8 @@ audit.write_text(
     "sysfs=/sys/kernel/gpu\n"
     "governors=ged,simple_ondemand,dummy,performance,powersave,userspace,"
     "ondemand,conservative,interactive\n"
-    "controls=governor,available_governors,min_freq,max_freq,force_freq,"
-    "current_freq,gpu_load,up_threshold,down_threshold,up_step,down_step\n"
+    "controls=governor,available_governors,min_freq,max_freq,force_freq,current_freq,gpu_load,up_threshold,down_threshold,up_step,down_step\n"
+    "ged_ski_abi=gpu_available_governor,gpu_governor,gpu_min_clock,gpu_max_clock,gpu_freq_table,gpu_model,gpu_busy,gpu_clock\n"
     "default=ged\n"
     "policy=GED commit-boundary OPP index; current OPP index used\n"
     "thermal=original MediaTek GED OPP/custom/thermal clamps execute after policy\n"
