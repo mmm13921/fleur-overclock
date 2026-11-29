@@ -59,7 +59,7 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     ;;
 esac
 if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" ]]; then
-  [[ "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
+  [[ "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
@@ -98,6 +98,7 @@ grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 python3 "$WORKSPACE/scripts/apply_modem_pm_compat.py" "$SRC_DIR" > "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Applied MT6781 DPMAIF and CLDMA syscore NULL-safety." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Applied Fleur 4.14 FSM lifecycle guard to DPMAIF and CLDMA resume." "$ARTIFACT_DIR/modem-pm-audit.txt"
+grep -q "DPMAIF syscore suspend skips GATED/WAITING_TO_STOP/INVALID before touching transport." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "GATED/WAITING_TO_STOP/INVALID are skipped; HS1/HS2 and recovery states remain eligible." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Original DPMAIF/CLDMA hardware-state gates and per-HIF syscore ownership are preserved." "$ARTIFACT_DIR/modem-pm-audit.txt"
 # Apply the GED-integrated MT6781 GPU governor/sysfs layer.
@@ -251,7 +252,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "build_profile=$BUILD_PROFILE"
   [[ -z "$BUILD_LABEL" ]] || echo "kernel_name=$BUILD_LABEL"
   echo "debug_archive=debug-archive.md; historical and unresolved device issues included; see status labels in archive"
-  echo "modem_pm=Fleur 4.14 FSM lifecycle guard adapted to Fleux 4.19 per-HIF DPMAIF/CLDMA syscore resume; skip GATED/WAITING_TO_STOP/INVALID; allow HS1/HS2/recovery; preserve hardware-state gates and original restore bodies; NULL-safe callbacks; no duplicate generic HIF restore"
+  echo "modem_pm=experimental MD1 lifecycle guard on Fleux 4.19 per-HIF DPMAIF/CLDMA; NULL-safe callbacks; skip GATED/WAITING_TO_STOP/INVALID on DPMAIF syscore suspend and DPMAIF/CLDMA resume; allow HS1/HS2/recovery resume; preserve hardware-state gates and restore bodies; no duplicate generic HIF restore; device verification pending"
   echo "gpu_governors=/sys/kernel/gpu; ged default; simple_ondemand,dummy,performance,powersave,userspace,ondemand,conservative,interactive; GED OPP-index policy; native MTK thermal clamps retained"
   echo "gpu_compat=ged_ski ABI gpu_governor(list+write),gpu_min_clock,gpu_max_clock; read-only gpu_model=Mali-G57 MC2,gpu_freq_table(MHz),gpu_busy,gpu_clock; thresholds exposed; MHz interface with native OPP conversion"
   echo "gpu_overclock=MT6781 Mali-G57 MC2 top four OPPs 1003/1002/1001/1000 MHz; 1003 MHz voltage 93125 and VSRAM 103125; Fleux V6+ native DDS/posdiv verified; no legacy DDS patch"
