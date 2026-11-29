@@ -55,6 +55,7 @@ checks = [
     ("delay.class_change_cleanup", "delayed_class_change" in src["core"] and "DEQUEUE_DELAYED" in src["core"]),
     ("delay.iowait_guard", "p->in_iowait && !p->se.sched_delayed" in src["core"]),
     ("delay.psi_migration_guard", "if (!p->se.sched_delayed)\\n\\t\\t\\tpsi_ttwu_dequeue(p);" in src["core"]),
+    ("delay.uninterruptible_guard", "!!task_contributes_to_load(p) &&" in src["core"] and "!p->se.sched_delayed;" in src["core"]),
     ("delay.nonfair_callbacks", all("static bool dequeue_task_" + n in src[k] and "return true;" in src[k] for k,n in [("rt","rt"),("dl","dl"),("stop","stop"),("idle","idle")])),
 
     # sched_runtime must be wired in both directions for fair policies.
