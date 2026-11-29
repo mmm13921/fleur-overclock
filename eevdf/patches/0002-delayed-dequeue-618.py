@@ -394,11 +394,36 @@ if fair.count(anchor) != 1:
     raise SystemExit("delayed helpers: expected unique dequeue_entity preamble")
 helpers = r'''static __always_inline void return_cfs_rq_runtime(struct cfs_rq *cfs_rq);
 
+static inline void eevdf_h_nr_running_inc(struct cfs_rq *cfs_rq,
+					  struct task_struct *p,
+					  bool account_walt)
+{
+	cfs_rq->h_nr_running++;
+#ifdef CONFIG_SCHED_WALT
+	if (account_walt)
+		walt_inc_cfs_cumulative_runnable_avg(cfs_rq, p);
+#endif
+}
+
+static inline void eevdf_h_nr_running_dec(struct cfs_rq *cfs_rq,
+					  struct task_struct *p,
+					  bool account_walt)
+{
+	cfs_rq->h_nr_running--;
+#ifdef CONFIG_SCHED_WALT
+	if (account_walt)
+		walt_dec_cfs_cumulative_runnable_avg(cfs_rq, p);
+#endif
+}
+
 static void set_delayed(struct sched_entity *se)
 {
+	struct task_struct *p;
+	struct rq *rq;
+
 	se->sched_delayed = 1;
 
-	/* Only task entities contribute to hierarchical runnable counts. */
+	/* Group entities carry no independent task WALT demand. */
 	if (!entity_is_task(se)) {
 		struct cfs_rq *cfs_rq = cfs_rq_of(se);
 
@@ -406,29 +431,37 @@ static void set_delayed(struct sched_entity *se)
 		return;
 	}
 
+	p = task_of(se);
+	rq = rq_of(cfs_rq_of(se));
 	for_each_sched_entity(se) {
 		struct cfs_rq *cfs_rq = cfs_rq_of(se);
 
-		cfs_rq->h_nr_running--;
+		eevdf_h_nr_running_dec(cfs_rq, p, true);
 		update_load_avg(cfs_rq, se, UPDATE_TG);
 		update_cfs_group(se);
 
 		if (cfs_rq_throttled(cfs_rq))
 			break;
 	}
+#ifdef CONFIG_SCHED_WALT
+	walt_dec_cumulative_runnable_avg(rq, p);
+#endif
 }
 
 static void clear_delayed(struct sched_entity *se, bool requeue)
 {
+	struct task_struct *p;
+
 	se->sched_delayed = 0;
 
 	if (!entity_is_task(se))
 		return;
 
+	p = task_of(se);
 	for_each_sched_entity(se) {
 		struct cfs_rq *cfs_rq = cfs_rq_of(se);
 
-		cfs_rq->h_nr_running++;
+		eevdf_h_nr_running_inc(cfs_rq, p, requeue);
 		if (requeue) {
 			update_load_avg(cfs_rq, se, UPDATE_TG);
 			update_cfs_group(se);
