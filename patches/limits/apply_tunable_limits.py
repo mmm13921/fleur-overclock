@@ -204,6 +204,12 @@ for match in matches:
         raise SystemExit(f"{name}: proc_handler missing")
     handler_name = handler.group(1)
 
+    # uclamp controls are bounded to the scheduler's utilization scale (0..1024)
+    # by their dedicated handler; they are semantic controls, not unbounded knobs.
+    if is_sched and handler_name == "sysctl_sched_uclamp_handler":
+        already_unbounded.append(name + ":semantic-uclamp")
+        continue
+
     if is_vm:
         if handler_name not in GENERIC_MINMAX:
             already_unbounded.append(name)
