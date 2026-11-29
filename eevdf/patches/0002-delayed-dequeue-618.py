@@ -338,7 +338,7 @@ static void requeue_delayed_entity(struct sched_entity *se)
 	update_load_avg(cfs_rq, se, 0);
 }
 
-static bool
+static void
 '''
 fair = fair.replace(anchor, helpers, 1)
 write("kernel/sched/fair.c", fair)
