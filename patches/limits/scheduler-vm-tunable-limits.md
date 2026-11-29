@@ -5,11 +5,11 @@ The active patch is `scripts/apply_tunable_limits.py`; the archived copy in this
 ## Type-aware numeric handling
 
 - Numeric scheduler controls use a zero lower bound where supported and have no artificial `.extra2` ceiling. Their native C storage type remains the ultimate limit.
-- Signed `int`, unsigned `int`, and unsigned `long` use separate parser wrappers. The input `-1` maps to the maximum positive value of the actual storage type: `INT_MAX`, `UINT_MAX`, or `ULONG_MAX`. The implementation does not infer signedness from `.maxlen`.
+- Signed `int`, unsigned `int`, and unsigned `long` use separate parser wrappers. The input `-1` maps to the maximum positive value of the backing type: `INT_MAX`, `UINT_MAX`, or `ULONG_MAX`. Signedness is never inferred from `.maxlen` alone.
 - `sched_base_slice` is an unsigned-int EEVDF control. It uses the unsigned parser, an unsigned zero minimum, and the dedicated `sched_proc_douintvec_minus_one` wrapper. Writing `-1` stores `UINT_MAX`; ordinary writes accept `0..UINT_MAX`. The old signed parser and 100,000,000 cap were incorrect.
 - `sched_nr_migrate`, `sched_migration_cost_ns`, and `sched_walt_cpu_high_irqload` are explicitly treated as unsigned-int controls and use `-1 -> UINT_MAX`.
-- Boolean, enumeration, percentage, window-size, and coupled RT controls retain semantic bounds. This includes the EEVDF feature switches and WALT bool/enum/percentage/window controls.
-- Custom scheduler handlers that do not have a type-safe sentinel adapter cause the patch audit to fail; they are not silently reported as supporting `-1`.
+- Boolean, enumeration, percentage, window-size, utilization-clamp, and coupled RT controls retain semantic bounds. This includes EEVDF feature switches, WALT bool/enum/percentage/window controls, and `sched_util_clamp_min/max`.
+- Unsupported custom numeric handlers cause the patch audit to fail rather than silently claiming `-1` support.
 
 ## Other tunables
 
