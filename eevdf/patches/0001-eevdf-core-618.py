@@ -524,14 +524,8 @@ replace_once(
     "preserve custom slice in legacy scheduler changes",
 )
 
-replace_once(
-    "kernel/sysctl.c",
-    "static struct ctl_table kern_table[] = {",
-    "static unsigned int meys_min_sched_base_slice_ns = 0;\n"
-    "static unsigned int meys_max_sched_base_slice_ns = UINT_MAX;\n\n"
-    "static struct ctl_table kern_table[] = {",
-    "EEVDF base slice sysctl bounds",
-)
+# The final type-correct minimum and -1 wrapper are installed by the
+# scheduler/VM limits layer after EEVDF table generation.
 
 # 11. Export the EEVDF feature switches as writable /proc/sys/kernel controls.
 replace_once(
@@ -579,8 +573,6 @@ replace_once(
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
     "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
-    "\t\t.extra1\t\t= &meys_min_sched_base_slice_ns,\n"
-    "\t\t.extra2\t\t= &meys_max_sched_base_slice_ns,\n"
     "\t},\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_eevdf_place_lag\",\n"
