@@ -41,3 +41,13 @@
 - rerun IDs:
 - audit / compile / package / artifact / boot / device test:
 - ریسک یا مورد حل‌نشده:
+
+
+## خطای جدید capacity-margin patcher — 2026-11-30
+
+- اولین تلاش workflow برای افزودن `sched_capacity_margin` به sysctl table شکست خورد؛ run ID در سوابق قابل بازیابی ثبت نشده و نباید حدس زده شود.
+- Root cause ثبت‌شده: patcher entry جدید را پیش از trailing comma ورودی `sched_cpu_mode` درج می‌کرد و syntax جدول C را خراب می‌کرد.
+- Fix: patcher اکنون whitespace را رد می‌کند، وجود comma را assert می‌کند و entry جدید را بعد از comma درج می‌کند.
+- Fix commit در main: [935d5f19aee10741e868fe5a530e32b7e929a5df](https://github.com/mmm13921/fleur-overclock/commit/935d5f19aee10741e868fe5a530e32b7e929a5df).
+- Final successful run: [46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094); audit, compile, AnyKernel package and ZIP integrity PASS; user confirmed boot.
+- از ثبت run ID ناموجود خودداری کن. جزئیات و prevention در [current-state.md](../current-state.md) و [cpu-capacity-margin-sysctl.md](cpu-capacity-margin-sysctl.md) است.
