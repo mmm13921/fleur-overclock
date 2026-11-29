@@ -61,6 +61,7 @@ checks = [
     ("delay.uninterruptible_guard", "!!task_contributes_to_load(p) &&" in src["core"] and "!p->se.sched_delayed;" in src["core"]),
     ("delay.local_wakeup_load_guard", "p->sched_contributes_to_load = 0;" in src["core"] and "ENQUEUE_DELAYED" in src["core"]),
     ("delay.migration_tasklist", "list_move(&p->se.group_node, &rq->cfs_tasks);" in src["fair"]),
+    ("delay.bandwidth_leaf_lists", "list_add_leaf_cfs_rq(cfs_rq)" in src["fair"] and "assert_list_leaf_cfs_rq(rq);" in src["fair"]),
     ("delay.class_tasklist_cleanup", src["core"].count("list_del_init(&p->se.group_node);") >= 2),
     ("delay.nonfair_callbacks", all("static bool dequeue_task_" + n in src[k] and "return true;" in src[k] for k,n in [("rt","rt"),("dl","dl"),("stop","stop"),("idle","idle")])),
 
