@@ -116,7 +116,11 @@ grep -qx "result=PASS" "$ARTIFACT_DIR/eevdf-legacy-cleanup-audit.txt"
 python3 -m py_compile "$WORKSPACE/eevdf/patches/0002-delayed-dequeue-618.py"
 python3 "$WORKSPACE/eevdf/patches/0002-delayed-dequeue-618.py" "$SRC_DIR" "$ARTIFACT_DIR/eevdf-delayed-dequeue-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/eevdf-delayed-dequeue-audit.txt"
-python3 "$WORKSPACE/eevdf/audit_eevdf_618.py" "$SRC_DIR" > "$ARTIFACT_DIR/eevdf-audit.txt"
+if ! python3 "$WORKSPACE/eevdf/audit_eevdf_618.py" "$SRC_DIR" > "$ARTIFACT_DIR/eevdf-audit.txt"; then
+  cat "$ARTIFACT_DIR/eevdf-audit.txt"
+  exit 1
+fi
+cat "$ARTIFACT_DIR/eevdf-audit.txt"
 grep -q "^eevdf_core=PASS$" "$ARTIFACT_DIR/eevdf-audit.txt"
 grep -q "^eevdf_delay_dequeue=PASS$" "$ARTIFACT_DIR/eevdf-audit.txt"
 grep -qx "eevdf_6_18_full=PASS" "$ARTIFACT_DIR/eevdf-audit.txt"
