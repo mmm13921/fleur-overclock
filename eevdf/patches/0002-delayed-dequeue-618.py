@@ -421,24 +421,30 @@ static inline void finish_delayed_dequeue_entity(struct sched_entity *se)
 
 static void requeue_delayed_entity(struct sched_entity *se)
 {
-	struct cfs_rq *cfs_rq = cfs_rq_of(se);
+	for_each_sched_entity(se) {
+		struct cfs_rq *cfs_rq = cfs_rq_of(se);
 
-	WARN_ON_ONCE(!se->sched_delayed);
-	WARN_ON_ONCE(!se->on_rq);
+		if (!se->sched_delayed)
+			continue;
 
-	if (sched_feat(DELAY_ZERO)) {
-		update_entity_lag(cfs_rq, se);
-		if (se->vlag > 0) {
-			if (se != cfs_rq->curr)
-				__dequeue_entity(cfs_rq, se);
-			se->vlag = 0;
-			place_entity(cfs_rq, se, 0);
-			if (se != cfs_rq->curr)
-				__enqueue_entity(cfs_rq, se);
+		WARN_ON_ONCE(!se->on_rq);
+
+		if (sched_feat(DELAY_ZERO)) {
+			update_entity_lag(cfs_rq, se);
+			if (se->vlag > 0) {
+				if (se != cfs_rq->curr)
+					__dequeue_entity(cfs_rq, se);
+				se->vlag = 0;
+				place_entity(cfs_rq, se, 0);
+				if (se != cfs_rq->curr)
+					__enqueue_entity(cfs_rq, se);
+			}
 		}
-	}
 
-	clear_delayed(se, true);
+		clear_delayed(se, true);
+		update_load_avg(cfs_rq, se, UPDATE_TG);
+		update_cfs_group(se);
+	}
 }
 
 static void
@@ -464,7 +470,7 @@ replace_function(
             "\t\tWARN_ON_ONCE(delay && se->sched_delayed);\n"
             "\t\tupdate_curr(cfs_rq);\n"
             "\t\tif (sched_feat(DELAY_DEQUEUE) && delay &&\n"
-            "\t\t    entity_is_task(se) && !throttled_hierarchy(cfs_rq) &&\n"
+            "\t\t    !throttled_hierarchy(cfs_rq) &&\n"
             "\t\t    !entity_eligible(cfs_rq, se)) {\n"
             "\t\t\tif (cfs_rq->next == se)\n"
             "\t\t\t\tcfs_rq->next = NULL;\n"
@@ -533,13 +539,23 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 	for_each_sched_entity(se) {
 		cfs_rq = cfs_rq_of(se);
 		if (!dequeue_entity(cfs_rq, se, flags)) {
-			/* The task stays queued in the EEVDF tree, but is no longer runnable. */
-			sub_nr_running(rq, 1);
+			if (entity_is_task(se)) {
+				/* The task stays queued in the EEVDF tree, but is no longer runnable. */
+				sub_nr_running(rq, 1);
 #ifdef CONFIG_MTK_CORE_CTL
-			inc_nr_heavy_running(3, p, -1, false);
+				inc_nr_heavy_running(3, p, -1, false);
 #endif
-			hrtick_update(rq);
-			return false;
+				hrtick_update(rq);
+				return false;
+			}
+
+			/* A delayed group entity is retained, but this task is gone. */
+			if (cfs_rq_throttled(cfs_rq))
+				break;
+			if (!delayed_migration)
+				cfs_rq->h_nr_running--;
+			se = parent_entity(se);
+			break;
 		}
 
 		if (cfs_rq_throttled(cfs_rq))
@@ -628,6 +644,12 @@ fn = fn.replace(
     "\tif (!task_delayed || (flags & ENQUEUE_DELAYED))\n\t\tschedtune_enqueue_task(p, cpu_of(rq));",
     1,
 )
+fn = fn.replace(
+    marker,
+    "\tif (!task_delayed)\n"
+    "\t\trequeue_delayed_entity(parent_entity(se));\n\n" + marker,
+    1,
+)
 marker = "\t/*\n\t * If in_iowait is set, the code below may not trigger any cpufreq"
 if fn.count(marker) != 1:
     raise SystemExit("enqueue_task_fair: delayed wakeup insertion anchor mismatch")
@@ -690,6 +712,33 @@ if fair.count(proto) != 1:
     if fair.count(pick_anchor) != 1:
         raise SystemExit("pick_next_entity declaration anchor missing")
     fair = fair.replace(pick_anchor, proto + "\n" + pick_anchor, 1)
+group_helper = r'''static void dequeue_delayed_group_entity(struct cfs_rq *cfs_rq,
+					struct sched_entity *se)
+{
+	int flags = DEQUEUE_SLEEP | DEQUEUE_DELAYED;
+
+	while (se) {
+		cfs_rq = cfs_rq_of(se);
+		if (!dequeue_entity(cfs_rq, se, flags))
+			break;
+
+		if (cfs_rq_throttled(cfs_rq) || cfs_rq->load.weight)
+			break;
+
+		se = parent_entity(se);
+		if (se)
+			flags = DEQUEUE_SLEEP |
+				(se->sched_delayed ? DEQUEUE_DELAYED : 0);
+	}
+}
+
+'''
+pick_anchor = "static struct sched_entity *\\npick_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *curr)"
+if fair.count(pick_anchor) != 1:
+    raise SystemExit("group delayed cleanup insertion anchor mismatch")
+fair = fair.replace(pick_anchor, group_helper + pick_anchor, 1)
+write("kernel/sched/fair.c", fair)
+
 old = "\treturn pick_eevdf(cfs_rq);\n}"
 new = (
     "\t{\n"
@@ -698,6 +747,8 @@ new = (
     "\t\t\tif (entity_is_task(se))\n"
     "\t\t\t\tdequeue_task_fair(rq_of(cfs_rq), task_of(se),\n"
     "\t\t\t\t\t\t  DEQUEUE_SLEEP | DEQUEUE_DELAYED);\n"
+    "\t\t\telse\n"
+    "\t\t\t\tdequeue_delayed_group_entity(cfs_rq, se);\n"
     "\t\t\treturn NULL;\n"
     "\t\t}\n"
     "\t\treturn se;\n"
