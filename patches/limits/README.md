@@ -1,3 +1,4 @@
-# Scheduler and VM tunable limits
+# Scheduler limits patch
 
-This directory stores the active scheduler/VM limit patch and its specification. Keep `apply_tunable_limits.py` identical to `scripts/apply_tunable_limits.py`. Signed and unsigned scheduler values use separate type-aware handlers; `-1` maps to the maximum positive value for the backing type. Semantic Boolean, enum, percentage, WALT window, and RT bounds are preserved. See [the full specification](scheduler-vm-tunable-limits.md).
+Scheduler-only sysctl limit and `-1` handling. Signed and unsigned integer values use type-matched handlers; `-1` maps to the maximum positive value for the backing type. Boolean, enum, WALT, uclamp, vendor threshold, and RT semantic bounds are preserved. VM and governor patches remain separate.
+See [the specification](scheduler-vm-tunable-limits.md).
