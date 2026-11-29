@@ -17,6 +17,7 @@ Governors:
 
 Files:
 - `governor`, `available_governors`
+- `gpu_governor` (current selected policy), `gpu_available_governor` (one policy per line)
 - `min_freq`, `max_freq`, `force_freq`
 - `current_freq`, `gpu_load`
 - `up_threshold`, `down_threshold`, `up_step`, `down_step`
@@ -24,5 +25,7 @@ Files:
 Frequency values use the native units returned by `mt_gpufreq`; do not assume MHz or kHz. Read `current_freq` first and use the same units. OPP index direction is handled internally (index 0 is the highest-performance OPP).
 
 The selected governor operates on GED's OPP index at the GED commit boundary. The original MediaTek customization, bottom-frequency, and thermal clamps run afterward and remain authoritative. No direct clock/voltage register writes are added.
+
+The compatibility ABI keeps the current selection separate from the newline-delimited choice list. The default is `ged`, never a numeric `-1` sentinel.
 
 The new governors are experimental. Keep `ged` selected until device validation; CI compilation and packaging do not prove runtime stability.
