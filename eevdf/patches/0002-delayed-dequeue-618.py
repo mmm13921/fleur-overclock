@@ -733,7 +733,7 @@ group_helper = r'''static void dequeue_delayed_group_entity(struct cfs_rq *cfs_r
 }
 
 '''
-pick_anchor = "static struct sched_entity *\\npick_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *curr)"
+pick_anchor = "static struct sched_entity *\npick_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *curr)"
 if fair.count(pick_anchor) != 1:
     raise SystemExit("group delayed cleanup insertion anchor mismatch")
 fair = fair.replace(pick_anchor, group_helper + pick_anchor, 1)
