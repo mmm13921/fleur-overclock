@@ -241,10 +241,10 @@ replace_once(
     "\tif (!(p->state & TASK_NORMAL))\n"
     "\t\tgoto out;\n\n"
     "\ttrace_sched_waking(p);\n\n"
-    "\tif (task_on_rq_queued(p) && p->se.sched_delayed) {\n"
-    "\t\tp->sched_contributes_to_load = 0;\n"
-    "\t\tenqueue_task(rq, p, ENQUEUE_WAKEUP | ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n"
-    "\t}\n\n"
+    "\tif (p->se.sched_delayed)\n"
+    "\t\tp->sched_contributes_to_load = 0;\n\n"
+    "\tif (task_on_rq_queued(p) && p->se.sched_delayed)\n"
+    "\t\tenqueue_task(rq, p, ENQUEUE_WAKEUP | ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n\n"
     "\tif (!task_on_rq_queued(p)) {",
     "local delayed wakeup",
 )
@@ -274,6 +274,19 @@ replace_count(
     2,
     "delayed wake iowait accounting",
 )
+replace_once(
+    "kernel/sched/core.c",
+    "\t\tif (p->in_iowait) {\n"
+    "\t\t\tdelayacct_blkio_end(p);\n"
+    "\t\t\tatomic_dec(&rq->nr_iowait);\n"
+    "\t\t}",
+    "\t\tif (p->in_iowait && !p->se.sched_delayed) {\n"
+    "\t\t\tdelayacct_blkio_end(p);\n"
+    "\t\t\tatomic_dec(&rq->nr_iowait);\n"
+    "\t\t}",
+    "local delayed wake iowait accounting",
+)
+
 replace_once(
     "kernel/sched/core.c",
     "\t\twake_flags |= WF_MIGRATED;\n"
