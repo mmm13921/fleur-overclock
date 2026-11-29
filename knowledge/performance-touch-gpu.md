@@ -56,3 +56,8 @@
 - GPU frequency/voltage/thermal throttle و GED events.
 - memory PSI، LMKD kill logs و app cold/warm launch.
 - battery/thermal state ثابت در مقایسه‌ها.
+
+
+## وضعیت فعلی performance baseline — 2026-11-30
+
+MEYS V7 / run 46319173094 بوت موفق دارد. هدف اصلی همچنان COD Mobile با frame-time و input latency پایین است؛ ادعای بهبود FPS بدون تست frame pacing، touch latency، CPU/GPU residency و thermal معتبر نیست. تجربه‌های قدیمی GPU (حدود 1003MHz بوت‌شده، عدم سود روانی 1050/1100MHz، عدم بوت 1400MHz@1.1V) فقط مشاهدات تاریخی‌اند. Capacity margin جدید از schedutil frequency جداست. از تغییر OPP/voltage/thermal یا filesystem در کار scheduler خودداری شود. جزئیات کامل در [current-state.md](current-state.md).
