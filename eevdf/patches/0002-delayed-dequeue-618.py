@@ -438,6 +438,10 @@ static void set_delayed(struct sched_entity *se)
 
 		eevdf_h_nr_running_dec(cfs_rq, p, true);
 		update_load_avg(cfs_rq, se, UPDATE_TG);
+#ifdef CONFIG_SCHED_HMP
+		if (sched_feat(SCHED_HMP) && entity_is_task(se))
+			hmp_dequeue_entity_load_avg(cfs_rq, se);
+#endif
 		update_cfs_group(se);
 
 		if (cfs_rq_throttled(cfs_rq))
@@ -464,6 +468,10 @@ static void clear_delayed(struct sched_entity *se, bool requeue)
 		eevdf_h_nr_running_inc(cfs_rq, p, requeue);
 		if (requeue) {
 			update_load_avg(cfs_rq, se, UPDATE_TG);
+#ifdef CONFIG_SCHED_HMP
+			if (sched_feat(SCHED_HMP) && entity_is_task(se))
+				hmp_enqueue_entity_load_avg(cfs_rq, se);
+#endif
 			update_cfs_group(se);
 		}
 
