@@ -300,7 +300,12 @@ replace_once(
     "\tdelayed_class_change = p->se.sched_delayed && !fair_policy(policy);\n"
     "\tif (queued)\n\t\tdequeue_task(rq, p, queue_flags |\n"
     "\t\t\t     (delayed_class_change ? DEQUEUE_SLEEP | DEQUEUE_DELAYED : 0));\n"
-    "\tif (delayed_class_change)\n\t\tqueued = 0;\n"
+    "\tif (delayed_class_change) {\n"
+    "\t\tqueued = 0;\n"
+    "#ifdef CONFIG_SMP\n"
+    "\t\tlist_del_init(&p->se.group_node);\n"
+    "#endif\n"
+    "\t}\n"
     "\tif (running)\n\t\tput_prev_task(rq, p);\n\n\tprev_class = p->sched_class;",
     "setscheduler delayed class exit",
 )
@@ -326,7 +331,12 @@ replace_once(
     "\tdelayed_class_change = p->se.sched_delayed && (dl_prio(prio) || rt_prio(prio));\n"
     "\tif (queued)\n\t\tdequeue_task(rq, p, queue_flag |\n"
     "\t\t\t     (delayed_class_change ? DEQUEUE_SLEEP | DEQUEUE_DELAYED : 0));\n"
-    "\tif (delayed_class_change)\n\t\tqueued = 0;\n"
+    "\tif (delayed_class_change) {\n"
+    "\t\tqueued = 0;\n"
+    "#ifdef CONFIG_SMP\n"
+    "\t\tlist_del_init(&p->se.group_node);\n"
+    "#endif\n"
+    "\t}\n"
     "\tif (running)\n\t\tput_prev_task(rq, p);",
     "PI delayed class exit",
 )
@@ -633,6 +643,27 @@ fn = fn.replace(
     "\t\thrtick_update(rq);\n"
     "\t\treturn;\n"
     "\t}\n\n" + marker,
+# A delayed entity migrated while asleep must move its cfs_tasks node with it.
+fn = fn.replace(
+    marker,
+    "\tif (flags & ENQUEUE_DELAYED) {\n"
+    "\t\trequeue_delayed_entity(se);\n"
+    "\t\t#ifdef CONFIG_MTK_CORE_CTL\n"
+    "\t\tinc_nr_heavy_running(2, p, 1, false);\n"
+    "\t\t#endif\n"
+    "\t\tadd_nr_running(rq, 1);\n"
+    "\t\tupdate_overutilized_status(rq);\n"
+    "\t\tif (p->in_iowait)\n"
+    "\t\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);\n"
+    "\t\thrtick_update(rq);\n"
+    "\t\treturn;\n"
+    "\t}\n\n"
+    "#ifdef CONFIG_SMP\n"
+    "\tif (task_delayed)\n"
+    "\t\tlist_move(&p->se.group_node, &rq->cfs_tasks);\n"
+    "#endif\n\n" + marker,
+    1,
+)
     1,
 )
 fn = fn.replace(
