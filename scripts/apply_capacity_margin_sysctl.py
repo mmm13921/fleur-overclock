@@ -108,7 +108,13 @@ capacity_entry = """
 \t\t.extra2\t\t= &sched_capacity_margin_max,
 \t},
 """
-sysctl = sysctl[:entry_end] + capacity_entry + sysctl[entry_end:]
+comma_pos = entry_end
+while comma_pos < len(sysctl) and sysctl[comma_pos].isspace():
+    comma_pos += 1
+if comma_pos >= len(sysctl) or sysctl[comma_pos] != ",":
+    raise SystemExit("sched_cpu_mode entry has no trailing comma")
+insert_at = comma_pos + 1
+sysctl = sysctl[:insert_at] + capacity_entry + sysctl[insert_at:]
 sysctl_path.write_text(sysctl)
 
 # HMP's native migration guard is intentionally independent.
