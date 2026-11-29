@@ -49,6 +49,7 @@ checks = [
     ("delay.special_state_exemptions", "DEQUEUE_SPECIAL" in src["sched"] and "DEQUEUE_SPECIAL" in src["core"] and "DEQUEUE_SPECIAL" in src["fair"]),
     ("delay.freezer_exemption", "PF_FROZEN" in src["core"] and "block_flags |= DEQUEUE_SPECIAL" in src["core"]),
     ("delay.parked_task_exemption", "TASK_PARKED" in src["core"] and "DEQUEUE_SPECIAL" in src["core"]),
+    ("delay.throttle_exclusion", "!throttled_hierarchy(cfs_rq)" in src["fair"] and "if (cfs_rq_throttled(cfs_rq))" in src["fair"]),
     ("delay.hierarchical_runnable_accounting", "h_nr_running--;" in src["fair"] and "h_nr_running++;" in src["fair"] and "set_delayed(" in src["fair"] and "clear_delayed(" in src["fair"]),
     ("delay.fallible_generic_dequeue", "static inline bool dequeue_task(" in src["core"] and "bool (*dequeue_task)" in src["sched"]),
     ("delay.sleep_block_split", "static void block_task(" in src["core"] and "__block_task(rq, p)" in src["core"]),
