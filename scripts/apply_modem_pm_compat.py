@@ -85,6 +85,20 @@ dpmaif_suspend = """static int dpmaif_syssuspend(void)
 	CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
 		"[%s] syscore suspend: dpmaif_state=%d md_state=%d\\n",
 		__func__, dpmaif_ctrl->dpmaif_state, md_state);
+
+	/*
+	 * Do not touch the AP-side DPMAIF transport while MD1 is gated,
+	 * stopping, or invalid. In those FSM states the modem lifecycle owns
+	 * shutdown; suspending its transport can leave stale resume state.
+	 */
+	if (md_state == GATED || md_state == WAITING_TO_STOP ||
+	    md_state == INVALID) {
+		CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
+			"[%s] skip DPMAIF suspend: md_state=%d\\n",
+			__func__, md_state);
+		return 0;
+	}
+
 	return dpmaif_suspend(dpmaif_ctrl->hif_id);
 }"""
 
@@ -167,6 +181,9 @@ cldma = cldma[:cldma_resume_start] + cldma_func + cldma[cldma_resume_end:]
 dp_start = dpmaif.index("static void dpmaif_sysresume(void)")
 dp_end = dpmaif.index("static int dpmaif_suspend(", dp_start)
 dp_body = dpmaif[dp_start:dp_end]
+dp_suspend_start = dpmaif.index("static int dpmaif_syssuspend(void)")
+dp_suspend_end = dpmaif.index("\\n}", dp_suspend_start) + 2
+dp_suspend_body = dpmaif[dp_suspend_start:dp_suspend_end]
 cl_start = cldma.index("void cldma_plat_resume(unsigned char md_id)")
 cl_end = cldma.index("\n}", cl_start) + 2
 cl_body = cldma[cl_start:cl_end]
@@ -185,10 +202,21 @@ if "cldma_ctrl->cldma_state != HIF_CLDMA_STATE_PWRON" not in cl_body:
 if "!dpmaif_ctrl" not in dp_body or "!cldma_ctrl" not in cl_body:
     raise SystemExit("NULL-safety guard is missing")
 
+if "!dpmaif_ctrl" not in dp_suspend_body:
+    raise SystemExit("DPMAIF syscore suspend is missing its NULL guard")
+if "ccci_fsm_get_md_state" not in dp_suspend_body:
+    raise SystemExit("DPMAIF syscore suspend is missing its modem FSM read")
+for state in ("GATED", "WAITING_TO_STOP", "INVALID"):
+    if not re.search(r"md_state\\s*==\\s*" + state + r"\\b", dp_suspend_body):
+        raise SystemExit("DPMAIF syscore suspend is missing FSM exclusion: " + state)
+if "return dpmaif_suspend(dpmaif_ctrl->hif_id);" not in dp_suspend_body:
+    raise SystemExit("DPMAIF syscore suspend lost its per-HIF suspend call")
+
 dpmaif_path.write_text(dpmaif)
 cldma_path.write_text(cldma)
 
 print("Applied MT6781 DPMAIF and CLDMA syscore NULL-safety.")
 print("Applied Fleur 4.14 FSM lifecycle guard to DPMAIF and CLDMA resume.")
+print("DPMAIF syscore suspend skips GATED/WAITING_TO_STOP/INVALID before touching transport.")
 print("GATED/WAITING_TO_STOP/INVALID are skipped; HS1/HS2 and recovery states remain eligible.")
 print("Original DPMAIF/CLDMA hardware-state gates and per-HIF syscore ownership are preserved.")
