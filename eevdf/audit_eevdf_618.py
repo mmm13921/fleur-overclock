@@ -14,6 +14,10 @@ paths = {
     "entity": root / "include/linux/sched.h",
     "core": root / "kernel/sched/core.c",
     "sched": root / "kernel/sched/sched.h",
+    "rt": root / "kernel/sched/rt.c",
+    "dl": root / "kernel/sched/deadline.c",
+    "stop": root / "kernel/sched/stop_task.c",
+    "idle": root / "kernel/sched/idle.c",
     "sysctl": root / "kernel/sysctl.c",
 }
 missing = [str(p) for p in paths.values() if not p.is_file()]
