@@ -382,8 +382,13 @@ static void set_delayed(struct sched_entity *se)
 	se->sched_delayed = 1;
 
 	/* Only task entities contribute to hierarchical runnable counts. */
-	if (!entity_is_task(se))
+	if (!entity_is_task(se)) {
+		struct cfs_rq *cfs_rq = cfs_rq_of(se);
+
+		update_load_avg(cfs_rq, se, UPDATE_TG);
+		update_cfs_group(se);
 		return;
+	}
 
 	for_each_sched_entity(se) {
 		struct cfs_rq *cfs_rq = cfs_rq_of(se);
