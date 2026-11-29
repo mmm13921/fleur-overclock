@@ -58,6 +58,7 @@
 | [EEVDF 6.18](builds/eevdf-618.md) | بک‌پورت، خطاهای compile و بررسی معنایی |
 | [Scheduler sysctl repair](builds/scheduler-sysctl-repair-2026-11-30.md) | اصلاح نوع داده، محدودیت‌ها و ABI callback |
 | [CPU capacity margin](builds/cpu-capacity-margin-sysctl.md) | sysctl زنده و استقلال HMP/schedutil |
+| [Build 46319173094](builds/build-46319173094.md) | گزارش بیلد مبنای فعلی و بوت تأییدشده |
 | [خطاهای CI](builds/known-ci-failures.md) | خطاهای عمومی workflow/build |
 | [فهرست خطاهای بیلد](builds/build-failures-index.md) | index خطاهای شناخته‌شده و root causeها |
 | [Preflight](preflight.md) | روند اجباری قبل از هر build و جلوگیری از تکرار خطا |
