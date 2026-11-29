@@ -39,10 +39,11 @@ jobs:
           grep -q '103125' scripts/apply_gpu_1003.py
           grep -q 'gpu_governor(list+write)' scripts/apply_gpu_governors.py
           ! grep -q 'gpu_available_governor' scripts/apply_gpu_governors.py
-          ! grep -q 'gpu_freq_table' scripts/apply_gpu_governors.py
-          ! grep -q 'gpu_model_attr' scripts/apply_gpu_governors.py
-          ! grep -q 'gpu_busy_attr' scripts/apply_gpu_governors.py
-          ! grep -q 'gpu_clock_attr' scripts/apply_gpu_governors.py
+          grep -q 'gpu_freq_table_attr' scripts/apply_gpu_governors.py
+          grep -q 'gpu_model_attr' scripts/apply_gpu_governors.py
+          grep -q 'gpu_busy_attr' scripts/apply_gpu_governors.py
+          grep -q 'gpu_clock_attr' scripts/apply_gpu_governors.py
+          grep -q 'gpu_governor_attr' scripts/apply_gpu_governors.py
           grep -q 'gpu_min_clock' scripts/apply_gpu_governors.py
           grep -q 'gpu_max_clock' scripts/apply_gpu_governors.py
           grep -q 'ged_ski ABI' scripts/build_kernel.sh
