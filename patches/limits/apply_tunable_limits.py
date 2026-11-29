@@ -130,6 +130,8 @@ SCHED_PROTECTED = {
     "sched_walt_ravg_hist_size",
     "sched_walt_init_task_load_pct",
     "sched_walt_ravg_window",
+    "sched_util_clamp_min",
+    "sched_util_clamp_max",
 }
 VM_TARGETS = {"extfrag_threshold", "watermark_scale_factor", "swappiness"}
 UNSIGNED_INT_TARGETS = {
