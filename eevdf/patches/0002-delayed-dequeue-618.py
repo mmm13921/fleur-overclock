@@ -407,13 +407,24 @@ static void clear_delayed(struct sched_entity *se, bool requeue)
 	if (!entity_is_task(se))
 		return;
 
-	for_each_sched_entity(se) {
-		struct cfs_rq *cfs_rq = cfs_rq_of(se);
+	{
+		bool first = true;
 
-		cfs_rq->h_nr_running++;
-		if (requeue) {
-			update_load_avg(cfs_rq, se, UPDATE_TG);
-			update_cfs_group(se);
+		for_each_sched_entity(se) {
+			struct cfs_rq *cfs_rq = cfs_rq_of(se);
+
+			if (requeue && !first && cfs_rq_throttled(cfs_rq))
+				break;
+
+			cfs_rq->h_nr_running++;
+			if (requeue) {
+				update_load_avg(cfs_rq, se, UPDATE_TG);
+				update_cfs_group(se);
+			}
+
+			if (cfs_rq_throttled(cfs_rq))
+				break;
+			first = false;
 		}
 	}
 }
@@ -672,11 +683,13 @@ fn = fn.replace(
     marker,
     "\tif (flags & ENQUEUE_DELAYED) {\n"
     "\t\trequeue_delayed_entity(se);\n"
-    "\t\t#ifdef CONFIG_MTK_CORE_CTL\n"
-    "\t\tinc_nr_heavy_running(2, p, 1, false);\n"
-    "\t\t#endif\n"
-    "\t\tadd_nr_running(rq, 1);\n"
-    "\t\tupdate_overutilized_status(rq);\n"
+    "\t\tif (!throttled_hierarchy(cfs_rq_of(se))) {\n"
+    "\t\t\t#ifdef CONFIG_MTK_CORE_CTL\n"
+    "\t\t\tinc_nr_heavy_running(2, p, 1, false);\n"
+    "\t\t\t#endif\n"
+    "\t\t\tadd_nr_running(rq, 1);\n"
+    "\t\t\tupdate_overutilized_status(rq);\n"
+    "\t\t}\n"
     "\t\tif (p->in_iowait)\n"
     "\t\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);\n"
     "\t\tif (cfs_bandwidth_used()) {\n"
