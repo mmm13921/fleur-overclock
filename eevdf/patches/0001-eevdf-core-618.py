@@ -527,8 +527,8 @@ replace_once(
 replace_once(
     "kernel/sysctl.c",
     "static struct ctl_table kern_table[] = {",
-    "static int meys_min_sched_base_slice_ns = 0;\n"
-    "static int meys_max_sched_base_slice_ns = 100000000;\n\n"
+    "static unsigned int meys_min_sched_base_slice_ns = 0;\n"
+    "static unsigned int meys_max_sched_base_slice_ns = UINT_MAX;\n\n"
     "static struct ctl_table kern_table[] = {",
     "EEVDF base slice sysctl bounds",
 )
@@ -578,7 +578,7 @@ replace_once(
     "\t\t.data\t\t= &sysctl_sched_base_slice,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
+    "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
     "\t\t.extra1\t\t= &meys_min_sched_base_slice_ns,\n"
     "\t\t.extra2\t\t= &meys_max_sched_base_slice_ns,\n"
     "\t},\n"
