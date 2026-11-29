@@ -182,7 +182,7 @@ dp_start = dpmaif.index("static void dpmaif_sysresume(void)")
 dp_end = dpmaif.index("static int dpmaif_suspend(", dp_start)
 dp_body = dpmaif[dp_start:dp_end]
 dp_suspend_start = dpmaif.index("static int dpmaif_syssuspend(void)")
-dp_suspend_end = dpmaif.index("\\n}", dp_suspend_start) + 2
+dp_suspend_end = dpmaif.index("\n}", dp_suspend_start) + 2
 dp_suspend_body = dpmaif[dp_suspend_start:dp_suspend_end]
 cl_start = cldma.index("void cldma_plat_resume(unsigned char md_id)")
 cl_end = cldma.index("\n}", cl_start) + 2
@@ -207,7 +207,7 @@ if "!dpmaif_ctrl" not in dp_suspend_body:
 if "ccci_fsm_get_md_state" not in dp_suspend_body:
     raise SystemExit("DPMAIF syscore suspend is missing its modem FSM read")
 for state in ("GATED", "WAITING_TO_STOP", "INVALID"):
-    if not re.search(r"md_state\\s*==\\s*" + state + r"\\b", dp_suspend_body):
+    if not re.search(r"md_state\s*==\s*" + state + r"\b", dp_suspend_body):
         raise SystemExit("DPMAIF syscore suspend is missing FSM exclusion: " + state)
 if "return dpmaif_suspend(dpmaif_ctrl->hif_id);" not in dp_suspend_body:
     raise SystemExit("DPMAIF syscore suspend lost its per-HIF suspend call")
