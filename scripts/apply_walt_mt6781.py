@@ -137,13 +137,15 @@ replace_once("kernel/sched/deadline.c",
     "\tsub_nr_running(rq_of_dl_rq(dl_rq), 1);\n",
     "\tsub_nr_running(rq_of_dl_rq(dl_rq), 1);\n\twalt_dec_cumulative_runnable_avg(rq_of_dl_rq(dl_rq), dl_task_of(dl_se));\n",
     "WALT deadline dequeue demand")
+stop_source = read("kernel/sched/stop_task.c")
+stop_dequeue_anchor = "static bool\ndequeue_task_stop(" if "static bool\ndequeue_task_stop(" in stop_source else "static void\ndequeue_task_stop("
 replace_region("kernel/sched/stop_task.c",
-    "static void\nenqueue_task_stop(", "static bool\ndequeue_task_stop(",
+    "static void\nenqueue_task_stop(", stop_dequeue_anchor,
     "\tadd_nr_running(rq, 1);",
     "\tadd_nr_running(rq, 1);\n\twalt_inc_cumulative_runnable_avg(rq, p);",
     "WALT stop enqueue demand")
 replace_region("kernel/sched/stop_task.c",
-    "static bool\ndequeue_task_stop(", "static void yield_task_stop(",
+    stop_dequeue_anchor, "static void yield_task_stop(",
     "\tsub_nr_running(rq, 1);",
     "\tsub_nr_running(rq, 1);\n\twalt_dec_cumulative_runnable_avg(rq, p);",
     "WALT stop dequeue demand")
