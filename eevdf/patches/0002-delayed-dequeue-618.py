@@ -205,7 +205,7 @@ replace_once(
     "\t\t\t}\n",
     "\t\t} else {\n"
     "\t\t\tint block_flags = DEQUEUE_NOCLOCK;\n"
-    "\t\t\tif (prev->state & (TASK_STOPPED | TASK_TRACED | TASK_DEAD))\n"
+    "\t\t\tif (prev->state & (TASK_STOPPED | TASK_TRACED | TASK_DEAD | TASK_PARKED))\n"
     "\t\t\t\tblock_flags |= DEQUEUE_SPECIAL;\n"
     "\t\t\tif (prev->flags & PF_FROZEN)\n"
     "\t\t\t\tblock_flags |= DEQUEUE_SPECIAL;\n"
