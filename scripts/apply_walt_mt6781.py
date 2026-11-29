@@ -138,12 +138,12 @@ replace_once("kernel/sched/deadline.c",
     "\tsub_nr_running(rq_of_dl_rq(dl_rq), 1);\n\twalt_dec_cumulative_runnable_avg(rq_of_dl_rq(dl_rq), dl_task_of(dl_se));\n",
     "WALT deadline dequeue demand")
 replace_region("kernel/sched/stop_task.c",
-    "static void\nenqueue_task_stop(", "static void\ndequeue_task_stop(",
+    "static void\nenqueue_task_stop(", "static bool\ndequeue_task_stop(",
     "\tadd_nr_running(rq, 1);",
     "\tadd_nr_running(rq, 1);\n\twalt_inc_cumulative_runnable_avg(rq, p);",
     "WALT stop enqueue demand")
 replace_region("kernel/sched/stop_task.c",
-    "static void\ndequeue_task_stop(", "static void yield_task_stop(",
+    "static bool\ndequeue_task_stop(", "static void yield_task_stop(",
     "\tsub_nr_running(rq, 1);",
     "\tsub_nr_running(rq, 1);\n\twalt_dec_cumulative_runnable_avg(rq, p);",
     "WALT stop dequeue demand")
@@ -191,7 +191,7 @@ replace_region("kernel/sched/fair.c",
     "\t\tcfs_rq->h_nr_running++;\n\t\twalt_inc_cfs_cumulative_runnable_avg(cfs_rq, p);\n",
     "CFS hierarchy enqueue WALT accounting", count=2)
 replace_region("kernel/sched/fair.c",
-    "static void dequeue_task_fair(", "#ifdef CONFIG_SMP",
+    "static bool dequeue_task_fair(", "#ifdef CONFIG_SMP",
     "\t\tcfs_rq->h_nr_running--;\n",
     "\t\tcfs_rq->h_nr_running--;\n\t\twalt_dec_cfs_cumulative_runnable_avg(cfs_rq, p);\n",
     "CFS hierarchy dequeue WALT accounting", count=2)
@@ -201,7 +201,7 @@ replace_region("kernel/sched/fair.c",
     "\t\tadd_nr_running(rq, 1);\n\t\twalt_inc_cumulative_runnable_avg(rq, p);\n",
     "runqueue enqueue WALT accounting")
 replace_region("kernel/sched/fair.c",
-    "static void dequeue_task_fair(", "#ifdef CONFIG_SMP",
+    "static bool dequeue_task_fair(", "#ifdef CONFIG_SMP",
     "\t\tsub_nr_running(rq, 1);\n",
     "\t\tsub_nr_running(rq, 1);\n\t\twalt_dec_cumulative_runnable_avg(rq, p);\n",
     "runqueue dequeue WALT accounting")
