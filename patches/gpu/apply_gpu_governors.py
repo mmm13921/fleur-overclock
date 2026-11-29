@@ -67,6 +67,10 @@ s=s.replace(anchor,anchor+"\n"+code,1)
 anchor="\tif (i32NewFreqID > i32MaxLevel)\n\t\ti32NewFreqID = i32MaxLevel;"
 if s.count(anchor)!=1: raise SystemExit("GED policy clamp anchor mismatch")
 s=s.replace(anchor,"\tif (READ_ONCE(meys_gpu_gov) != MEYS_GED)\n\t\ti32NewFreqID = meys_gpu_policy(ui32GPULoading, i32NewFreqID, ui32GPUFreq);\n"+anchor,1)
+fn=s.index("ged_dvfs_gpu_freq_commit(unsigned long")
+pos=s.index("\tui32CurFreqID = mt_gpufreq_get_cur_freq_index();",fn)
+end=pos+len("\tui32CurFreqID = mt_gpufreq_get_cur_freq_index();")
+s=s[:end]+"\n\tui32NewFreqID = meys_gpu_bound(ui32NewFreqID);"+s[end:]
 s=s.replace("\tmutex_init(&gsVSyncOffsetLock);","\tmutex_init(&gsVSyncOffsetLock);\n\tmeys_gpu_sysfs_init();",1)
 s=s.replace("\tmutex_destroy(&gsVSyncOffsetLock);","\tmeys_gpu_sysfs_exit();\n\tmutex_destroy(&gsVSyncOffsetLock);",1)
 p.write_text(s)
