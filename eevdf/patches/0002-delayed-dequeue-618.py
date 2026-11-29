@@ -937,7 +937,7 @@ checks = {
     ),
 }
 lines = ["Meys EEVDF DELAY_DEQUEUE backport — Fleux V12 / Linux 4.19",
-         "scope=task-level delayed dequeue with legacy CFS hierarchy and MDM/EAS hooks",
+         "scope=task and group entity delayed-dequeue lifecycle with legacy CFS hierarchy and MDM/EAS hooks",
          "reference=Linux v6.18 EEVDF delayed-dequeue state machine",
          "runtime_test=NOT_RUN",
          "device_boot=NOT_TESTED"]
