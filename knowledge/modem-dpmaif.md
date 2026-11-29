@@ -71,3 +71,8 @@ Release: https://github.com/mmm13921/fleur-overclock/releases/tag/meys-projectid
 | Full driver port 4.14 به Fleux V12 | انجام‌شده نیست / تأیید نشده |
 | آنتن‌دهی، تماس و mobile data بعد از port کامل | تست دستگاه موجود نیست |
 | log collection با MT Manager | با `Bad system call` شکست؛ علت نامشخص |
+
+
+## وضعیت جاری مودم و baseline — 2026-11-30
+
+MEYS V7 / run 46319173094 بوت شده است. کاربر قبلاً افت سیگنال/no-service پس از حدود 7–8 ساعت screen-off idle روی HyperOS گزارش کرده بود؛ CCCI، DPMAIF و CLDMA فقط مسیرهای مشکوک‌اند و root cause قطعی ثبت نشده است. در بازخورد بعدی، تکرار مشکل در base جدید گزارش نشد؛ این به معنی اثبات full modem fix نیست. DPMAIF PM guard را با پورت کامل modem 4.14 اشتباه نکن. تست طولانی screen-off، registration، تماس، SMS، mobile data و airplane toggle همچنان مهم است. مرجع: [current-state.md](current-state.md).
