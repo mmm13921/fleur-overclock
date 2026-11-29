@@ -386,7 +386,6 @@ static void set_delayed(struct sched_entity *se)
 		struct cfs_rq *cfs_rq = cfs_rq_of(se);
 
 		update_load_avg(cfs_rq, se, UPDATE_TG);
-		update_cfs_group(se);
 		return;
 	}
 
@@ -567,6 +566,7 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 				break;
 			if (!delayed_migration)
 				cfs_rq->h_nr_running--;
+			update_cfs_group(se);
 			se = parent_entity(se);
 			break;
 		}
