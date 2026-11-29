@@ -562,6 +562,15 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 			else
 				flags &= ~DEQUEUE_DELAYED;
 		}
+		if (!se->on_rq) {
+			if (!delayed_migration)
+				cfs_rq->h_nr_running--;
+			if (cfs_rq->load.weight) {
+				se = parent_entity(se);
+				break;
+			}
+			continue;
+		}
 		if (!dequeue_entity(cfs_rq, se, flags)) {
 			if (entity_is_task(se)) {
 				/* The task stays queued in the EEVDF tree, but is no longer runnable. */
