@@ -4,15 +4,16 @@
 
 ## 1. تثبیت baseline و سورس
 
-- [ ] آخرین build که کاربر صریحاً stable اعلام کرده را پیدا کن؛ هیچ build آزمایشی/ناموفق را baseline نکن.
-- [ ] برای کارهای آینده از Fleux V12 استفاده کن. اگر workflow هنوز V11 را clone می‌کند، قبل از build آن را اصلاح کن یا mismatch را آشکارا گزارش بده.
+- [ ] baseline فعال را از [current-state.md](current-state.md) و [build-baselines.md](build-baselines.md) بخوان؛ اکنون run **46319173094** با source commit `463c8c356f47c9becb8cefaaffadae906b078a1f` است.
+- [ ] این baseline توسط کاربر boot-confirmed شده است؛ run #99 / 46316865185 فقط سابقهٔ قبلی است.
+- [ ] برای کارهای آینده از Fleux V12 استفاده کن. اگر workflow هنوز V11 را clone می‌کند، قبل از build آن را اصلاح کن یا mismatch را آشکارا گزارش کن.
 - [ ] branch، commit SHA، tag، kernel version و source URL را ثبت کن.
 - [ ] تغییرات را نسبت به baseline پایدار مقایسه کن؛ فایل‌ها/patchهای تأییدشده را بی‌دلیل overwrite یا حذف نکن.
-- [ ] قبل از ساخت workflow جدید، workflowهای موجود را بررسی کن؛ jobهای تکراری نساز و فقط یک مسیر build مرجع نگه دار.
+- [ ] پیش از ایجاد workflow جدید، workflowهای موجود را بررسی کن؛ jobهای تکراری نساز و فقط یک مسیر build مرجع نگه دار.
 
 ## 2. جست‌وجوی دانش پیشین
 
-- [ ] `knowledge/builds/build-failures-index.md` و `known-ci-failures.md` را بخوان.
+- [ ] `knowledge/current-state.md` را بخوان؛ سپس `knowledge/builds/build-failures-index.md` و `known-ci-failures.md` را بخوان.
 - [ ] اگر EEVDF تغییر می‌کند، `knowledge/builds/eevdf-618.md` و تمام patcher/auditهای مربوط را بخوان.
 - [ ] اگر modem/DPMAIF تغییر می‌کند، `knowledge/modem-dpmaif.md` را بخوان.
 - [ ] اگر app data/storage/FUSE/F2FS تغییر می‌کند، `knowledge/storage-data.md` را بخوان.
@@ -43,9 +44,11 @@
 - Telegram reinstall شدن را fix کرنل تلقی نکن؛ Recorder و MediaProvider را جداگانه بررسی کن.
 - مسیر private app data را از emulated storage/FUSE و MediaStore جدا کن.
 - FUSE 4.19 را بدون بررسی کامل قابلیت‌ها با درخت 4.14 جایگزین نکن.
+- کاربر ترجیح داده در کارهای نامرتبط scheduler به filesystem دست زده نشود.
 
 ### HMP / EAS / EEVDF
 - HMP/EAS/Hybrid را از EEVDF semantic changes جدا نگه دار.
+- `sched_capacity_margin` فقط به EAS/MTK fits_capacity مربوط است؛ HMP guard مستقل `HMP_CAPACITY_MARGIN=1280` است و schedutil frequency از آن استفاده نمی‌کند.
 - در EEVDF delayed dequeue، rb-tree membership، rq locking، migration, wakeup, entity lifetime، cgroup, PELT/PSI، IOWAIT، throttling، task exit، policy change و CPU hotplug را بررسی کن.
 - Compile success به معنی scheduler correctness نیست.
 
@@ -95,6 +98,7 @@
 - [ ] درس جدید به سند حوزه‌ای مربوطه اضافه شد.
 - [ ] نتیجهٔ موفق/ناموفق و تست دستگاه جداگانه ثبت شد.
 - [ ] هیچ تغییر آزمایشی به‌عنوان stable ثبت نشد.
+- [ ] هر تغییر commit شده و برای آن build آزمایشی ارائه شده است.
 
 ## وضعیت ref upstream در 2026-11-24
 
