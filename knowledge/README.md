@@ -58,3 +58,5 @@
 ## وضعیت آرشیو
 
 این دانش از گفتگوها، release notes، branch names و سوابق قابل بازیابی GitHub گردآوری شده است. هر جا log کامل یا commit دقیق موجود نبوده، مورد به‌عنوان گزارش تاریخی یا علت نامشخص ثبت می‌شود. این آرشیو باید در هر بیلد جدید به‌روزرسانی شود، نه اینکه فقط یک بار نوشته شود.
+
+- [Runtime CPU capacity margin — MEYS V7](builds/cpu-capacity-margin-sysctl.md): live `sched_capacity_margin` sysctl, accepted range, boot-time setting, and separation from the native HMP migration guard.
