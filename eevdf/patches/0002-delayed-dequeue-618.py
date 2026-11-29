@@ -239,6 +239,55 @@ replace_once(
 if "p->se.sched_delayed" not in read("kernel/sched/core.c"):
     raise SystemExit("layer 1 must initialize sched_delayed in __sched_fork")
 
+# Policy and PI transitions from fair to RT/DL must turn a sleeping delayed
+# task into an ordinary blocked task rather than enqueue it in the new class.
+replace_once(
+    "kernel/sched/core.c",
+    "\tint queue_flags = DEQUEUE_SAVE | DEQUEUE_MOVE | DEQUEUE_NOCLOCK;\n\tstruct rq *rq;",
+    "\tint queue_flags = DEQUEUE_SAVE | DEQUEUE_MOVE | DEQUEUE_NOCLOCK;\n"
+    "\tbool delayed_class_change;\n\tstruct rq *rq;",
+    "setscheduler delayed transition local",
+)
+replace_once(
+    "kernel/sched/core.c",
+    "\tqueued = task_on_rq_queued(p);\n\trunning = task_current(rq, p);\n"
+    "\tif (queued)\n\t\tdequeue_task(rq, p, queue_flags);\n"
+    "\tif (running)\n\t\tput_prev_task(rq, p);\n\n\tprev_class = p->sched_class;",
+    "\tqueued = task_on_rq_queued(p);\n\trunning = task_current(rq, p);\n"
+    "\tdelayed_class_change = p->se.sched_delayed && !fair_policy(policy);\n"
+    "\tif (queued)\n\t\tdequeue_task(rq, p, queue_flags |\n"
+    "\t\t\t     (delayed_class_change ? DEQUEUE_SLEEP | DEQUEUE_DELAYED : 0));\n"
+    "\tif (delayed_class_change)\n\t\tqueued = 0;\n"
+    "\tif (running)\n\t\tput_prev_task(rq, p);\n\n\tprev_class = p->sched_class;",
+    "setscheduler delayed class exit",
+)
+replace_once(
+    "kernel/sched/core.c",
+    "void rt_mutex_setprio(struct task_struct *p, struct task_struct *pi_task)\n{\n"
+    "\tint prio, oldprio, queued, running, queue_flag =\n"
+    "\t\tDEQUEUE_SAVE | DEQUEUE_MOVE | DEQUEUE_NOCLOCK;",
+    "void rt_mutex_setprio(struct task_struct *p, struct task_struct *pi_task)\n{\n"
+    "\tint prio, oldprio, queued, running, queue_flag =\n"
+    "\t\tDEQUEUE_SAVE | DEQUEUE_MOVE | DEQUEUE_NOCLOCK;\n"
+    "\tbool delayed_class_change;",
+    "PI delayed transition local",
+)
+replace_once(
+    "kernel/sched/core.c",
+    "\tprev_class = p->sched_class;\n\tqueued = task_on_rq_queued(p);\n"
+    "\trunning = task_current(rq, p);\n"
+    "\tif (queued)\n\t\tdequeue_task(rq, p, queue_flag);\n"
+    "\tif (running)\n\t\tput_prev_task(rq, p);",
+    "\tprev_class = p->sched_class;\n\tqueued = task_on_rq_queued(p);\n"
+    "\trunning = task_current(rq, p);\n"
+    "\tdelayed_class_change = p->se.sched_delayed && (dl_prio(prio) || rt_prio(prio));\n"
+    "\tif (queued)\n\t\tdequeue_task(rq, p, queue_flag |\n"
+    "\t\t\t     (delayed_class_change ? DEQUEUE_SLEEP | DEQUEUE_DELAYED : 0));\n"
+    "\tif (delayed_class_change)\n\t\tqueued = 0;\n"
+    "\tif (running)\n\t\tput_prev_task(rq, p);",
+    "PI delayed class exit",
+)
+
 # Every non-fair scheduling class completes a dequeue synchronously.
 for path, name in [
     ("kernel/sched/rt.c", "dequeue_task_rt"),
@@ -413,6 +462,13 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 	bool delayed_dequeue = flags & DEQUEUE_DELAYED;
 	bool delayed_migration = task_delayed && !delayed_dequeue;
 	int task_sleep = flags & DEQUEUE_SLEEP;
+
+	/* Exit/freezer transitions must not leave a delayed entity queued. */
+	if (task_delayed && (flags & DEQUEUE_SPECIAL)) {
+		flags |= DEQUEUE_DELAYED;
+		delayed_dequeue = true;
+		delayed_migration = false;
+	}
 
 	if (!task_delayed && !delayed_dequeue) {
 		schedtune_dequeue_task(p, cpu_of(rq));
