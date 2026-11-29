@@ -7,6 +7,8 @@ on:
     paths:
       - '.github/workflows/build-gpu-fkm.yml'
       - 'scripts/apply_gpu_governors.py'
+      - 'scripts/apply_gpu_1003.py'
+      - 'scripts/port_mods.py'
       - 'scripts/build_kernel.sh'
       - 'scripts/anykernel_gpu_fkm.sh'
   workflow_dispatch:
@@ -30,8 +32,12 @@ jobs:
       - name: Validate GPU patcher and ABI audit
         run: |
           set -Eeuo pipefail
-          python3 -m py_compile scripts/apply_gpu_governors.py
+          python3 -m py_compile scripts/apply_gpu_governors.py scripts/apply_gpu_1003.py scripts/port_mods.py
           grep -q 'gpu_available_governor' scripts/apply_gpu_governors.py
+          grep -q 'gpu_governor(list+write)' scripts/apply_gpu_governors.py
+          grep -q '1003000' scripts/apply_gpu_1003.py
+          grep -q '93125' scripts/apply_gpu_1003.py
+          grep -q '103125' scripts/apply_gpu_1003.py
           grep -q 'gpu_freq_table' scripts/apply_gpu_governors.py
           grep -q 'gpu_min_clock' scripts/apply_gpu_governors.py
           grep -q 'gpu_max_clock' scripts/apply_gpu_governors.py
@@ -58,12 +64,16 @@ jobs:
           echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
       - name: Build preserved MEYS V6 base with ged_ski-compatible GPU ABI
         run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
-      - name: Verify GPU ABI audit
+      - name: Verify GPU ABI and 1003 MHz OPP audits
         run: |
           set -Eeuo pipefail
           grep -qx 'result=PASS' artifacts/gpu-governor-audit.txt
-          grep -q '^ged_ski_abi=' artifacts/gpu-governor-audit.txt
-          grep -q '^gpu_compat=ged_ski ABI;' artifacts/build-manifest.txt
+          grep -q '^ged_ski_abi=.*gpu_governor(list+write)' artifacts/gpu-governor-audit.txt
+          grep -qx 'result=PASS' artifacts/gpu-oc-1003-audit.txt
+          grep -qx 'gpu_top_opps_khz=1003000,1002000,1001000,1000000' artifacts/gpu-oc-1003-audit.txt
+          grep -qx 'gpu_1003_voltage=93125' artifacts/gpu-oc-1003-audit.txt
+          grep -qx 'gpu_1003_vsram=103125' artifacts/gpu-oc-1003-audit.txt
+          grep -q '^gpu_overclock=MT6781 Mali-G57 MC2 top four OPPs 1003/1002/1001/1000 MHz;' artifacts/build-manifest.txt
       - name: Package AnyKernel3 test ZIP
         env:
           AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
@@ -77,26 +87,27 @@ jobs:
           git -C "$AK_DIR" checkout --detach FETCH_HEAD
           rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
           cp scripts/anykernel_gpu_fkm.sh "$AK_DIR/anykernel.sh"
-          cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/gpu-governor-audit.txt "$AK_DIR/"
+          cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/gpu-governor-audit.txt artifacts/gpu-oc-1003-audit.txt "$AK_DIR/"
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/MEYS-V6-GPU-FKM-AnyKernel3.zip" \
-              META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt gpu-governor-audit.txt
+              META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt gpu-governor-audit.txt gpu-oc-1003-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/MEYS-V6-GPU-FKM-AnyKernel3.zip"
           sha256sum "$GITHUB_WORKSPACE/artifacts/MEYS-V6-GPU-FKM-AnyKernel3.zip" | tee artifacts/MEYS-V6-GPU-FKM-SHA256.txt
       - name: Publish GPU FKM compatibility prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gpu-fkm-abi-1
-          name: MEYS V6 — GPU FKM ABI
+          tag_name: gpu-fkm-abi-2
+          name: MEYS V6 — GPU FKM ABI 2
           target_commitish: ${{ github.sha }}
           prerelease: true
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
             Experimental MEYS V6 / Build 62 kernel for Redmi Note 11S 4G (fleur, MT6781).
-            Adds a ged_ski-compatible GPU sysfs ABI under /sys/kernel/gpu for kernel managers that recognize this interface: gpu_available_governor, gpu_governor, gpu_min_clock, gpu_max_clock, gpu_freq_table, gpu_model, gpu_busy and gpu_clock.
+            Adds a ged_ski-compatible GPU sysfs ABI under /sys/kernel/gpu. gpu_governor exposes the selectable MEYS GPU governor list and accepts governor writes; gpu_available_governor exposes the same list.
+            Applies the MT6781 Mali-G57 top OPP profile at 1003/1002/1001/1000 MHz (1003 MHz voltage 93125, VSRAM 103125). Fleux V6+ native DDS/posdiv implementation is verified; no legacy DDS binary patch is applied.
             GPU min/max controls use the device's real MTK OPP table and retain the original GED/thermal policy path. gpu_tmu is intentionally not exposed because this MT6781 source does not provide a verified GPU temperature API.
             CI build success is not device validation. Test with FKM, EXKM and other supported kernel managers; not every app implements the same GPU sysfs ABI.
           files: |
@@ -105,6 +116,7 @@ jobs:
             artifacts/kernel.config
             artifacts/build-manifest.txt
             artifacts/gpu-governor-audit.txt
+            artifacts/gpu-oc-1003-audit.txt
             artifacts/MEYS-V6-GPU-FKM-SHA256.txt
       - name: Upload build artifacts
         if: always()
