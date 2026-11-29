@@ -75,3 +75,18 @@ This is a metadata inventory of branch tips inspected before cleanup. Each SHA i
 | modem-fix | 2026-11-29 09:36:29 | 08ceff771b2e7bedf194f379777ab4cd3d4acf2e | tip from branch inventory |
 | modem-fix-v2 | 2026-11-29 09:36:29 | adf2f4e4ab7ac64ef668c0f831412c7b2018e348 | tip from branch inventory |
 | ram-overclock | 2026-11-27 17:50:03 | 40f776403ff241c895b326bbdd9289b22aae65cf | same tip as LIMIT-62 |
+
+
+## Current baseline reference — 2026-11-30
+
+The table above is a historical branch-tip inventory captured before cleanup; it is not the active baseline pointer and does not contain complete patch histories. No branch deletion is implied by this archive.
+
+The user-confirmed active kernel baseline is now:
+- Build: MEYS V7
+- Workflow: https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094
+- Source branch at build time: `sched-minus-one`
+- Source commit: `463c8c356f47c9becb8cefaaffadae906b078a1f`
+- User device status: boot confirmed
+- Main knowledge record: [knowledge/current-state.md](../knowledge/current-state.md)
+
+The protected `main` SHA in the historical inventory above is the snapshot captured at archive time, not a live pointer. For the current state, use the repository's live `main` branch and the active baseline listed above.
