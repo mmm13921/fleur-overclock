@@ -11,6 +11,7 @@ This file is the persistent issue register. It must be carried into every subseq
 - Finding: the clearest unsafe resume edge was DPMAIF syscore suspend/resume dereferencing a potentially NULL controller and restoring the AP data path without checking modem FSM readiness.
 - Current mitigation in Meys V2: NULL-safe DPMAIF syscore callbacks; resume is guarded by modem FSM READY/EXCEPTION and existing DPMAIF hardware state checks. No wholesale modem driver port, RF calibration, modem firmware, RF power rail, or baseband changes.
 - Status: **NOT DEVICE-VERIFIED / NOT CONFIRMED FIXED**. This is a narrow safety guard, not proof of RF recovery or that DPMAIF caused the signal loss.
+- New experiment: branch `mdm`, based on `meys-v7-eas`, additionally skips DPMAIF syscore suspend when the CCCI FSM is `GATED`, `WAITING_TO_STOP`, or `INVALID`; existing resume guards remain. This is a mitigation hypothesis only. Do not mark fixed until long screen-off/idle and post-wake radio tests pass.
 - Required test: prolonged screen-off/idle, wake, cellular registration, voice call, mobile data continuity; capture radio log and CCCI/DPMAIF/CLDMA/CCIF dmesg. Test airplane-mode recovery separately.
 
 ## 2. Android/data and Android/obb mount / access compatibility
