@@ -802,6 +802,28 @@ new = (
 if fair.count(old) != 1:
     raise SystemExit("pick_next_entity return anchor mismatch")
 fair = fair.replace(old, new, 1)
+next_buddy_old = (
+    "\tif (sched_feat(NEXT_BUDDY) &&\n"
+    "\t    cfs_rq->next && entity_eligible(cfs_rq, cfs_rq->next))\n"
+    "\t\treturn cfs_rq->next;"
+)
+next_buddy_new = (
+    "\tif (sched_feat(NEXT_BUDDY) &&\n"
+    "\t    cfs_rq->next && entity_eligible(cfs_rq, cfs_rq->next)) {\n"
+    "\t\tif (cfs_rq->next->sched_delayed) {\n"
+    "\t\t\tif (entity_is_task(cfs_rq->next))\n"
+    "\t\t\t\tdequeue_task_fair(rq_of(cfs_rq), task_of(cfs_rq->next),\n"
+    "\t\t\t\t\t\t  DEQUEUE_SLEEP | DEQUEUE_DELAYED);\n"
+    "\t\t\telse\n"
+    "\t\t\t\tdequeue_delayed_group_entity(cfs_rq, cfs_rq->next);\n"
+    "\t\t\treturn NULL;\n"
+    "\t\t}\n"
+    "\t\treturn cfs_rq->next;\n"
+    "\t}"
+)
+if fair.count(next_buddy_old) != 1:
+    raise SystemExit("NEXT_BUDDY delayed-entity anchor mismatch")
+fair = fair.replace(next_buddy_old, next_buddy_new, 1)
 # A delayed entity can be removed while selecting; restart from the root.
 fair = fair.replace(
     "\t\tse = pick_next_entity(cfs_rq, curr);\n"
