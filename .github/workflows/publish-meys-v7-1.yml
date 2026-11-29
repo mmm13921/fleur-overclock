@@ -1,0 +1,45 @@
+name: Publish MEYS V7.1
+run-name: Publish MEYS V7.1 — Capacity Margin
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-meys-v7-1.yml
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download boot-confirmed build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh run download 46319173094 --repo "$GITHUB_REPOSITORY" --name MEYS-V7-Capacity-Margin --dir dist
+          find dist -maxdepth 3 -type f -print
+          ZIP="$(find dist -type f -name '*AnyKernel3*.zip' -print -quit)"
+          test -n "$ZIP"
+          cp "$ZIP" dist/MEYS-V7.1-AnyKernel3.zip
+          unzip -t dist/MEYS-V7.1-AnyKernel3.zip
+          (cd dist && sha256sum MEYS-V7.1-AnyKernel3.zip > MEYS-V7.1-SHA256.txt)
+      - name: Publish MEYS V7.1 as latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES="MEYS V7.1 for Redmi Note 11S 4G / fleur / MediaTek MT6781.
+
+          Based on Fleux V12 / Linux 4.19.325.
+          This release republishes the user-boot-confirmed MEYS V7 build from GitHub Actions run 46319173094, with the live CPU capacity margin sysctl:
+          /proc/sys/kernel/sched_capacity_margin (default 1280, writable range 0..4096).
+
+          The EAS/MTK fits_capacity margin is runtime adjustable. The native HMP migration guard remains independent at 1280, and schedutil frequency mapping is not coupled to this sysctl.
+
+          Device boot was confirmed by the owner. Further runtime value testing remains separate. Keep a known-good boot image for recovery.
+
+          Source commit: 463c8c356f47c9becb8cefaaffadae906b078a1f
+          Build: https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094"
+          gh release create meys-v7.1 dist/MEYS-V7.1-AnyKernel3.zip dist/MEYS-V7.1-SHA256.txt --repo "$GITHUB_REPOSITORY" --title "MEYS V7.1" --notes "$NOTES" --target 463c8c356f47c9becb8cefaaffadae906b078a1f --latest
