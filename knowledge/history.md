@@ -60,3 +60,12 @@
 
 ### قاعدهٔ baseline نهایی
 آخرین buildی که کاربر صریحاً stable اعلام کرده ملاک است. Build 30 به‌عنوان مرجع پایدار قبلی و Build 38 به‌عنوان انتشار تاریخی مهم حفظ شوند؛ اگر نام stable متفاوتی در گفتگوی بعدی تعیین شد، همان تصمیم صریح جدید اولویت دارد. سورس توسعهٔ بعدی Fleux V12 است.
+
+
+## آخرین به‌روزرسانی وضعیت — 2026-11-30
+
+- کاربر بوت MEYS V7 را تأیید کرد؛ بنابراین baseline فعال از run 46316865185 به run [46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094) ارتقا یافت.
+- Source commit مبنای جدید: `463c8c356f47c9becb8cefaaffadae906b078a1f`؛ kernel release: `4.19.325-MEYS-V7`.
+- قابلیت جدید: `/proc/sys/kernel/sched_capacity_margin` با default=1280 و range=0..4096. HMP guard با `HMP_CAPACITY_MARGIN=1280` مستقل است؛ schedutil capacity/frequency reads در audit برابر صفر است.
+- اصلاح callback ABI برای `sched_base_slice` و sentinelهای `-1` همچنان بخشی از دانش لازم‌الاجراست؛ run #99 اکنون checkpoint تاریخی است.
+- تمام جزئیات به‌روز دستگاه، scheduler، WALT، HMP/EAS، governors، cgroups، modem، filesystem، GPU، RAM OC، خطاهای patcher و تست‌های باز در [current-state.md](current-state.md) ثبت شده است. این سند مرجع خلاصهٔ جاری است و سوابق تاریخی قبلی را حذف نمی‌کند.
