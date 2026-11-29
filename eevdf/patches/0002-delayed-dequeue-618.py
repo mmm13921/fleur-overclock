@@ -394,7 +394,7 @@ static void set_delayed(struct sched_entity *se)
 	}
 }
 
-static void clear_delayed(struct sched_entity *se)
+static void clear_delayed(struct sched_entity *se, bool requeue)
 {
 	se->sched_delayed = 0;
 
@@ -405,14 +405,16 @@ static void clear_delayed(struct sched_entity *se)
 		struct cfs_rq *cfs_rq = cfs_rq_of(se);
 
 		cfs_rq->h_nr_running++;
-		update_load_avg(cfs_rq, se, UPDATE_TG);
-		update_cfs_group(se);
+		if (requeue) {
+			update_load_avg(cfs_rq, se, UPDATE_TG);
+			update_cfs_group(se);
+		}
 	}
 }
 
 static inline void finish_delayed_dequeue_entity(struct sched_entity *se)
 {
-	clear_delayed(se);
+	clear_delayed(se, false);
 	if (sched_feat(DELAY_ZERO) && se->vlag > 0)
 		se->vlag = 0;
 }
@@ -436,8 +438,7 @@ static void requeue_delayed_entity(struct sched_entity *se)
 		}
 	}
 
-	clear_delayed(se);
-	update_load_avg(cfs_rq, se, 0);
+	clear_delayed(se, true);
 }
 
 static void
