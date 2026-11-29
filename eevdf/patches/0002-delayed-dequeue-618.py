@@ -480,6 +480,9 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 		if (!dequeue_entity(cfs_rq, se, flags)) {
 			/* The task stays queued in the EEVDF tree, but is no longer runnable. */
 			sub_nr_running(rq, 1);
+#ifdef CONFIG_MTK_CORE_CTL
+			inc_nr_heavy_running(3, p, -1, false);
+#endif
 			hrtick_update(rq);
 			return false;
 		}
@@ -577,7 +580,13 @@ fn = fn.replace(
     marker,
     "\tif (flags & ENQUEUE_DELAYED) {\n"
     "\t\trequeue_delayed_entity(se);\n"
+    "\t\t#ifdef CONFIG_MTK_CORE_CTL\n"
+    "\t\tinc_nr_heavy_running(2, p, 1, false);\n"
+    "\t\t#endif\n"
     "\t\tadd_nr_running(rq, 1);\n"
+    "\t\tupdate_overutilized_status(rq);\n"
+    "\t\tif (p->in_iowait)\n"
+    "\t\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);\n"
     "\t\thrtick_update(rq);\n"
     "\t\treturn;\n"
     "\t}\n\n" + marker,
