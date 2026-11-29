@@ -134,6 +134,15 @@ SCHED_PROTECTED = {
     "sched_util_clamp_max",
     "sched_util_clamp_min_rt_default",
     "sched_util_clamp_max_rt_default",
+    "sched_cstate_aware",
+    "sched_sync_hint_enable",
+    "sched_is_big_little",
+    "sched_initial_task_util",
+    "sched_use_walt_cpu_util",
+    "sched_use_walt_task_util",
+    "sched_boost",
+    "sched_upmigrate",
+    "sched_downmigrate",
 }
 VM_TARGETS = {"extfrag_threshold", "watermark_scale_factor", "swappiness"}
 UNSIGNED_INT_TARGETS = {
