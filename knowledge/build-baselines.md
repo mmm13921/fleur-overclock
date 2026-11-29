@@ -1,32 +1,58 @@
 # Build baselines و سوابق انتشار
 
-## مرجع‌ها
+## مرجع فعال — 2026-11-30
+
+<badge>ACTIVE BASELINE</badge>
+
+- Kernel: **MEYS V7**
+- Kernel release: `4.19.325-MEYS-V7`
+- Device: Redmi Note 11S 4G / fleur / MT6781
+- Source: Fleux V12 profile, branch `sched-minus-one`
+- Source commit: `463c8c356f47c9becb8cefaaffadae906b078a1f`
+- GitHub Actions: [run 46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094)
+- Device status: **boot confirmed by user**.
+- New feature: live `/proc/sys/kernel/sched_capacity_margin`, default 1280, writable range 0..4096.
+- Build audit: capacity sysctl registration and bounds PASS; `READ_ONCE` live read; no schedutil capacity/frequency reads; independent HMP guard.
+- This baseline explicitly supersedes run [46316865185](https://github.com/mmm13921/fleur-overclock/actions/runs/46316865185).
+
+The user confirmed boot on 2026-11-30. Do not claim that every runtime value or every workload has been fully validated unless separately reported. The previous run #99 remains a historical scheduler ABI milestone.
+
+## Historical reference points
 
 | نام | نقش | جزئیات ثبت‌شده |
 |---|---|---|
-| Build 30 / `meys-projectid-30` | پایهٔ Project ID | HMP/EAS/Hybrid selector؛ HMP default؛ F2FS native Project ID backport از Xiaomi sea-t-oss 4.19.191 |
+| Build 30 / `meys-projectid-30` | پایهٔ Project ID | HMP/EAS/Hybrid selector؛ HMP default؛ F2FS Project ID backport از Xiaomi sea-t-oss 4.19.191 |
 | Build 38 / `meys-projectid-30-eevdf-modem-38` | انتشار مهم و مرجع میانی | حفظ Build 30 filesystem/F2FS/Project ID؛ EEVDF semantic layer اولیه؛ DPMAIF PM guard |
-| Build 49 / `scheduler-hmp-eas-hybrid-49` | انتشار MEYS VX V15 | Fleux V11، Linux 4.19.325، AnyKernel3؛ نیازمند تست دستگاه |
-| EEVDF patch releases `meys-patched-6/8/16/17/18` | توسعهٔ آزمایشی EEVDF | بر پایهٔ Build 38؛ CPU/GPU/DTB, VM, ondemand, cpu_capacity patches؛ در نسخه‌های اولیه delayed dequeue/DELAY_ZERO ناقص بوده است |
+| Build 49 / `scheduler-hmp-eas-hybrid-49` | انتشار MEYS VX V15 | Fleux V11، Linux 4.19.325، AnyKernel3؛ HMP/EAS/Hybrid |
+| Build 62 | baseline تاریخی کاربر | patch stack پایدارتر؛ حفظ برای ردیابی تغییرات بعدی |
+| Build 100/101 | WALT checkpoints | WALT integration و عیب‌یابی frequency behavior |
+| Build 116 | WALT frequency fix milestone | کاربر گزارش کرد مشکل فرکانس WALT رفع شده است |
+| Run 46316865185 / prior #99 | scheduler ABI milestone | callback buffer ABI repair؛ قبلاً baseline و اکنون superseded |
+| Run 46319173094 | **baseline فعال فعلی** | runtime capacity margin sysctl؛ boot-confirmed |
 
-## نکات مهم
+## نکات تاریخی مهم
 
-- Build 30 مرجع پایدار Project ID/F2FS است؛ baseline فقط با اعلام صریح کاربر مبنی بر stable شدن build جدید تغییر می‌کند.
+- Build 30 مرجع تاریخی Project ID/F2FS است؛ آن را به‌عنوان baseline فعال فعلی معرفی نکن.
 - Build 38 release notes صریحاً می‌گوید EEVDF `DELAY_DEQUEUE` و `DELAY_ZERO` هنوز وجود نداشتند؛ پس آن build «پورت کامل EEVDF 6.18» نیست.
 - Build 38 DPMAIF change یک PM safety guard است، نه full modem driver port.
 - Android 13 MediaProvider bridge یک asset جداگانه است و داخل kernel ZIP نیست.
-- Release Build 38: https://github.com/mmm13921/fleur-overclock/releases/tag/meys-projectid-30-eevdf-modem-38
-- Build 30: https://github.com/mmm13921/fleur-overclock/releases/tag/meys-projectid-30
-- Build 49: https://github.com/mmm13921/fleur-overclock/releases/tag/scheduler-hmp-eas-hybrid-49
-
-## جزئیات تاریخی تکمیلی و قواعد baseline
-
-- Build 14 موفق EEVDF که در سوابق گزارش شد: SHA `3db23a1ab1f880e436e8daad8a8a440426b229fb`؛ AnyKernel3 output موفق بود. اجرای انتشار جدیدتر Build 14 شکست خورد.
-- Build 48 مشکل storage را رفع نکرد؛ FUSE 4.14 در آن پورت نشده بود.
-- Build 49 مشکل app-data را رفع نکرد؛ HMP/EAS/Hybrid حفظ شد و storage fix اثبات نشد.
-- Build 38 release شامل DPMAIF PM guard و EEVDF semantic layer اولیه بود، نه full modem 4.14 یا complete Linux 6.18 EEVDF.
+- Build 48 و Build 49 مشکل app-data را حل نکردند.
+- Build 49 release قبلی را با storage fix اشتباه نگیر؛ storage fix اثبات نشده است.
+- Build 14 با SHA `3db23a1ab1f880e436e8daad8a8a440426b229fb` در سوابق به‌عنوان EEVDF build موفق و AnyKernel3 package موفق گزارش شده؛ اجرای انتشار جدیدتر Build 14 شکست خورد.
 - Run #1 در شاخهٔ `meys-eevdf-baseline-test` با commit کوتاه‌شدهٔ `8db50399b2` لغو شد؛ compile و AnyKernel artifact نهایی تأیید نشد.
+- EEVDF branches و builds مختلف ممکن است patchها یا auditهای ناقص داشته باشند؛ نام branch به‌تنهایی evidence پیاده‌سازی نیست.
 
-**قانون baseline:** فقط buildی که کاربر صریحاً stable اعلام کند جایگزین baseline قبلی می‌شود. Build 30 به‌عنوان مرجع پایدار Project ID/F2FS در تاریخچه حفظ شود؛ Build 38 و Build 49 اسناد انتشارهای مهم‌اند. در صورت اعلام صریح stable جدید از سوی کاربر، تاریخچه را append کن و سوابق قبلی را پاک نکن.
+## قواعد baseline
 
-**قانون سورس:** برای کارهای جدید Fleux V12؛ هر workflowی که Fleux V11 می‌گیرد باید قبل از build کنترل شود و نباید بدون اطلاع کاربر مبنای کار جدید باشد.
+- فقط buildی که کاربر صریحاً stable اعلام کند جایگزین baseline قبلی می‌شود.
+- پس از اعلام صریح کاربر مبنی بر بوت موفق، baseline را ارتقا بده؛ سابقهٔ قبلی را پاک نکن.
+- build CI-green بدون boot confirmation baseline نیست.
+- baseline فعال فعلی run 46319173094 است؛ تا زمانی که کاربر تغییر دیگری اعلام نکرده، تمام patchها و buildهای بعدی باید از همین مبنا مشتق شوند.
+- برای هر تغییر: commit + experimental build + گزارش کامل الزامی است.
+
+## Release references
+
+- Build 30: https://github.com/mmm13921/fleur-overclock/releases/tag/meys-projectid-30
+- Build 38: https://github.com/mmm13921/fleur-overclock/releases/tag/meys-projectid-30-eevdf-modem-38
+- Build 49: https://github.com/mmm13921/fleur-overclock/releases/tag/scheduler-hmp-eas-hybrid-49
+- همهٔ Releaseها: https://github.com/mmm13921/fleur-overclock/releases
