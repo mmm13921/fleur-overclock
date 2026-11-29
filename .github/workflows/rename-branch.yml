@@ -23,8 +23,8 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const oldName = core.getInput('old_branch').trim();
-            const newName = core.getInput('new_branch').trim();
+            const oldName = String(context.payload.inputs.old_branch || '').trim();
+            const newName = String(context.payload.inputs.new_branch || '').trim();
 
             if (!oldName || !newName || oldName === newName) {
               core.setFailed('Provide two different, non-empty branch names.');
