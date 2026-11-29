@@ -61,3 +61,8 @@ Release references:
 ## نکتهٔ سازگاری EEVDF
 
 در شاخه‌های EEVDF، legacy CFS latency/wakeup tunables ممکن است وجود نداشته باشند یا معنای متفاوتی داشته باشند. HMP/EAS/Hybrid policy layer را از EEVDF entity selection/delayed dequeue جدا نگه دار. هر mode باید با runtime state، CPU hotplug، wakeup placement، migration و vendor hooks تست شود.
+
+
+## آخرین وضعیت HMP/EAS و capacity margin — 2026-11-30
+
+Baseline فعال run 46319173094 بوت شده است. کنترل زنده `/proc/sys/kernel/sched_capacity_margin` فقط متغیر EAS/MTK مربوط به `fits_capacity()` را کنترل می‌کند (default 1280، range 0..4096، READ_ONCE). گارد native مهاجرت HMP با `HMP_CAPACITY_MARGIN=1280` مستقل باقی مانده و نباید به sysctl متصل شود. ممیزی نهایی گزارش می‌کند schedutil capacity/frequency mapping از این margin نمی‌خواند؛ این جداسازی برای جلوگیری از گیرکردن فرکانس روی کف حیاتی است. جزئیات در [current-state.md](current-state.md).
