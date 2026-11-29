@@ -65,6 +65,9 @@ checks = [
     ("delay.bandwidth_leaf_lists", "list_add_leaf_cfs_rq(cfs_rq)" in src["fair"] and "assert_list_leaf_cfs_rq(rq);" in src["fair"]),
     ("delay.group_entity_cleanup", "dequeue_delayed_group_entity(cfs_rq, se)" in src["fair"] and "entity_is_task(se)" in src["fair"]),
     ("delay.ancestor_reactivation", "requeue_delayed_entity(parent_entity(se))" in src["fair"]),
+    ("delay.hierarchical_requeue", "for_each_sched_entity(se)" in src["fair"] and "requeue_delayed_entity" in src["fair"]),
+    ("delay.group_pelt_update", "update_load_avg(cfs_rq, se, UPDATE_TG)" in src["fair"] and "update_cfs_group(se)" in src["fair"]),
+    ("delay.throttle_aware_requeue", "if (cfs_rq_throttled(cfs_rq))" in src["fair"]),
     ("delay.class_tasklist_cleanup", src["core"].count("list_del_init(&p->se.group_node);") >= 2),
     ("delay.nonfair_callbacks", all("static bool dequeue_task_" + n in src[k] and "return true;" in src[k] for k,n in [("rt","rt"),("dl","dl"),("stop","stop"),("idle","idle")])),
 
