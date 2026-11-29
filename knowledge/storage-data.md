@@ -89,3 +89,8 @@
 در لاگ 2026-11-24، انکودر `c2.mtk.avc.encoder` با موفقیت start می‌شود، اما بازکردن فایل موقت مخفی در `DCIM/ScreenRecorder` با `EACCES` شکست می‌خورد. fallback ساخت MediaMuxer نیز همان خطا را می‌گیرد و سپس ScreenRecorder با NPE متوقف می‌شود. این رخداد به‌تنهایی خرابی MediaCodec یا F2FS را ثابت نمی‌کند.
 
 تحلیل دقیق، مقایسهٔ FUSE با سورس رسمی 4.14، محدودیت‌های امنیتی و دستورهای تشخیصی read-only در [screenrecorder-eacces.md](screenrecorder-eacces.md) ثبت شده است. تا پیش از ثبت mount options و metadata واقعی مسیر، هیچ bypass برای FUSE permission یا تغییر سراسری SELinux اعمال نشود.
+
+
+## قاعدهٔ baseline و عدم دست‌کاری فایل‌سیستم — 2026-11-30
+
+Baseline فعال MEYS V7 / run 46319173094 بوت شده است. در کارهای نامرتبط scheduler، فایل‌سیستم را تغییر نده؛ کاربر صریحاً خواسته لایهٔ فعلی FS حفظ شود. گزارش‌های قبلی Telegram zero-byte و ScreenRecorder/MediaStore باید از workaround بعدی تفکیک شوند: کاربر بعداً گفت حذف پوشهٔ Telegram مشکل ذخیره‌سازی را برطرف کرد، اما این اثبات fix کرنل نیست. اختلاف mount option بین stock 4.19.191 و buildهای بعدی، از جمله `checkpoint_merge` در برابر `nocheckpoint_merge`، به‌عنوان یافتهٔ مقایسه‌ای ثبت شود، نه root cause قطعی. هیچ wipe/format انجام نشود. مرجع جامع: [current-state.md](current-state.md).
