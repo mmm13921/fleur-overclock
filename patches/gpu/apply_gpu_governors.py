@@ -1,78 +1,377 @@
 from pathlib import Path
 import sys
-if len(sys.argv)!=3: raise SystemExit("Usage: apply_gpu_governors.py SOURCE_DIR AUDIT")
-p=Path(sys.argv[1])/"drivers/gpu/mediatek/ged/src/ged_dvfs.c"
-a=Path(sys.argv[2])
-s=p.read_text()
-if "MEYS_GPU_GOVERNOR_LAYER" in s: raise SystemExit("GPU governor layer already applied")
-for h in ("#include <linux/kobject.h>","#include <linux/sysfs.h>","#include <linux/kernel.h>"):
- if h not in s: s=s.replace("#include <linux/slab.h>","#include <linux/slab.h>\n"+h,1)
-code=r"""
+
+if len(sys.argv) != 3:
+    raise SystemExit("Usage: apply_gpu_governors.py SOURCE_DIR AUDIT")
+
+p = Path(sys.argv[1]) / "drivers/gpu/mediatek/ged/src/ged_dvfs.c"
+audit = Path(sys.argv[2])
+source = p.read_text()
+
+if "MEYS_GPU_GOVERNOR_LAYER" in source:
+    raise SystemExit("GPU governor layer already applied")
+
+headers = (
+    "#include <linux/kobject.h>",
+    "#include <linux/sysfs.h>",
+    "#include <linux/kernel.h>",
+    "#include <linux/string.h>",
+)
+for header in headers:
+    if header not in source:
+        source = source.replace(
+            "#include <linux/slab.h>",
+            "#include <linux/slab.h>\n" + header,
+            1,
+        )
+
+layer = r"""
 /* MEYS_GPU_GOVERNOR_LAYER */
-enum { MEYS_GED, MEYS_AUTO, MEYS_PERFORMANCE, MEYS_POWERSAVE, MEYS_USERSPACE, MEYS_ONDEMAND, MEYS_CONSERVATIVE, MEYS_INTERACTIVE };
-static const char * const meys_gpu_govs[]={"ged","meys","performance","powersave","userspace","ondemand","conservative","interactive"};
-static unsigned int meys_gpu_gov, meys_gpu_min_freq, meys_gpu_max_freq=~0U, meys_gpu_force_freq, meys_gpu_up=80, meys_gpu_down=45, meys_gpu_up_step=2, meys_gpu_down_step=1;
+enum {
+    MEYS_GPU_GED,
+    MEYS_GPU_SIMPLE_ONDEMAND,
+    MEYS_GPU_DUMMY,
+    MEYS_GPU_PERFORMANCE,
+    MEYS_GPU_POWERSAVE,
+    MEYS_GPU_USERSPACE,
+    MEYS_GPU_ONDEMAND,
+    MEYS_GPU_CONSERVATIVE,
+    MEYS_GPU_INTERACTIVE,
+};
+
+static const char * const meys_gpu_governors[] = {
+    "ged", "simple_ondemand", "dummy", "performance", "powersave",
+    "userspace", "ondemand", "conservative", "interactive",
+};
+
+static unsigned int meys_gpu_governor;
+static unsigned int meys_gpu_min_freq;
+static unsigned int meys_gpu_max_freq = ~0U;
+static unsigned int meys_gpu_force_freq;
+static unsigned int meys_gpu_up_threshold = 80;
+static unsigned int meys_gpu_down_threshold = 45;
+static unsigned int meys_gpu_up_step = 2;
+static unsigned int meys_gpu_down_step = 1;
 static struct kobject *meys_gpu_kobj;
-static unsigned int meys_gpu_idx(unsigned int f) {
- unsigned int i,n=mt_gpufreq_get_dvfs_table_num(),best=0,d=~0U;
- for(i=0;i<n;i++){unsigned int x=mt_gpufreq_get_freq_by_idx(i),z=x>f?x-f:f-x;if(z<d){d=z;best=i;}}
- return best;
+
+static unsigned int meys_gpu_find_opp(unsigned int freq)
+{
+    unsigned int i;
+    unsigned int count = mt_gpufreq_get_dvfs_table_num();
+    unsigned int best = 0;
+    unsigned int best_delta = ~0U;
+
+    for (i = 0; i < count; i++) {
+        unsigned int opp_freq = mt_gpufreq_get_freq_by_idx(i);
+        unsigned int delta = opp_freq > freq ?
+            opp_freq - freq : freq - opp_freq;
+
+        if (delta < best_delta) {
+            best_delta = delta;
+            best = i;
+        }
+    }
+
+    return best;
 }
-static unsigned int meys_gpu_bound(int idx) {
- unsigned int n=mt_gpufreq_get_dvfs_table_num(),f;
- if(!n)return 0;if(idx<0)idx=0;if(idx>=n)idx=n-1;f=mt_gpufreq_get_freq_by_idx(idx);
- if(meys_gpu_min_freq&&f<meys_gpu_min_freq)idx=meys_gpu_idx(meys_gpu_min_freq);
- f=mt_gpufreq_get_freq_by_idx(idx);
- if(meys_gpu_max_freq!=~0U&&f>meys_gpu_max_freq)idx=meys_gpu_idx(meys_gpu_max_freq);
- return min_t(unsigned int,idx,n-1);
+
+/*
+ * MTK OPP indices are descending in performance:
+ * index 0 is the highest frequency; the last index is the lowest.
+ * Bounds are translated to valid OPP indices, never raw clock writes.
+ */
+static unsigned int meys_gpu_apply_bounds(int requested_idx)
+{
+    unsigned int count = mt_gpufreq_get_dvfs_table_num();
+    unsigned int min_idx = 0;
+    unsigned int max_idx;
+    unsigned int i;
+    unsigned int min_freq = READ_ONCE(meys_gpu_min_freq);
+    unsigned int max_freq = READ_ONCE(meys_gpu_max_freq);
+
+    if (!count)
+        return 0;
+
+    max_idx = count - 1;
+    if (requested_idx < 0)
+        requested_idx = 0;
+    if (requested_idx >= count)
+        requested_idx = count - 1;
+
+    if (max_freq != ~0U) {
+        for (i = 0; i < count; i++) {
+            if (mt_gpufreq_get_freq_by_idx(i) <= max_freq) {
+                min_idx = i;
+                break;
+            }
+        }
+    }
+
+    if (min_freq) {
+        max_idx = 0;
+        for (i = 0; i < count; i++) {
+            if (mt_gpufreq_get_freq_by_idx(i) >= min_freq)
+                max_idx = i;
+            else
+                break;
+        }
+    }
+
+    if (min_idx > max_idx)
+        return requested_idx;
+
+    if (requested_idx < min_idx)
+        requested_idx = min_idx;
+    if (requested_idx > max_idx)
+        requested_idx = max_idx;
+
+    return requested_idx;
 }
-static unsigned int meys_gpu_policy(unsigned int load,int target,unsigned int cur) {
- unsigned int n=mt_gpufreq_get_dvfs_table_num(),up=clamp(READ_ONCE(meys_gpu_up),1U,100U),dn=clamp(READ_ONCE(meys_gpu_down),0U,up-1),us=max(1U,READ_ONCE(meys_gpu_up_step)),ds=max(1U,READ_ONCE(meys_gpu_down_step));int x=target;
- if(!n)return 0;
- switch(READ_ONCE(meys_gpu_gov)){
- case MEYS_GED:break;
- case MEYS_AUTO:if(load>=up)x=(int)cur-us;else if(load<=dn)x=(int)cur+ds;break;
- case MEYS_PERFORMANCE:x=0;break;
- case MEYS_POWERSAVE:x=n-1;break;
- case MEYS_USERSPACE:x=READ_ONCE(meys_gpu_force_freq)?meys_gpu_idx(READ_ONCE(meys_gpu_force_freq)):(int)cur;break;
- case MEYS_ONDEMAND:if(load>=up)x=0;else if(load<dn)x=(int)cur+1;break;
- case MEYS_CONSERVATIVE:if(load>=up)x=(int)cur-us;else if(load<=dn)x=(int)cur+ds;break;
- case MEYS_INTERACTIVE:if(load>=up)x=(int)cur-max(1U,us*2);else if(load<dn)x=(int)cur+ds;break;
- }
- return meys_gpu_bound(x);
+
+static unsigned int meys_gpu_select_opp(unsigned int load,
+                                        unsigned int ged_target,
+                                        unsigned int current_idx)
+{
+    unsigned int count = mt_gpufreq_get_dvfs_table_num();
+    unsigned int up = READ_ONCE(meys_gpu_up_threshold);
+    unsigned int down = READ_ONCE(meys_gpu_down_threshold);
+    unsigned int up_step = READ_ONCE(meys_gpu_up_step);
+    unsigned int down_step = READ_ONCE(meys_gpu_down_step);
+    int target = ged_target;
+
+    if (!count)
+        return 0;
+
+    if (up < 1)
+        up = 1;
+    if (up > 100)
+        up = 100;
+    if (down >= up)
+        down = up - 1;
+    if (!up_step)
+        up_step = 1;
+    if (!down_step)
+        down_step = 1;
+
+    switch (READ_ONCE(meys_gpu_governor)) {
+    case MEYS_GPU_GED:
+    case MEYS_GPU_DUMMY:
+        /* Keep the original GED-selected OPP unchanged. */
+        break;
+    case MEYS_GPU_SIMPLE_ONDEMAND:
+        if (load >= up)
+            target = (int)current_idx - (int)up_step;
+        else if (load <= down)
+            target = (int)current_idx + (int)down_step;
+        break;
+    case MEYS_GPU_PERFORMANCE:
+        target = 0;
+        break;
+    case MEYS_GPU_POWERSAVE:
+        target = count - 1;
+        break;
+    case MEYS_GPU_USERSPACE:
+        if (READ_ONCE(meys_gpu_force_freq))
+            target = meys_gpu_find_opp(
+                READ_ONCE(meys_gpu_force_freq));
+        else
+            target = current_idx;
+        break;
+    case MEYS_GPU_ONDEMAND:
+        target = load >= up ? 0 : count - 1;
+        break;
+    case MEYS_GPU_CONSERVATIVE:
+        if (load >= up)
+            target = (int)current_idx - (int)up_step;
+        else if (load <= down)
+            target = (int)current_idx + (int)down_step;
+        break;
+    case MEYS_GPU_INTERACTIVE:
+        if (load >= up)
+            target = (int)current_idx - (int)(up_step * 2);
+        else if (load <= down)
+            target = (int)current_idx + (int)down_step;
+        break;
+    default:
+        break;
+    }
+
+    return meys_gpu_apply_bounds(target);
 }
-static ssize_t governor_show(struct kobject*k,struct kobj_attribute*a,char*b){unsigned int v=READ_ONCE(meys_gpu_gov);return scnprintf(b, PAGE_SIZE,"%s\n",v<ARRAY_SIZE(meys_gpu_govs)?meys_gpu_govs[v]:"ged");}
-static ssize_t governor_store(struct kobject*k,struct kobj_attribute*a,const char*b,size_t n){unsigned int i;for(i=0;i<ARRAY_SIZE(meys_gpu_govs);i++)if(sysfs_streq(b,meys_gpu_govs[i])){WRITE_ONCE(meys_gpu_gov,i);return n;}return -EINVAL;}
-static ssize_t available_governors_show(struct kobject*k,struct kobj_attribute*a,char*b){return scnprintf(b, PAGE_SIZE,"ged meys performance powersave userspace ondemand conservative interactive\n");}
-#define MEYS_GPU_ATTR_RW(name,var,minv,maxv) static ssize_t name##_show(struct kobject*k,struct kobj_attribute*a,char*b){return scnprintf(b, PAGE_SIZE,"%u\n",READ_ONCE(var));} static ssize_t name##_store(struct kobject*k,struct kobj_attribute*a,const char*b,size_t n){unsigned int v;if(kstrtouint(b,0,&v)||v<(minv)||v>(maxv))return -EINVAL;WRITE_ONCE(var,v);return n;} static struct kobj_attribute name##_attr=__ATTR(name,0644,name##_show,name##_store)
-MEYS_GPU_ATTR_RW(min_freq,meys_gpu_min_freq,0U,~0U);
-MEYS_GPU_ATTR_RW(max_freq,meys_gpu_max_freq,1U,~0U);
-MEYS_GPU_ATTR_RW(force_freq,meys_gpu_force_freq,0U,~0U);
-MEYS_GPU_ATTR_RW(up_threshold,meys_gpu_up,1U,100U);
-MEYS_GPU_ATTR_RW(down_threshold,meys_gpu_down,0U,99U);
-MEYS_GPU_ATTR_RW(up_step,meys_gpu_up_step,1U,32U);
-MEYS_GPU_ATTR_RW(down_step,meys_gpu_down_step,1U,32U);
-static ssize_t current_freq_show(struct kobject*k,struct kobj_attribute*a,char*b){return scnprintf(b, PAGE_SIZE,"%u\n",mt_gpufreq_get_cur_freq());}
-static ssize_t gpu_load_show(struct kobject*k,struct kobj_attribute*a,char*b){return scnprintf(b, PAGE_SIZE,"%u\n",READ_ONCE(gpu_av_loading));}
-static struct kobj_attribute governor_attr=__ATTR(governor,0644,governor_show,governor_store);
-static struct kobj_attribute available_governors_attr=__ATTR_RO(available_governors),current_freq_attr=__ATTR_RO(current_freq),gpu_load_attr=__ATTR_RO(gpu_load);
-static struct attribute *meys_gpu_attrs[]={&governor_attr.attr,&available_governors_attr.attr,&min_freq_attr.attr,&max_freq_attr.attr,&force_freq_attr.attr,&current_freq_attr.attr,&gpu_load_attr.attr,&up_threshold_attr.attr,&down_threshold_attr.attr,&up_step_attr.attr,&down_step_attr.attr,NULL};
-static const struct attribute_group meys_gpu_group={.attrs=meys_gpu_attrs};
-static int meys_gpu_sysfs_init(void){meys_gpu_kobj=kobject_create_and_add("gpu",kernel_kobj);if(!meys_gpu_kobj)return -ENOMEM;if(sysfs_create_group(meys_gpu_kobj,&meys_gpu_group)){kobject_put(meys_gpu_kobj);meys_gpu_kobj=NULL;return -ENOMEM;}return 0;}
-static void meys_gpu_sysfs_exit(void){if(meys_gpu_kobj){sysfs_remove_group(meys_gpu_kobj,&meys_gpu_group);kobject_put(meys_gpu_kobj);meys_gpu_kobj=NULL;}}
+
+static ssize_t governor_show(struct kobject *kobj,
+                             struct kobj_attribute *attr, char *buf)
+{
+    unsigned int value = READ_ONCE(meys_gpu_governor);
+
+    return scnprintf(buf, PAGE_SIZE, "%s\n",
+        value < ARRAY_SIZE(meys_gpu_governors) ?
+        meys_gpu_governors[value] : "ged");
+}
+
+static ssize_t governor_store(struct kobject *kobj,
+                              struct kobj_attribute *attr,
+                              const char *buf, size_t count)
+{
+    unsigned int i;
+
+    for (i = 0; i < ARRAY_SIZE(meys_gpu_governors); i++) {
+        if (sysfs_streq(buf, meys_gpu_governors[i])) {
+            WRITE_ONCE(meys_gpu_governor, i);
+            return count;
+        }
+    }
+
+    return -EINVAL;
+}
+
+static ssize_t available_governors_show(struct kobject *kobj,
+                                        struct kobj_attribute *attr,
+                                        char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE,
+        "ged simple_ondemand dummy performance powersave userspace "
+        "ondemand conservative interactive\n");
+}
+
+#define MEYS_GPU_ATTR_RW(_name, _var, _min, _max) \
+static ssize_t _name##_show(struct kobject *kobj, \
+    struct kobj_attribute *attr, char *buf) \
+{ return scnprintf(buf, PAGE_SIZE, "%u\\n", READ_ONCE(_var)); } \
+static ssize_t _name##_store(struct kobject *kobj, \
+    struct kobj_attribute *attr, const char *buf, size_t count) \
+{ unsigned int value; \
+  if (kstrtouint(buf, 0, &value) || value < (_min) || value > (_max)) \
+      return -EINVAL; \
+  WRITE_ONCE(_var, value); return count; } \
+static struct kobj_attribute _name##_attr = \
+    __ATTR(_name, 0644, _name##_show, _name##_store)
+
+MEYS_GPU_ATTR_RW(min_freq, meys_gpu_min_freq, 0U, ~0U);
+MEYS_GPU_ATTR_RW(max_freq, meys_gpu_max_freq, 1U, ~0U);
+MEYS_GPU_ATTR_RW(force_freq, meys_gpu_force_freq, 0U, ~0U);
+MEYS_GPU_ATTR_RW(up_threshold, meys_gpu_up_threshold, 1U, 100U);
+MEYS_GPU_ATTR_RW(down_threshold, meys_gpu_down_threshold, 0U, 99U);
+MEYS_GPU_ATTR_RW(up_step, meys_gpu_up_step, 1U, 32U);
+MEYS_GPU_ATTR_RW(down_step, meys_gpu_down_step, 1U, 32U);
+
+static ssize_t current_freq_show(struct kobject *kobj,
+                                 struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "%u\n", mt_gpufreq_get_cur_freq());
+}
+
+static ssize_t gpu_load_show(struct kobject *kobj,
+                             struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "%u\n", READ_ONCE(gpu_av_loading));
+}
+
+static struct kobj_attribute governor_attr =
+    __ATTR(governor, 0644, governor_show, governor_store);
+static struct kobj_attribute available_governors_attr =
+    __ATTR_RO(available_governors);
+static struct kobj_attribute current_freq_attr =
+    __ATTR_RO(current_freq);
+static struct kobj_attribute gpu_load_attr =
+    __ATTR_RO(gpu_load);
+
+static struct attribute *meys_gpu_attrs[] = {
+    &governor_attr.attr,
+    &available_governors_attr.attr,
+    &min_freq_attr.attr,
+    &max_freq_attr.attr,
+    &force_freq_attr.attr,
+    &current_freq_attr.attr,
+    &gpu_load_attr.attr,
+    &up_threshold_attr.attr,
+    &down_threshold_attr.attr,
+    &up_step_attr.attr,
+    &down_step_attr.attr,
+    NULL,
+};
+
+static const struct attribute_group meys_gpu_attr_group = {
+    .attrs = meys_gpu_attrs,
+};
+
+static int meys_gpu_sysfs_init(void)
+{
+    meys_gpu_kobj = kobject_create_and_add("gpu", kernel_kobj);
+    if (!meys_gpu_kobj)
+        return -ENOMEM;
+
+    if (sysfs_create_group(meys_gpu_kobj, &meys_gpu_attr_group)) {
+        kobject_put(meys_gpu_kobj);
+        meys_gpu_kobj = NULL;
+        return -ENOMEM;
+    }
+
+    return 0;
+}
+
+static void meys_gpu_sysfs_exit(void)
+{
+    if (meys_gpu_kobj) {
+        sysfs_remove_group(meys_gpu_kobj, &meys_gpu_attr_group);
+        kobject_put(meys_gpu_kobj);
+        meys_gpu_kobj = NULL;
+    }
+}
 """
-anchor="static unsigned int g_ui32FreqIDFromPolicy;"
-if anchor not in s: raise SystemExit("GED global anchor missing")
-s=s.replace(anchor,anchor+"\n"+code,1)
-anchor="\tif (i32NewFreqID > i32MaxLevel)\n\t\ti32NewFreqID = i32MaxLevel;"
-if s.count(anchor)!=1: raise SystemExit("GED policy clamp anchor mismatch")
-s=s.replace(anchor,"\tif (READ_ONCE(meys_gpu_gov) != MEYS_GED)\n\t\ti32NewFreqID = meys_gpu_policy(ui32GPULoading, i32NewFreqID, ui32GPUFreq);\n"+anchor,1)
-fn=s.index("ged_dvfs_gpu_freq_commit(unsigned long")
-pos=s.index("\tui32CurFreqID = mt_gpufreq_get_cur_freq_index();",fn)
-end=pos+len("\tui32CurFreqID = mt_gpufreq_get_cur_freq_index();")
-s=s[:end]+"\n\tui32NewFreqID = meys_gpu_bound(ui32NewFreqID);"+s[end:]
-s=s.replace("\tmutex_init(&gsVSyncOffsetLock);","\tmutex_init(&gsVSyncOffsetLock);\n\tmeys_gpu_sysfs_init();",1)
-s=s.replace("\tmutex_destroy(&gsVSyncOffsetLock);","\tmeys_gpu_sysfs_exit();\n\tmutex_destroy(&gsVSyncOffsetLock);",1)
-p.write_text(s)
-a.write_text("result=PASS\nsysfs=/sys/kernel/gpu\ngovernors=ged,meys,performance,powersave,userspace,ondemand,conservative,interactive\ncontrols=governor,available_governors,min_freq,max_freq,force_freq,current_freq,gpu_load,up_threshold,down_threshold,up_step,down_step\ndefault=ged\nthermal=original MediaTek GED commit path retained\n")
-print("Applied MEYS GPU governor layer.")
+
+global_anchor = "static unsigned int g_ui32FreqIDFromPolicy;"
+if source.count(global_anchor) != 1:
+    raise SystemExit("GED global insertion anchor mismatch")
+source = source.replace(global_anchor, global_anchor + "\n" + layer, 1)
+
+commit_anchor = (
+    "ged_dvfs_gpu_freq_commit(unsigned long ui32NewFreqID,"
+)
+if source.count(commit_anchor) != 1:
+    raise SystemExit("GED commit function anchor mismatch")
+commit_pos = source.index(commit_anchor)
+cur_anchor = "\tui32CurFreqID = mt_gpufreq_get_cur_freq_index();"
+cur_pos = source.find(cur_anchor, commit_pos)
+if cur_pos < 0:
+    raise SystemExit("GED current OPP index anchor missing")
+cur_end = cur_pos + len(cur_anchor)
+source = (
+    source[:cur_end]
+    + "\n\tui32NewFreqID = meys_gpu_select_opp(READ_ONCE(gpu_av_loading), "
+      "ui32NewFreqID, ui32CurFreqID);"
+    + source[cur_end:]
+)
+
+init_anchor = "\tmutex_init(&gsVSyncOffsetLock);"
+if source.count(init_anchor) != 1:
+    raise SystemExit("GED system init anchor mismatch")
+source = source.replace(
+    init_anchor,
+    init_anchor + "\n\tif (meys_gpu_sysfs_init())\n"
+    "\t\tpr_err(\"MEYS GPU: failed to create /sys/kernel/gpu\\n\");",
+    1,
+)
+
+exit_anchor = "\tmutex_destroy(&gsVSyncOffsetLock);"
+if source.count(exit_anchor) != 1:
+    raise SystemExit("GED system exit anchor mismatch")
+source = source.replace(
+    exit_anchor,
+    "\tmeys_gpu_sysfs_exit();\n" + exit_anchor,
+    1,
+)
+
+p.write_text(source)
+audit.write_text(
+    "result=PASS\n"
+    "sysfs=/sys/kernel/gpu\n"
+    "governors=ged,simple_ondemand,dummy,performance,powersave,userspace,"
+    "ondemand,conservative,interactive\n"
+    "controls=governor,available_governors,min_freq,max_freq,force_freq,"
+    "current_freq,gpu_load,up_threshold,down_threshold,up_step,down_step\n"
+    "default=ged\n"
+    "policy=GED commit-boundary OPP index; current OPP index used\n"
+    "thermal=original MediaTek GED OPP/custom/thermal clamps execute after policy\n"
+)
+print("Applied GED-integrated MT6781 GPU governors.")
