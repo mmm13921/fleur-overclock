@@ -100,6 +100,7 @@ grep -q "Applied MT6781 DPMAIF and CLDMA syscore NULL-safety." "$ARTIFACT_DIR/mo
 grep -q "Applied Fleur 4.14 FSM lifecycle guard to DPMAIF and CLDMA resume." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "GATED/WAITING_TO_STOP/INVALID are skipped; HS1/HS2 and recovery states remain eligible." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Original DPMAIF/CLDMA hardware-state gates and per-HIF syscore ownership are preserved." "$ARTIFACT_DIR/modem-pm-audit.txt"
+# Apply the GED-integrated MT6781 GPU governor/sysfs layer.
 python3 -m py_compile "$WORKSPACE/scripts/apply_gpu_governors.py"
 python3 "$WORKSPACE/scripts/apply_gpu_governors.py" "$SRC_DIR" "$ARTIFACT_DIR/gpu-governor-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-governor-audit.txt"
