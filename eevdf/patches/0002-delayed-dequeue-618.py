@@ -146,6 +146,8 @@ replace_once(
     "{\n"
     "\tif (!(flags & ENQUEUE_NOCLOCK))\n"
     "\t\tupdate_rq_clock(rq);\n\n"
+    "\tif (p->se.sched_delayed && (flags & ENQUEUE_WAKEUP))\n"
+    "\t\tflags |= ENQUEUE_DELAYED;\n\n"
     "\tif ((!p->se.sched_delayed || (flags & ENQUEUE_DELAYED)) &&\n"
     "\t    !(flags & ENQUEUE_RESTORE)) {\n"
     "\t\tsched_info_queued(rq, p);\n"
