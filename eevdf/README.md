@@ -1,18 +1,31 @@
-# Meys V1 — EEVDF Linux 6.18 backport
+# EEVDF — Linux 6.18 completion port for Fleux V12
 
-این پوشه محل اصلی نگهداری فایل‌های EEVDF است.
+این شاخه برای **تکمیل EEVDF موجود** در Fleux V12 است، نه جایگزینی Scheduler از صفر.
 
-## ساختار
-- `audit_eevdf_618.py`: ممیزی نمادها و قابلیت‌های EEVDF موجود در سورس V11 در برابر قابلیت‌های موردنیاز Linux 6.18.
-- `patches/0001-eevdf-core-618.py`: لایه اول بک‌پورت اجرایی؛ در build روی سورس V11 اعمال می‌شود.
-- پارامترهای `/proc/sys/kernel`: `sched_base_slice`, `sched_eevdf_place_lag`, `sched_eevdf_place_deadline_initial`, `sched_eevdf_place_rel_deadline`, `sched_eevdf_run_to_parity`, `sched_eevdf_preempt_short`.
-- `sched_attr.sched_runtime` برای custom slice وظیفه‌های fair؛ مقدار صفر یعنی استفاده از base slice.
-- `series`: ترتیب اعمال پچ‌ها پس از آماده‌شدن اولین پچ.
+## مبنای ثابت
+- Build: `46297850616`
+- Branch: `mdm`
+- Commit: `a85e97680870642a0a855c4f73b6477ba1051cb0`
+- Fleux source: V12، commit `6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9`
+- شاخه کاری: `E6.18`
 
-## وضعیت فعلی
-لایه اول شامل min_vruntime/min_slice tree، protected slice، PREEMPT_SHORT، PLACE_REL_DEADLINE و sched_base_slice است. DELAY_DEQUEUE/DELAY_ZERO و custom_slice هنوز در لایه‌های بعدی پیاده‌سازی می‌شوند؛ build و بوت دستگاه باید جداگانه تأیید شوند.
+شاخه `mdm` و تغییرات EAS/MDM آن دست‌نخورده می‌مانند. تاریخچه قبلی E6.18 نیز در `E6.18-old-base` نگهداری شده است.
 
-## قواعد حفظ مبنا
-شاخه‌ی کار `meys-v1-eevdf` است. مبنای فایل‌سیستم، F2FS، Project ID/Quota و HMP همان Build 30 با تگ `meys-projectid-30` باقی می‌ماند. تغییرات EEVDF نباید این مبنا را بازنویسی یا حذف کنند.
+## وضعیت بررسی اولیه
+در سورس پایه Fleux V12، `avg_vruntime`، `entity_eligible()`، virtual deadline، مسیر `pick_eevdf()` و augmented RB-tree مبتنی بر minimum deadline وجود دارند.
 
-مرجع upstream: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/kernel/sched/fair.c?h=v6.18
+اما delayed dequeue، `sched_delayed` lifecycle، `DEQUEUE_DELAYED`، حسابداری سلسله‌مراتبی delayed tasks و custom slice مخصوص EEVDF در سورس پایه وجود ندارند.
+
+پوشه `eevdf/baseline-audit.md` گزارش کامل ممیزی اولیه و مرز اعتبارسنجی را نگه می‌دارد.
+
+## ترتیب پیاده‌سازی
+1. حفظ و ممیزی دقیق EEVDF فعلی
+2. تکمیل delayed dequeue و delayed wakeup/requeue
+3. تطبیق حسابداری Runqueue و Cgroup
+4. تکمیل pick-next، preemption، migration و throttling
+5. تکمیل custom slice با بررسی ABI مربوط به fair scheduling
+6. ممیزی معنایی، کامپایل و تست runtime
+
+وجود یک نماد یا عبور از grep به‌تنهایی به معنای تکمیل قابلیت نیست. هیچ ادعای بوت یا تست دستگاه بدون اجرای واقعی آن ثبت نمی‌شود.
+
+مرجع upstream: https://github.com/torvalds/linux/tree/v6.18/kernel/sched
