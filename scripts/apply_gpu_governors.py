@@ -361,6 +361,44 @@ static ssize_t gpu_load_show(struct kobject *kobj,
     return scnprintf(buf, PAGE_SIZE, "%u\n", READ_ONCE(gpu_av_loading));
 }
 
+/* Read-only hardware identification and telemetry ABI. */
+static ssize_t gpu_model_show(struct kobject *kobj,
+                              struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "Mali-G57 MC2\\n");
+}
+
+static ssize_t gpu_freq_table_show(struct kobject *kobj,
+                                   struct kobj_attribute *attr, char *buf)
+{
+    unsigned int i, count = mt_gpufreq_get_dvfs_table_num();
+    ssize_t len = 0;
+
+    for (i = 0; i < count && len < PAGE_SIZE; i++)
+        len += scnprintf(buf + len, PAGE_SIZE - len, "%u ",
+                         mt_gpufreq_get_freq_by_idx(i) / 1000U);
+    if (len && len < PAGE_SIZE)
+        buf[len - 1] = '\\n';
+    return len;
+}
+
+static ssize_t gpu_busy_show(struct kobject *kobj,
+                             struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "%u\\n", READ_ONCE(gpu_av_loading));
+}
+
+static ssize_t gpu_clock_show(struct kobject *kobj,
+                              struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "%u\\n", mt_gpufreq_get_cur_freq());
+}
+
+static struct kobj_attribute gpu_model_attr = __ATTR_RO(gpu_model);
+static struct kobj_attribute gpu_freq_table_attr = __ATTR_RO(gpu_freq_table);
+static struct kobj_attribute gpu_busy_attr = __ATTR_RO(gpu_busy);
+static struct kobj_attribute gpu_clock_attr = __ATTR_RO(gpu_clock);
+
 static struct kobj_attribute governor_attr =
     __ATTR(governor, 0644, governor_show, governor_store);
 static struct kobj_attribute available_governors_attr =
@@ -466,6 +504,10 @@ static struct attribute *meys_gpu_attrs[] = {
     &force_freq_attr.attr,
     &current_freq_attr.attr,
     &gpu_load_attr.attr,
+    &gpu_model_attr.attr,
+    &gpu_freq_table_attr.attr,
+    &gpu_busy_attr.attr,
+    &gpu_clock_attr.attr,
     &gpu_governor_attr.attr,
     &gpu_min_clock_attr.attr,
     &gpu_max_clock_attr.attr,
@@ -551,7 +593,9 @@ audit.write_text(
     "sysfs=/sys/kernel/gpu\n"
     "governors=ged,simple_ondemand,dummy,performance,powersave,userspace,"
     "ondemand,conservative,interactive\n"
-    "controls=governor,available_governors,min_freq,max_freq,force_freq,current_freq,gpu_load,up_threshold,down_threshold,up_step,down_step\n"
+    "controls=gpu_governor(list+write),gpu_min_clock,gpu_max_clock,up_threshold,down_threshold\\n"
+    "identification=gpu_model(Mali-G57 MC2),gpu_freq_table(MHz)\\n"
+    "telemetry=gpu_busy,gpu_clock,gpu_load,current_freq\\n"
     "ged_ski_abi=gpu_governor(list+write),gpu_min_clock,gpu_max_clock\n"
     "default=ged\n"
     "policy=GED commit-boundary OPP index; current OPP index used\n"
