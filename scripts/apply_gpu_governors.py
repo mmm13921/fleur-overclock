@@ -75,16 +75,30 @@ static unsigned int meys_gpu_find_opp(unsigned int freq)
     return best;
 }
 
+static bool meys_gpu_freq_valid(unsigned int freq)
+{
+    unsigned int count = mt_gpufreq_get_dvfs_table_num();
+    unsigned int highest;
+    unsigned int lowest;
+
+    if (!count)
+        return false;
+
+    highest = mt_gpufreq_get_freq_by_idx(0);
+    lowest = mt_gpufreq_get_freq_by_idx(count - 1);
+
+    return freq >= lowest && freq <= highest;
+}
+
 /*
- * MTK OPP indices are descending in performance:
- * index 0 is the highest frequency; the last index is the lowest.
- * Bounds are translated to valid OPP indices, never raw clock writes.
+ * MTK OPP indices descend in performance: index 0 is highest.
+ * Bounds are translated into OPP indices; no raw clock writes occur.
  */
 static unsigned int meys_gpu_apply_bounds(int requested_idx)
 {
     unsigned int count = mt_gpufreq_get_dvfs_table_num();
-    unsigned int min_idx = 0;
-    unsigned int max_idx;
+    unsigned int first_allowed = 0;
+    unsigned int last_allowed;
     unsigned int i;
     unsigned int min_freq = READ_ONCE(meys_gpu_min_freq);
     unsigned int max_freq = READ_ONCE(meys_gpu_max_freq);
@@ -92,38 +106,38 @@ static unsigned int meys_gpu_apply_bounds(int requested_idx)
     if (!count)
         return 0;
 
-    max_idx = count - 1;
+    last_allowed = count - 1;
     if (requested_idx < 0)
         requested_idx = 0;
     if (requested_idx >= count)
         requested_idx = count - 1;
 
-    if (max_freq != ~0U) {
+    if (max_freq && max_freq != ~0U) {
         for (i = 0; i < count; i++) {
             if (mt_gpufreq_get_freq_by_idx(i) <= max_freq) {
-                min_idx = i;
+                first_allowed = i;
                 break;
             }
         }
     }
 
     if (min_freq) {
-        max_idx = 0;
+        last_allowed = 0;
         for (i = 0; i < count; i++) {
             if (mt_gpufreq_get_freq_by_idx(i) >= min_freq)
-                max_idx = i;
+                last_allowed = i;
             else
                 break;
         }
     }
 
-    if (min_idx > max_idx)
+    if (first_allowed > last_allowed)
         return requested_idx;
 
-    if (requested_idx < min_idx)
-        requested_idx = min_idx;
-    if (requested_idx > max_idx)
-        requested_idx = max_idx;
+    if (requested_idx < first_allowed)
+        requested_idx = first_allowed;
+    if (requested_idx > last_allowed)
+        requested_idx = last_allowed;
 
     return requested_idx;
 }
@@ -172,8 +186,7 @@ static unsigned int meys_gpu_select_opp(unsigned int load,
         break;
     case MEYS_GPU_USERSPACE:
         if (READ_ONCE(meys_gpu_force_freq))
-            target = meys_gpu_find_opp(
-                READ_ONCE(meys_gpu_force_freq));
+            target = meys_gpu_find_opp(READ_ONCE(meys_gpu_force_freq));
         else
             target = current_idx;
         break;
@@ -234,10 +247,67 @@ static ssize_t available_governors_show(struct kobject *kobj,
         "ondemand conservative interactive\n");
 }
 
+static ssize_t min_freq_show(struct kobject *kobj,
+                             struct kobj_attribute *attr, char *buf)
+{
+    return scnprintf(buf, PAGE_SIZE, "%u\n",
+                     READ_ONCE(meys_gpu_min_freq));
+}
+
+static ssize_t min_freq_store(struct kobject *kobj,
+                              struct kobj_attribute *attr,
+                              const char *buf, size_t count)
+{
+    unsigned int value;
+
+    if (kstrtouint(buf, 0, &value))
+        return -EINVAL;
+    if (value && !meys_gpu_freq_valid(value))
+        return -EINVAL;
+    if (value && READ_ONCE(meys_gpu_max_freq) != ~0U &&
+        value > READ_ONCE(meys_gpu_max_freq))
+        return -EINVAL;
+
+    WRITE_ONCE(meys_gpu_min_freq, value);
+    return count;
+}
+
+static ssize_t max_freq_show(struct kobject *kobj,
+                             struct kobj_attribute *attr, char *buf)
+{
+    unsigned int value = READ_ONCE(meys_gpu_max_freq);
+
+    if (value == ~0U) {
+        unsigned int count = mt_gpufreq_get_dvfs_table_num();
+
+        value = count ? mt_gpufreq_get_freq_by_idx(0) : 0;
+    }
+
+    return scnprintf(buf, PAGE_SIZE, "%u\n", value);
+}
+
+static ssize_t max_freq_store(struct kobject *kobj,
+                              struct kobj_attribute *attr,
+                              const char *buf, size_t count)
+{
+    unsigned int value;
+
+    if (kstrtouint(buf, 0, &value))
+        return -EINVAL;
+    if (value && !meys_gpu_freq_valid(value))
+        return -EINVAL;
+    if (value && READ_ONCE(meys_gpu_min_freq) &&
+        value < READ_ONCE(meys_gpu_min_freq))
+        return -EINVAL;
+
+    WRITE_ONCE(meys_gpu_max_freq, value ? value : ~0U);
+    return count;
+}
+
 #define MEYS_GPU_ATTR_RW(_name, _var, _min, _max) \
 static ssize_t _name##_show(struct kobject *kobj, \
     struct kobj_attribute *attr, char *buf) \
-{ return scnprintf(buf, PAGE_SIZE, "%u\\n", READ_ONCE(_var)); } \
+{ return scnprintf(buf, PAGE_SIZE, "%u\n", READ_ONCE(_var)); } \
 static ssize_t _name##_store(struct kobject *kobj, \
     struct kobj_attribute *attr, const char *buf, size_t count) \
 { unsigned int value; \
@@ -247,8 +317,6 @@ static ssize_t _name##_store(struct kobject *kobj, \
 static struct kobj_attribute _name##_attr = \
     __ATTR(_name, 0644, _name##_show, _name##_store)
 
-MEYS_GPU_ATTR_RW(min_freq, meys_gpu_min_freq, 0U, ~0U);
-MEYS_GPU_ATTR_RW(max_freq, meys_gpu_max_freq, 1U, ~0U);
 MEYS_GPU_ATTR_RW(force_freq, meys_gpu_force_freq, 0U, ~0U);
 MEYS_GPU_ATTR_RW(up_threshold, meys_gpu_up_threshold, 1U, 100U);
 MEYS_GPU_ATTR_RW(down_threshold, meys_gpu_down_threshold, 0U, 99U);
@@ -271,6 +339,10 @@ static struct kobj_attribute governor_attr =
     __ATTR(governor, 0644, governor_show, governor_store);
 static struct kobj_attribute available_governors_attr =
     __ATTR_RO(available_governors);
+static struct kobj_attribute min_freq_attr =
+    __ATTR(min_freq, 0644, min_freq_show, min_freq_store);
+static struct kobj_attribute max_freq_attr =
+    __ATTR(max_freq, 0644, max_freq_show, max_freq_store);
 static struct kobj_attribute current_freq_attr =
     __ATTR_RO(current_freq);
 static struct kobj_attribute gpu_load_attr =
@@ -325,9 +397,7 @@ if source.count(global_anchor) != 1:
     raise SystemExit("GED global insertion anchor mismatch")
 source = source.replace(global_anchor, global_anchor + "\n" + layer, 1)
 
-commit_anchor = (
-    "ged_dvfs_gpu_freq_commit(unsigned long ui32NewFreqID,"
-)
+commit_anchor = "ged_dvfs_gpu_freq_commit(unsigned long ui32NewFreqID,"
 if source.count(commit_anchor) != 1:
     raise SystemExit("GED commit function anchor mismatch")
 commit_pos = source.index(commit_anchor)
