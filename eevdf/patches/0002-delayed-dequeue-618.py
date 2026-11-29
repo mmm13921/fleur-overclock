@@ -48,15 +48,8 @@ def replace_function(path, name, transform, expected=1):
     write(path, src)
 
 # Entity state and generic scheduler flags.
-replace_once(
-    "include/linux/sched.h",
-    "\tstruct list_head\t\tgroup_node;\n"
-    "\tunsigned int\t\t\ton_rq;\n",
-    "\tstruct list_head\t\tgroup_node;\n"
-    "\tunsigned int\t\t\ton_rq;\n"
-    "\tunsigned char\t\t\tsched_delayed;\n",
-    "sched_entity delayed state",
-)
+if "sched_delayed" not in read("include/linux/sched.h"):
+    raise SystemExit("layer 1 must initialize sched_entity.sched_delayed before layer 2")
 replace_once(
     "kernel/sched/sched.h",
     "#define DEQUEUE_NOCLOCK\t\t0x08 /* Matches ENQUEUE_NOCLOCK */\n",
@@ -243,15 +236,8 @@ replace_once(
     "\tif (!task_on_rq_queued(p)) {",
     "local delayed wakeup",
 )
-replace_once(
-    "kernel/sched/core.c",
-    "\tp->se.vlag\t\t\t= 0;\n"
-    "\tp->se.slice\t\t\t= sysctl_sched_min_granularity;",
-    "\tp->se.vlag\t\t\t= 0;\n"
-    "\tp->se.sched_delayed\t\t= 0;\n"
-    "\tp->se.slice\t\t\t= sysctl_sched_min_granularity;",
-    "fork delayed state initialization",
-)
+if "p->se.sched_delayed" not in read("kernel/sched/core.c"):
+    raise SystemExit("layer 1 must initialize sched_delayed in __sched_fork")
 
 # Every non-fair scheduling class completes a dequeue synchronously.
 for path, name in [
@@ -402,7 +388,7 @@ replace_function(
 # Keep the throttling path synchronous; a throttled entity cannot wait for
 # virtual-time eligibility while its CFS bandwidth is being removed.
 fair = read("kernel/sched/fair.c")
-old = "dequeue_entity(cfs_rq, se, DEQUEUE_SLEEP);"
+old = "dequeue_entity(qcfs_rq, se, DEQUEUE_SLEEP);"
 if fair.count(old) != 1:
     raise SystemExit("throttle dequeue: expected one legacy callsite")
 fair = fair.replace(
@@ -496,54 +482,72 @@ write("kernel/sched/fair.c", fair)
 # Delayed wakeups rejoin the existing tree entity; migration/affinity changes
 # reinsert the entity without making it runnable.
 fair = read("kernel/sched/fair.c")
-old = "\tstruct sched_entity *se = &p->se;\n\tint task_new = !(flags & ENQUEUE_WAKEUP);"
-new = "\tstruct sched_entity *se = &p->se;\n"
-new += "\tbool task_delayed = se->sched_delayed;\n"
-new += "\tint task_new = !(flags & ENQUEUE_WAKEUP);"
-if fair.count(old) != 1:
-    raise SystemExit("enqueue_task_fair state anchor mismatch")
-fair = fair.replace(old, new, 1)
-fair = fair.replace(
+fn_start = fair.index("enqueue_task_fair(struct rq *rq, struct task_struct *p, int flags)")
+brace = fair.index("{", fn_start)
+depth = 0
+fn_end = None
+for i in range(brace, len(fair)):
+    if fair[i] == "{":
+        depth += 1
+    elif fair[i] == "}":
+        depth -= 1
+        if depth == 0:
+            fn_end = i + 1
+            break
+if fn_end is None:
+    raise SystemExit("enqueue_task_fair: unterminated function")
+fn = fair[fn_start:fn_end]
+if fn.count("struct sched_entity *se = &p->se;") != 1:
+    raise SystemExit("enqueue_task_fair: entity anchor mismatch")
+fn = fn.replace(
+    "struct sched_entity *se = &p->se;",
+    "struct sched_entity *se = &p->se;\n\tbool task_delayed = se->sched_delayed;",
+    1,
+)
+fn = fn.replace(
     "\tutil_est_enqueue(&rq->cfs, p);",
-    "\tif (!task_delayed || (flags & ENQUEUE_DELAYED))\n"
-    "\t\tutil_est_enqueue(&rq->cfs, p);",
+    "\tif (!task_delayed || (flags & ENQUEUE_DELAYED))\n\t\tutil_est_enqueue(&rq->cfs, p);",
     1,
 )
-fair = fair.replace(
+fn = fn.replace(
     "\tschedtune_enqueue_task(p, cpu_of(rq));",
-    "\tif (!task_delayed || (flags & ENQUEUE_DELAYED))\n"
-    "\t\tschedtune_enqueue_task(p, cpu_of(rq));",
+    "\tif (!task_delayed || (flags & ENQUEUE_DELAYED))\n\t\tschedtune_enqueue_task(p, cpu_of(rq));",
     1,
 )
-# Delayed wakeup: generic core already restored PSI/uclamp; restore fair-only
-# accounting, clear the delayed state and do not enqueue the RB node twice.
 marker = "\t/*\n\t * If in_iowait is set, the code below may not trigger any cpufreq"
-insert = (
+if fn.count(marker) != 1:
+    raise SystemExit("enqueue_task_fair: delayed wakeup insertion anchor mismatch")
+fn = fn.replace(
+    marker,
     "\tif (flags & ENQUEUE_DELAYED) {\n"
     "\t\trequeue_delayed_entity(se);\n"
-    "\t\tschedtune_enqueue_task(p, cpu_of(rq));\n"
     "\t\tadd_nr_running(rq, 1);\n"
     "\t\thrtick_update(rq);\n"
     "\t\treturn;\n"
-    "\t}\n\n"
-)
-if fair.count(marker) != 1:
-    raise SystemExit("enqueue delayed insertion anchor mismatch")
-fair = fair.replace(marker, insert + marker, 1)
-fair = fair.replace(
-    "\tif (p->in_iowait)\n\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);",
-    "\tif (p->in_iowait && !task_delayed)\n\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);",
+    "\t}\n\n" + marker,
     1,
 )
-fair = fair.replace("\t\tcfs_rq->h_nr_running++;", "\t\tcfs_rq->h_nr_running += !task_delayed;", 1)
-fair = fair.replace("\t\tcfs_rq->h_nr_running++;", "\t\tcfs_rq->h_nr_running += !task_delayed;", 1)
-fair = fair.replace(
+fn = fn.replace(
+    "\tif (p->in_iowait)\n\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);",
+    "\tif (p->in_iowait && (!task_delayed || (flags & ENQUEUE_DELAYED)))\n"
+    "\t\tcpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);",
+    1,
+)
+if fn.count("\t\tcfs_rq->h_nr_running++;") != 2:
+    raise SystemExit("enqueue_task_fair: expected two h_nr_running increments")
+fn = fn.replace("\t\tcfs_rq->h_nr_running++;", "\t\tcfs_rq->h_nr_running += !task_delayed;")
+fn = fn.replace(
+    "\t\tinc_nr_heavy_running(2, p, 1, false);",
+    "\t\tif (!task_delayed)\n\t\t\tinc_nr_heavy_running(2, p, 1, false);",
+    1,
+)
+fn = fn.replace(
     "\t\tadd_nr_running(rq, 1);",
     "\t\tif (!task_delayed)\n\t\t\tadd_nr_running(rq, 1);",
     1,
 )
+fair = fair[:fn_start] + fn + fair[fn_end:]
 write("kernel/sched/fair.c", fair)
-
 # If EEVDF selects a delayed task, remove it from the tree and block it before
 # returning a runnable entity. The task pointer is not touched afterwards.
 fair = read("kernel/sched/fair.c")
