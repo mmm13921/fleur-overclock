@@ -463,7 +463,8 @@ replace_function(
             "\t\tWARN_ON_ONCE(delay && se->sched_delayed);\n"
             "\t\tupdate_curr(cfs_rq);\n"
             "\t\tif (sched_feat(DELAY_DEQUEUE) && delay &&\n"
-            "\t\t    entity_is_task(se) && !entity_eligible(cfs_rq, se)) {\n"
+            "\t\t    entity_is_task(se) && !throttled_hierarchy(cfs_rq) &&\n"
+            "\t\t    !entity_eligible(cfs_rq, se)) {\n"
             "\t\t\tif (cfs_rq->next == se)\n"
             "\t\t\t\tcfs_rq->next = NULL;\n"
             "\t\t\tset_delayed(se);\n"
@@ -540,11 +541,11 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 			return false;
 		}
 
-		if (!delayed_migration)
-			cfs_rq->h_nr_running--;
-
 		if (cfs_rq_throttled(cfs_rq))
 			break;
+
+		if (!delayed_migration)
+			cfs_rq->h_nr_running--;
 
 		/* Don't dequeue parent if it has other entities besides us. */
 		if (cfs_rq->load.weight) {
