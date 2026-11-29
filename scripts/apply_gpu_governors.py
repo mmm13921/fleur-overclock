@@ -376,15 +376,25 @@ static struct kobj_attribute gpu_load_attr =
 
 
 /* ged_ski-compatible ABI for FKM and other kernel managers. */
+static const char meys_gpu_governor_list[] =
+    "ged simple_ondemand dummy performance powersave userspace "
+    "ondemand conservative interactive\n";
+
 static ssize_t gpu_available_governor_show(struct kobject *kobj,
     struct kobj_attribute *attr, char *buf)
 {
-    return scnprintf(buf, PAGE_SIZE, "Default\n");
+    return scnprintf(buf, PAGE_SIZE, "%s", meys_gpu_governor_list);
 }
 static ssize_t gpu_governor_show(struct kobject *kobj,
     struct kobj_attribute *attr, char *buf)
 {
-    return scnprintf(buf, PAGE_SIZE, "Default\n");
+    /* FKM/EXKM compatibility: expose the selectable policy list here. */
+    return scnprintf(buf, PAGE_SIZE, "%s", meys_gpu_governor_list);
+}
+static ssize_t gpu_governor_store(struct kobject *kobj,
+    struct kobj_attribute *attr, const char *buf, size_t count)
+{
+    return governor_store(kobj, attr, buf, count);
 }
 static unsigned int meys_gpu_compat_to_raw(unsigned int value)
 {
@@ -483,7 +493,7 @@ static ssize_t gpu_clock_show(struct kobject *kobj,
 static struct kobj_attribute gpu_available_governor_attr =
     __ATTR(gpu_available_governor, 0444, gpu_available_governor_show, NULL);
 static struct kobj_attribute gpu_governor_attr =
-    __ATTR(gpu_governor, 0444, gpu_governor_show, NULL);
+    __ATTR(gpu_governor, 0644, gpu_governor_show, gpu_governor_store);
 static struct kobj_attribute gpu_min_clock_attr =
     __ATTR(gpu_min_clock, 0644, gpu_min_clock_show, gpu_min_clock_store);
 static struct kobj_attribute gpu_max_clock_attr =
@@ -596,7 +606,7 @@ audit.write_text(
     "governors=ged,simple_ondemand,dummy,performance,powersave,userspace,"
     "ondemand,conservative,interactive\n"
     "controls=governor,available_governors,min_freq,max_freq,force_freq,current_freq,gpu_load,up_threshold,down_threshold,up_step,down_step\n"
-    "ged_ski_abi=gpu_available_governor,gpu_governor,gpu_min_clock,gpu_max_clock,gpu_freq_table,gpu_model,gpu_busy,gpu_clock\n"
+    "ged_ski_abi=gpu_available_governor,gpu_governor(list+write),gpu_min_clock,gpu_max_clock,gpu_freq_table,gpu_model,gpu_busy,gpu_clock\n"
     "default=ged\n"
     "policy=GED commit-boundary OPP index; current OPP index used\n"
     "thermal=original MediaTek GED OPP/custom/thermal clamps execute after policy\n"
