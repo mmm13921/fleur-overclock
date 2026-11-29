@@ -14,7 +14,7 @@ on:
       - 'docs/gpu-governors.md'
       - 'patches/modem/**'
       - 'docs/modem-resume-comparison.md'
-      - 'scripts/modem_runtime_check.sh'
+      - 'scripts/modem_runtime_check.sh'\n      - 'eevdf/**'
   workflow_dispatch:
 permissions:
   contents: read
