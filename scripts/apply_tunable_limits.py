@@ -45,7 +45,61 @@ static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
 '''
 source = source.replace(
     "static struct ctl_table kern_table[] = {",
-    base_slice_handler + "\nstatic struct ctl_table kern_table[] = {", 1
+    base_slice_handler + "\n" + r'''
+static int sched_proc_dointvec_minmax_minus_one(struct ctl_table *table, int write,
+		void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	char *kbuf, *value;
+	size_t len = *lenp;
+	int ret;
+
+	if (!write)
+		return proc_dointvec_minmax(table, write, buffer, lenp, ppos);
+	if (!table->data || table->maxlen != sizeof(int) ||
+	    !len || len > PAGE_SIZE - 1 || *ppos)
+		return -EINVAL;
+	kbuf = memdup_user_nul(buffer, len);
+	if (IS_ERR(kbuf))
+		return PTR_ERR(kbuf);
+	value = strim(kbuf);
+	if (!strcmp(value, "-1")) {
+		*(int *)table->data = INT_MAX;
+		*ppos += len;
+		ret = 0;
+	} else {
+		ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);
+	}
+	kfree(kbuf);
+	return ret;
+}
+
+static int sched_proc_doulongvec_minmax_minus_one(struct ctl_table *table, int write,
+		void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	char *kbuf, *value;
+	size_t len = *lenp;
+	int ret;
+
+	if (!write)
+		return proc_doulongvec_minmax(table, write, buffer, lenp, ppos);
+	if (!table->data || table->maxlen != sizeof(unsigned long) ||
+	    !len || len > PAGE_SIZE - 1 || *ppos)
+		return -EINVAL;
+	kbuf = memdup_user_nul(buffer, len);
+	if (IS_ERR(kbuf))
+		return PTR_ERR(kbuf);
+	value = strim(kbuf);
+	if (!strcmp(value, "-1")) {
+		*(unsigned long *)table->data = ULONG_MAX;
+		*ppos += len;
+		ret = 0;
+	} else {
+		ret = proc_doulongvec_minmax(table, write, buffer, lenp, ppos);
+	}
+	kfree(kbuf);
+	return ret;
+}
+''' + "\nstatic struct ctl_table kern_table[] = {", 1
 )
 
 
@@ -198,10 +252,18 @@ for match in matches:
     if handler_name in GENERIC_MINMAX:
         if handler_name == "proc_douintvec_minmax":
             zero_ptr = "&sched_minimum_zero_uint"
+            replacement_handler = "sched_proc_douintvec_minus_one"
         elif handler_name == "proc_doulongvec_minmax":
             zero_ptr = "&sched_minimum_zero_ul"
-        else:
+            replacement_handler = "sched_proc_doulongvec_minmax_minus_one"
+        elif handler_name == "proc_dointvec_minmax":
             zero_ptr = "&sched_minimum_zero"
+            replacement_handler = "sched_proc_dointvec_minmax_minus_one"
+        else:
+            # RT warning and VM-specific handlers are not scheduler numeric
+            # controls and retain their original semantics.
+            already_unbounded.append(name)
+            continue
         new_entry = re.sub(r'(?m)^\s*\.extra1\s*=.*\n', "", entry)
         new_entry = re.sub(r'(?m)^\s*\.extra2\s*=.*\n', "", new_entry)
         handler_line = re.search(r'(?m)^\s*\.proc_handler\s*=.*\n', new_entry)
@@ -209,7 +271,8 @@ for match in matches:
             raise SystemExit(f"{name}: handler line disappeared during patch")
         new_entry = new_entry[:handler_line.start()] + (
             "\t\t.extra1\t\t= " + zero_ptr + ",\n"
-        ) + new_entry[handler_line.start():]
+            "\t\t.proc_handler\t= " + replacement_handler + ",\n"
+        ) + new_entry[handler_line.end():]
         edits.append((start, end, new_entry))
         changed.append(name)
         continue
@@ -234,10 +297,17 @@ for match in matches:
         continue
 
     if handler_name == "proc_douintvec":
-        # Unsigned parser naturally accepts [0, UINT_MAX], with no sysctl cap.
-        if ".extra2" in entry:
-            raise SystemExit(f"{name}: unsigned plain handler unexpectedly has extra2")
-        already_unbounded.append(name)
+        new_entry = re.sub(
+            r'(\.proc_handler\s*=\s*)proc_douintvec(\s*,)',
+            r'\1sched_proc_douintvec_minus_one\2', entry, count=1)
+        if new_entry == entry:
+            raise SystemExit(f"{name}: unsigned plain handler conversion failed")
+        new_entry = new_entry.replace(
+            "\t\t.proc_handler\t= sched_proc_douintvec_minus_one,",
+            "\t\t.extra1\t\t= &sched_minimum_zero_uint,\n"
+            "\t\t.proc_handler\t= sched_proc_douintvec_minus_one,")
+        edits.append((start, end, new_entry))
+        changed.append(name)
         continue
 
     if ".extra2" in entry:
