@@ -47,6 +47,14 @@ def replace_function(path, name, transform, expected=1):
         src = src[:m.start()] + new + src[end:]
     write(path, src)
 
+def replace_count(path, old, new, expected, label):
+    src = read(path)
+    count = src.count(old)
+    if count != expected:
+        raise SystemExit(f"{label}: expected {expected} anchors in {path}, found {count}")
+    write(path, src.replace(old, new))
+
+
 # Entity state and generic scheduler flags.
 if "sched_delayed" not in read("include/linux/sched.h"):
     raise SystemExit("layer 1 must initialize sched_entity.sched_delayed before layer 2")
@@ -238,6 +246,33 @@ replace_once(
 )
 if "p->se.sched_delayed" not in read("kernel/sched/core.c"):
     raise SystemExit("layer 1 must initialize sched_delayed in __sched_fork")
+
+# A task woken while still delayed never entered nr_iowait or started
+# blkio delay accounting. Do not decrement/end counters that were not started.
+replace_count(
+    "kernel/sched/core.c",
+    "\tif (p->in_iowait) {\n"
+    "\t\tdelayacct_blkio_end(p);\n"
+    "\t\tatomic_dec(&task_rq(p)->nr_iowait);\n"
+    "\t}",
+    "\tif (p->in_iowait && !p->se.sched_delayed) {\n"
+    "\t\tdelayacct_blkio_end(p);\n"
+    "\t\tatomic_dec(&task_rq(p)->nr_iowait);\n"
+    "\t}",
+    2,
+    "delayed wake iowait accounting",
+)
+replace_once(
+    "kernel/sched/core.c",
+    "\t\twake_flags |= WF_MIGRATED;\n"
+    "\t\tpsi_ttwu_dequeue(p);\n"
+    "\t\tset_task_cpu(p, cpu);",
+    "\t\twake_flags |= WF_MIGRATED;\n"
+    "\t\tif (!p->se.sched_delayed)\n"
+    "\t\t\tpsi_ttwu_dequeue(p);\n"
+    "\t\tset_task_cpu(p, cpu);",
+    "delayed wake PSI migration",
+)
 
 # Policy and PI transitions from fair to RT/DL must turn a sleeping delayed
 # task into an ordinary blocked task rather than enqueue it in the new class.
