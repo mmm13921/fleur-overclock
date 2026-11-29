@@ -625,7 +625,7 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 			if (cfs_rq_throttled(cfs_rq))
 				break;
 			if (!delayed_migration)
-				cfs_rq->h_nr_running--;
+				eevdf_h_nr_running_dec(cfs_rq, p, !delayed_dequeue);
 			if (cfs_rq->load.weight) {
 				se = parent_entity(se);
 				break;
@@ -647,7 +647,7 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 			if (cfs_rq_throttled(cfs_rq))
 				break;
 			if (!delayed_migration)
-				cfs_rq->h_nr_running--;
+				eevdf_h_nr_running_dec(cfs_rq, p, !delayed_dequeue);
 			update_cfs_group(se);
 			se = parent_entity(se);
 			break;
@@ -657,7 +657,7 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 			break;
 
 		if (!delayed_migration)
-			cfs_rq->h_nr_running--;
+			eevdf_h_nr_running_dec(cfs_rq, p, !delayed_dequeue);
 
 		/* Don't dequeue parent if it has other entities besides us. */
 		if (cfs_rq->load.weight) {
@@ -673,7 +673,7 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 	for_each_sched_entity(se) {
 		cfs_rq = cfs_rq_of(se);
 		if (!delayed_migration)
-			cfs_rq->h_nr_running--;
+			eevdf_h_nr_running_dec(cfs_rq, p, !delayed_dequeue);
 
 		if (cfs_rq_throttled(cfs_rq))
 			break;
@@ -687,6 +687,9 @@ new_dequeue = r'''static bool dequeue_task_fair(struct rq *rq, struct task_struc
 		inc_nr_heavy_running(3, p, -1, false);
 #endif
 		sub_nr_running(rq, 1);
+#ifdef CONFIG_SCHED_WALT
+		walt_dec_cumulative_runnable_avg(rq, p);
+#endif
 	}
 
 	if (delayed_dequeue) {
