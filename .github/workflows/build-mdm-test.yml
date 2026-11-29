@@ -46,10 +46,8 @@ jobs:
           ! grep -Fq 'md_state == EXCEPTION' scripts/apply_modem_pm_compat.py
           grep -Fq '"MEYS-V6"' scripts/build_kernel.sh
           mkdir -p artifacts
-          printf '%s\\n' \
-            'Preserved-layer verification is performed by scripts/build_kernel.sh during patch application and configuration audits.' \
-            'This file is an index only; it is not a substitute for runtime PASS reports.' \
-            > artifacts/preserved-layers-audit.txt
+          echo 'Preserved-layer verification is performed by scripts/build_kernel.sh during patch application and configuration audits.' > artifacts/preserved-layers-audit.txt
+          echo 'This index is not a substitute for runtime PASS reports.' >> artifacts/preserved-layers-audit.txt
       - name: Install build dependencies
         run: |
           sudo apt-get update
