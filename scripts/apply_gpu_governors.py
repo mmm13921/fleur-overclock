@@ -34,17 +34,17 @@ static unsigned int meys_gpu_policy(unsigned int load,int target,unsigned int cu
  case MEYS_AUTO:if(load>=up)x=(int)cur-us;else if(load<=dn)x=(int)cur+ds;break;
  case MEYS_PERFORMANCE:x=0;break;
  case MEYS_POWERSAVE:x=n-1;break;
- case MEYS_USERSPACE:if(READ_ONCE(meys_gpu_force_freq))x=meys_gpu_idx(READ_ONCE(meys_gpu_force_freq));break;
+ case MEYS_USERSPACE:x=READ_ONCE(meys_gpu_force_freq)?meys_gpu_idx(READ_ONCE(meys_gpu_force_freq)):(int)cur;break;
  case MEYS_ONDEMAND:if(load>=up)x=0;else if(load<dn)x=(int)cur+1;break;
  case MEYS_CONSERVATIVE:if(load>=up)x=(int)cur-us;else if(load<=dn)x=(int)cur+ds;break;
  case MEYS_INTERACTIVE:if(load>=up)x=(int)cur-max(1U,us*2);else if(load<dn)x=(int)cur+ds;break;
  }
  return meys_gpu_bound(x);
 }
-static ssize_t governor_show(struct kobject*k,struct kobj_attribute*a,char*b){unsigned int v=READ_ONCE(meys_gpu_gov);return sysfs_emit(b,"%s\n",v<ARRAY_SIZE(meys_gpu_govs)?meys_gpu_govs[v]:"ged");}
+static ssize_t governor_show(struct kobject*k,struct kobj_attribute*a,char*b){unsigned int v=READ_ONCE(meys_gpu_gov);return scnprintf(b, PAGE_SIZE,"%s\n",v<ARRAY_SIZE(meys_gpu_govs)?meys_gpu_govs[v]:"ged");}
 static ssize_t governor_store(struct kobject*k,struct kobj_attribute*a,const char*b,size_t n){unsigned int i;for(i=0;i<ARRAY_SIZE(meys_gpu_govs);i++)if(sysfs_streq(b,meys_gpu_govs[i])){WRITE_ONCE(meys_gpu_gov,i);return n;}return -EINVAL;}
-static ssize_t available_governors_show(struct kobject*k,struct kobj_attribute*a,char*b){return sysfs_emit(b,"ged meys performance powersave userspace ondemand conservative interactive\n");}
-#define MEYS_GPU_ATTR_RW(name,var,minv,maxv) static ssize_t name##_show(struct kobject*k,struct kobj_attribute*a,char*b){return sysfs_emit(b,"%u\n",READ_ONCE(var));} static ssize_t name##_store(struct kobject*k,struct kobj_attribute*a,const char*b,size_t n){unsigned int v;if(kstrtouint(b,0,&v)||v<(minv)||v>(maxv))return -EINVAL;WRITE_ONCE(var,v);return n;} static struct kobj_attribute name##_attr=__ATTR(name,0644,name##_show,name##_store)
+static ssize_t available_governors_show(struct kobject*k,struct kobj_attribute*a,char*b){return scnprintf(b, PAGE_SIZE,"ged meys performance powersave userspace ondemand conservative interactive\n");}
+#define MEYS_GPU_ATTR_RW(name,var,minv,maxv) static ssize_t name##_show(struct kobject*k,struct kobj_attribute*a,char*b){return scnprintf(b, PAGE_SIZE,"%u\n",READ_ONCE(var));} static ssize_t name##_store(struct kobject*k,struct kobj_attribute*a,const char*b,size_t n){unsigned int v;if(kstrtouint(b,0,&v)||v<(minv)||v>(maxv))return -EINVAL;WRITE_ONCE(var,v);return n;} static struct kobj_attribute name##_attr=__ATTR(name,0644,name##_show,name##_store)
 MEYS_GPU_ATTR_RW(min_freq,meys_gpu_min_freq,0U,~0U);
 MEYS_GPU_ATTR_RW(max_freq,meys_gpu_max_freq,1U,~0U);
 MEYS_GPU_ATTR_RW(force_freq,meys_gpu_force_freq,0U,~0U);
@@ -52,8 +52,8 @@ MEYS_GPU_ATTR_RW(up_threshold,meys_gpu_up,1U,100U);
 MEYS_GPU_ATTR_RW(down_threshold,meys_gpu_down,0U,99U);
 MEYS_GPU_ATTR_RW(up_step,meys_gpu_up_step,1U,32U);
 MEYS_GPU_ATTR_RW(down_step,meys_gpu_down_step,1U,32U);
-static ssize_t current_freq_show(struct kobject*k,struct kobj_attribute*a,char*b){return sysfs_emit(b,"%u\n",mt_gpufreq_get_cur_freq());}
-static ssize_t gpu_load_show(struct kobject*k,struct kobj_attribute*a,char*b){return sysfs_emit(b,"%u\n",READ_ONCE(gpu_av_loading));}
+static ssize_t current_freq_show(struct kobject*k,struct kobj_attribute*a,char*b){return scnprintf(b, PAGE_SIZE,"%u\n",mt_gpufreq_get_cur_freq());}
+static ssize_t gpu_load_show(struct kobject*k,struct kobj_attribute*a,char*b){return scnprintf(b, PAGE_SIZE,"%u\n",READ_ONCE(gpu_av_loading));}
 static struct kobj_attribute governor_attr=__ATTR(governor,0644,governor_show,governor_store);
 static struct kobj_attribute available_governors_attr=__ATTR_RO(available_governors),current_freq_attr=__ATTR_RO(current_freq),gpu_load_attr=__ATTR_RO(gpu_load);
 static struct attribute *meys_gpu_attrs[]={&governor_attr.attr,&available_governors_attr.attr,&min_freq_attr.attr,&max_freq_attr.attr,&force_freq_attr.attr,&current_freq_attr.attr,&gpu_load_attr.attr,&up_threshold_attr.attr,&down_threshold_attr.attr,&up_step_attr.attr,&down_step_attr.attr,NULL};
