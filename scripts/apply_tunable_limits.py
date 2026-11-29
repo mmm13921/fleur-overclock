@@ -264,10 +264,10 @@ for match in matches:
             zero_ptr = "&sched_minimum_zero"
             replacement_handler = "sched_proc_dointvec_minmax_minus_one"
         else:
-            # RT warning and VM-specific handlers are not scheduler numeric
-            # controls and retain their original semantics.
-            already_unbounded.append(name)
-            continue
+            raise SystemExit(
+                f"{name}: unsupported scheduler minmax handler {handler_name}; "
+                "refusing to claim -1 support"
+            )
         new_entry = re.sub(r'(?m)^\s*\.extra1\s*=.*\n', "", entry)
         new_entry = re.sub(r'(?m)^\s*\.extra2\s*=.*\n', "", new_entry)
         handler_line = re.search(r'(?m)^\s*\.proc_handler\s*=.*\n', new_entry)
@@ -318,8 +318,10 @@ for match in matches:
         raise SystemExit(
             f"{name}: unrecognized custom handler {handler_name} still has an upper bound"
         )
-    custom_handlers.append(f"{name}:{handler_name}")
-    already_unbounded.append(name)
+    raise SystemExit(
+        f"{name}: unsupported custom scheduler handler {handler_name}; "
+        "install a type-safe -1 adapter before building"
+    )
 
 # Apply edits from the end so source offsets remain valid.
 for start, end, replacement in sorted(edits, key=lambda item: item[0], reverse=True):
