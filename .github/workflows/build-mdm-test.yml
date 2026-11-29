@@ -115,7 +115,7 @@ jobs:
           fail_on_unmatched_files: true
           body: |
             Experimental MDM branch test kernel for Redmi Note 11S 4G / fleur / MT6781.
-            The candidate keeps DPMAIF-state gating, adds NULL-safe syscore callbacks, and records modem FSM state without using it as a resume gate.
+            The candidate adapts the Fleur 4.14 FSM exclusions to the Fleux 4.19 DPMAIF and CLDMA per-HIF syscore callbacks. GATED/WAITING_TO_STOP/INVALID are skipped; HS1/HS2 and recovery states remain eligible. Original transport hardware-state gates and restore bodies are retained.
             CI compile/package success does not prove radio recovery. Device testing must capture full logcat and dmesg using modem_runtime_check.sh.
           files: |
             artifacts/MDM-AnyKernel3.zip

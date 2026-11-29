@@ -34,7 +34,7 @@ dpmaif_resume = """static void dpmaif_sysresume(void)
 	int ret;
 
 	if (!dpmaif_ctrl) {
-		CCCI_ERROR_LOG(-1, TAG, "[%s] dpmaif_ctrl is NULL\\\\n", __func__);
+		CCCI_ERROR_LOG(-1, TAG, "[%s] dpmaif_ctrl is NULL\\n", __func__);
 		return;
 	}
 
@@ -49,7 +49,7 @@ dpmaif_resume = """static void dpmaif_sysresume(void)
 	if (md_state == GATED || md_state == WAITING_TO_STOP ||
 	    md_state == INVALID) {
 		CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-			"[%s] skip DPMAIF restore: md_state=%d dpmaif_state=%d\\\\n",
+			"[%s] skip DPMAIF restore: md_state=%d dpmaif_state=%d\\n",
 			__func__, md_state, dpmaif_state);
 		return;
 	}
@@ -58,18 +58,18 @@ dpmaif_resume = """static void dpmaif_sysresume(void)
 	if (dpmaif_state != HIFDPMAIF_STATE_PWRON &&
 	    dpmaif_state != HIFDPMAIF_STATE_EXCEPTION) {
 		CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-			"[%s] skip DPMAIF restore: hardware state=%d md_state=%d\\\\n",
+			"[%s] skip DPMAIF restore: hardware state=%d md_state=%d\\n",
 			__func__, dpmaif_state, md_state);
 		return;
 	}
 
 	CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-		"[%s] restore DPMAIF: hardware state=%d md_state=%d\\\\n",
+		"[%s] restore DPMAIF: hardware state=%d md_state=%d\\n",
 		__func__, dpmaif_state, md_state);
 	ret = dpmaif_resume(dpmaif_ctrl->hif_id);
 	if (ret < 0)
 		CCCI_ERROR_LOG(dpmaif_ctrl->md_id, TAG,
-			"[%s] DPMAIF resume failed: ret=%d\\\\n", __func__, ret);
+			"[%s] DPMAIF resume failed: ret=%d\\n", __func__, ret);
 }"""
 
 dpmaif_suspend = """static int dpmaif_syssuspend(void)
@@ -77,13 +77,13 @@ dpmaif_suspend = """static int dpmaif_syssuspend(void)
 	enum MD_STATE md_state;
 
 	if (!dpmaif_ctrl) {
-		CCCI_ERROR_LOG(-1, TAG, "[%s] dpmaif_ctrl is NULL\\\\n", __func__);
+		CCCI_ERROR_LOG(-1, TAG, "[%s] dpmaif_ctrl is NULL\\n", __func__);
 		return 0;
 	}
 
 	md_state = ccci_fsm_get_md_state(dpmaif_ctrl->md_id);
 	CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-		"[%s] syscore suspend: dpmaif_state=%d md_state=%d\\\\n",
+		"[%s] syscore suspend: dpmaif_state=%d md_state=%d\\n",
 		__func__, dpmaif_ctrl->dpmaif_state, md_state);
 	return dpmaif_suspend(dpmaif_ctrl->hif_id);
 }"""
@@ -98,8 +98,8 @@ dpmaif = replace_once(dpmaif,
 # Keep the existing no-restore diagnostic, but make its meaning explicit.
 dpmaif = replace_once(
     dpmaif,
-    r'CCCI_DEBUG_LOG\(0, TAG, "sys_resume no need restore\\\\n"\);',
-    'CCCI_NORMAL_LOG(0, TAG, "sys_resume no restore: power-down flag not set\\\\n");',
+    r'CCCI_DEBUG_LOG\(0, TAG, "sys_resume no need restore\\n"\);',
+    'CCCI_NORMAL_LOG(0, TAG, "sys_resume no restore: power-down flag not set\\n");',
     "DPMAIF resume no-restore diagnostic",
 )
 
@@ -116,13 +116,13 @@ old_prefix = """void cldma_plat_resume(unsigned char md_id)
 	unsigned int val = 0;
 	dma_addr_t bk_addr = 0;
 
-	CCCI_NORMAL_LOG(md_id, TAG, "%s\\\\n", __func__);
+	CCCI_NORMAL_LOG(md_id, TAG, "%s\\n", __func__);
 
 //	if (md_state == GATED ||
 //			md_state == WAITING_TO_STOP ||
 //			md_state == INVALID) {
 //		CCCI_NORMAL_LOG(md->index, TAG,
-//			"Resume no need reset cldma for md_state=%d\\\\n"
+//			"Resume no need reset cldma for md_state=%d\\n"
 //			, md_state);
 //		return;
 //	}
@@ -137,12 +137,12 @@ new_prefix = """void cldma_plat_resume(unsigned char md_id)
 	dma_addr_t bk_addr = 0;
 
 	if (!cldma_ctrl) {
-		CCCI_ERROR_LOG(md_id, TAG, "[%s] cldma_ctrl is NULL\\\\n", __func__);
+		CCCI_ERROR_LOG(md_id, TAG, "[%s] cldma_ctrl is NULL\\n", __func__);
 		return;
 	}
 
 	md_state = ccci_fsm_get_md_state(md_id);
-	CCCI_NORMAL_LOG(md_id, TAG, "[%s] md_state=%d cldma_state=%d\\\\n",
+	CCCI_NORMAL_LOG(md_id, TAG, "[%s] md_state=%d cldma_state=%d\\n",
 		__func__, md_state, cldma_ctrl->cldma_state);
 
 	/*
@@ -152,7 +152,7 @@ new_prefix = """void cldma_plat_resume(unsigned char md_id)
 	if (md_state == GATED || md_state == WAITING_TO_STOP ||
 	    md_state == INVALID) {
 		CCCI_NORMAL_LOG(md_id, TAG,
-			"[%s] skip CLDMA restore: md_state=%d\\\\n",
+			"[%s] skip CLDMA restore: md_state=%d\\n",
 			__func__, md_state);
 		return;
 	}
