@@ -52,6 +52,7 @@ checks = [
     ("delay.sleep_block_split", "static void block_task(" in src["core"] and "__block_task(rq, p)" in src["core"]),
     ("delay.wakeup_requeue", "ENQUEUE_DELAYED" in src["core"] and "requeue_delayed_entity(se)" in src["fair"]),
     ("delay.pelt_exclusion", "if (se->sched_delayed)" in src["sched"] and "return 0;" in src["sched"]),
+    ("delay.class_change_cleanup", "delayed_class_change" in src["core"] and "DEQUEUE_DELAYED" in src["core"]),
     ("delay.nonfair_callbacks", all("static bool dequeue_task_" + n in src[k] and "return true;" in src[k] for k,n in [("rt","rt"),("dl","dl"),("stop","stop"),("idle","idle")])),
 
     # sched_runtime must be wired in both directions for fair policies.
