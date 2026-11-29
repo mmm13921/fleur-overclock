@@ -16,6 +16,7 @@ on:
       - 'patches/modem/**'
       - 'docs/modem-resume-comparison.md'
       - 'scripts/modem_runtime_check.sh'
+      - 'debug/README.md'
   workflow_dispatch:
 permissions:
   contents: read
