@@ -1,0 +1,192 @@
+# MEYS V7 — authoritative project state
+Updated: 2026-11-30
+Repository: https://github.com/mmm13921/fleur-overclock
+
+> This file is the current cross-domain source of truth. Historical reports remain historical; when they conflict with this file on the active baseline, this file and the latest explicit user confirmation take precedence.
+
+## 1. Active stable baseline
+
+- Product name: **MEYS V7** (do not append EAS/EEVDF/MDM suffixes to the user-facing kernel name).
+- Device: Redmi Note 11S 4G, `fleur`, MediaTek MT6781 / Helio G96.
+- Source family: Fleux V12; kernel line 4.19.325.
+- Kernel release string in the accepted image: `4.19.325-MEYS-V7`.
+- Active source branch at build time: `sched-minus-one`.
+- Source commit: `463c8c356f47c9becb8cefaaffadae906b078a1f`.
+- GitHub Actions run: [46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094).
+- Source patcher fix commit on main: [935d5f19aee10741e868fe5a530e32b7e929a5df](https://github.com/mmm13921/fleur-overclock/commit/935d5f19aee10741e868fe5a530e32b7e929a5df).
+- User explicitly confirmed: **the image boots**. This confirmation promotes this build to the new stable baseline and supersedes run [46316865185](https://github.com/mmm13921/fleur-overclock/actions/runs/46316865185), the previous scheduler-sysctl baseline.
+- Build pipeline evidence for run 46319173094: patch generation/audit PASS, kernel compile PASS, AnyKernel3 packaging PASS, ZIP integrity PASS, artifact upload PASS. The runtime boot is user-confirmed. Do not infer that every tunable value or every workload has been exhaustively device-tested from boot confirmation alone.
+- Earlier run #99 remains an important historical checkpoint for scheduler sysctl callback ABI repair; it is no longer the active baseline.
+
+## 2. Device and build environment
+
+- ROM: HyperOS 1 / Android 13.
+- CPU: 8 cores, 6× Cortex-A55 + 2× Cortex-A76; big CPUs are CPU6/CPU7 in the reported topology.
+- GPU: Mali-G57 MC2.
+- RAM: 8 GB.
+- User-reported stock/reference kernel: `4.19.191-g6e5440f6a542`.
+- User-reported working kernel family: `4.19.325-MEYS-V7`.
+- User-reported DRAM data rate: 4266; a 4300 experiment was discussed, but it is not part of this baseline unless separately implemented and verified.
+- Reported config/platform values include `CONFIG_MACH_MT6781=y`, `CONFIG_MTK_PLATFORM="mt6785"`, `CONFIG_MTK_QOS_V2=y`, `CONFIG_MTK_TINYSYS_SSPM_SUPPORT=y`, and `CONFIG_MTK_DRAMC=y`.
+- Development is performed mainly from Android/mobile using GitHub Actions. Do not assume a local PC.
+- User prefers raw Android shell commands without `su -c`; do not include `su -c` in scripts or instructions.
+
+## 3. Permanent patch layers to preserve
+
+Treat the current baseline as a cumulative patch stack. Do not remove or overwrite successful layers while adding a new feature. Keep unrelated subsystems isolated and preserve rollback paths.
+
+- Scheduler tunable limit/ABI repairs, including the supported `-1` sentinel adapters.
+- EEVDF implementation and cleanup layers carried in the current profile.
+- WALT implementation and its validated frequency behavior.
+- HMP/EAS/Hybrid scheduler support and the native HMP migration guard.
+- Conservative and Ondemand governor support; Schedutil remains part of the governor set.
+- CPU capacity/frequency decoupling fixes: capacity margin must not be used to pin schedutil frequency at the floor.
+- Runtime EAS/MTK CPU capacity-margin sysctl described below.
+- Existing GPU overclock and touch/performance work; do not silently alter OPP/voltage/thermal tables.
+- CPUSET/cgroup v2 work.
+- Modem/DPMAIF workaround layers already carried by the baseline.
+- Existing F2FS/Project ID, FUSE, mount compatibility, and data-preservation fixes. The user specifically prefers not to touch filesystem code in future unrelated scheduler work.
+
+Every patch/change must be committed, and an experimental build must be produced after each change. A successful CI run is not a substitute for device testing. Promote a new baseline only after explicit user confirmation.
+
+## 4. Runtime CPU capacity margin
+
+The accepted build exposes:
+
+`/proc/sys/kernel/sched_capacity_margin`
+
+- Backing variable: Fleux/MTK `capacity_margin`.
+- Boot default: `1280` (stock Fleux value; scale 1024, i.e. 25% extra headroom).
+- Accepted unsigned range: `0..4096`.
+- `1024`: no additional capacity headroom.
+- `0`: disables the EAS/MTK capacity-headroom comparison for positive capacities.
+- `4096`: maximum accepted value.
+- Uses `READ_ONCE(capacity_margin)` for the live MTK `fits_capacity()` comparison.
+- Writes are intended to take effect immediately without reboot.
+- **Important separation:** the Fleur-native HMP migration guard remains independently fixed at `HMP_CAPACITY_MARGIN=1280`; it is not tied to this sysctl because it also affects down-migration.
+- **Important separation:** the build audit reports `schedutil_capacity_frequency_reads=0`; schedutil frequency mapping is intentionally not coupled to this margin. Do not document that changing this sysctl directly changes schedutil frequency.
+- Boot persistence can be set after procfs is mounted, for example in a root boot script:
+  ```sh
+  #!/system/bin/sh
+  echo 1024 > /proc/sys/kernel/sched_capacity_margin
+  ```
+- Runtime read/write/readback test:
+  ```sh
+  cat /proc/sys/kernel/sched_capacity_margin
+  echo 1024 > /proc/sys/kernel/sched_capacity_margin
+  cat /proc/sys/kernel/sched_capacity_margin
+  ```
+- Run 46319173094 audit record: `result=PASS`, `sysctl=/proc/sys/kernel/sched_capacity_margin`, `backing_variable=capacity_margin`, `boot_default=1280`, `range=0..4096`, `scale=1024`, `runtime_read=READ_ONCE`, `schedutil_capacity_frequency_reads=0`, `hmp_guard=independent;HMP_CAPACITY_MARGIN=1280`.
+- The user has confirmed boot. Whether all runtime writes and each margin value have been tested on-device is not yet explicitly confirmed.
+
+## 5. Scheduler sysctl ABI and limits — root cause knowledge
+
+A previous attempt to repair EEVDF `sched_base_slice` and support `-1` compiled and passed static checks but failed at runtime because custom `proc_handler` adapters used the wrong callback buffer contract.
+
+Confirmed Linux 4.19 behavior:
+- `proc_handler` receives a kernel `void *buffer`, not a userspace pointer.
+- `proc_sys_call_handler()` has already copied userspace input into a kernel buffer before invoking the handler.
+- Calling `memdup_user_nul()` on that kernel pointer performs an invalid second user copy and can make ordinary writes and `-1` writes fail despite successful compilation.
+
+Correct implementation:
+- Use the exact `void *buffer` signature.
+- Copy the kernel buffer with `kmalloc(len + 1, GFP_KERNEL)` and `memcpy()`, NUL-terminate, trim whitespace, recognize exact `-1`, and delegate normal values to the native signed/unsigned parser.
+- Audit generated C source and verify the callback typedef in the destination tree.
+- Keep `scripts/apply_tunable_limits.py` and `patches/limits/apply_tunable_limits.py` synchronized byte-for-byte.
+
+Known supported `-1 -> UINT_MAX` controls include `sched_base_slice`, `sched_nr_migrate`, `sched_migration_cost_ns`, and `sched_walt_cpu_high_irqload`, as recorded by the scheduler ABI audit. Do not blindly uncap Boolean, enum, percentage, window-size, uclamp, HMP threshold-array, or coupled RT controls. A sentinel being accepted does not make an extreme value safe for scheduler arithmetic.
+
+Historical verified checkpoint:
+- Run [46316865185](https://github.com/mmm13921/fleur-overclock/actions/runs/46316865185), source commit `367b87fc9560161d8d19019e16cf72874cdecf59`, passed the scheduler ABI audit, compile, AnyKernel packaging, ZIP integrity, and artifact upload. It was accepted as the previous baseline before the capacity-margin build.
+- The current active baseline is run 46319173094, not run 46316865185.
+
+## 6. HMP / EAS / Hybrid and CPU capacity
+
+- HMP/EAS/Hybrid selector and native migration behavior are part of the historical patch stack.
+- HMP native migration guard is independent of the runtime EAS/MTK capacity margin.
+- Earlier capacity-margin experiments showed that using capacity margin in the schedutil frequency path could pin frequency at the floor. Keep capacity-based placement/migration logic separate from frequency selection.
+- User previously requested capacity margin tests such as 0, 1, 10, and 15 on older experimental branches; those are historical test values, not the current default.
+- CPU capacity reported in earlier topology inspection was around 427 for big cores; re-read actual DT/topology on the current image before changing capacities.
+- Do not impose CPU affinity or IRQ affinity limits without explicit need. Validate task placement with traces rather than assumptions.
+
+## 7. EEVDF and WALT
+
+- EEVDF work is a 4.19-compatible backport/implementation, not a claim that the entire Linux 6.18 scheduler has been transplanted unchanged.
+- Preserve the prior EEVDF patch layers and audit semantics: delayed dequeue, RB-tree membership, entity lifetime, rq locking, migration/wakeup, CPU hotplug, cgroup accounting, PELT/PSI, IOWAIT, throttling, task exit, and policy changes.
+- A legacy CFS tunable may not exist or may have different semantics under EEVDF. Never recreate a control solely because it exists in another kernel.
+- The previous `sched_base_slice=700000` issue was caused by the proc handler ABI misuse above; the corrected handler path uses a kernel buffer.
+- WALT was integrated in the earlier full-port work. Build 100/101 were reported as WALT checkpoints; a frequency issue was observed and manually isolated by writing `0` to `/proc/sys/kernel/sched_use_walt_cpu_util`; a later build 116 was reported to resolve the frequency issue. Preserve WALT runtime tunables and do not reintroduce the old frequency regression.
+- Reported WALT controls included `sched_walt_disabled`, `sched_walt_cpu_high_irqload`, `sched_walt_init_task_load_pct=15`, `sched_walt_ravg_window=20000000`, `sched_walt_window_stats_policy=2`, `sched_walt_io_is_busy`, and `sched_walt_account_wait_time`. Read actual runtime values rather than hardcoding snapshots.
+
+## 8. Governors, cgroups and runtime controls
+
+- Conservative and Ondemand were requested as available governors; Schedutil remains available.
+- Conservative sampling-rate and tunable limits need type-aware validation. Do not apply generic unbounded limits to Boolean/enum/percentage controls.
+- Android 13 cgroup v2 was observed with controllers `cpuset cpu io memory pids rdma`; subtree control included `cpuset cpu io memory` in the reported snapshot. `/dev/cpuset` and groups such as background also existed.
+- If cpuset controls appear absent, inspect cgroup mount and `cgroup.subtree_control` activation before concluding the kernel lacks CPUSET support.
+- Do not infer that all cgroup features are active from `CONFIG_CPUSETS=y` alone.
+
+## 9. Modem / DPMAIF
+
+- Build 38's DPMAIF syscore PM resume safety guard is not a full modem 4.14 driver port.
+- The user previously reported a no-service/signal-drop event after roughly 7–8 hours of screen-off idle on HyperOS, rather than a weak-signal-only issue. Suspected areas included CCCI, DPMAIF, and CLDMA; this remains a hypothesis, not a confirmed root cause.
+- Full modem 4.14.186 port (ECCCI/MD6295/MD1/C2K and dependencies) is not confirmed complete.
+- Recent user feedback indicated no repeat in a later base, but that is not proof of full modem fix. Test SIM registration, calls, SMS, mobile data, airplane-mode cycling, long screen-off suspend/resume, and reboot.
+- Do not mix modem work with EEVDF or filesystem changes. Preserve existing DPMAIF guard and collect radio/kernel logs when a regression occurs.
+
+## 10. Filesystem, F2FS, FUSE and Android app data
+
+- Preserve user data at all times. Never format, wipe, or delete user data as a troubleshooting shortcut.
+- User's stock reference kernel was `4.19.191`; mount behavior differed between stock and later kernels. One reported comparison was stock `/data` F2FS using `checkpoint_merge` versus a later kernel using `nocheckpoint_merge`.
+- Earlier reports included Telegram Downloads producing zero-byte files and ScreenRecorder/MediaStore write failures. A later user update said deleting the Telegram folder resolved saving behavior. Treat that as a userspace/workaround observation, not proof of a kernel filesystem fix.
+- F2FS Project ID, FUSE passthrough/cache coherence, Xiaomi mount/remount compatibility, encryption/ACL, FBE/fscrypt, inline crypto, and deletion behavior are sensitive. Preserve the existing known-good filesystem patch layer.
+- User explicitly prefers not to change filesystem code during unrelated scheduler work.
+- Build 48/49 did not establish a complete storage fix. Full FUSE 4.14 replacement is not confirmed and could discard 4.19 features.
+- Diagnose private app data, emulated storage/FUSE, MediaProvider/MediaStore, SELinux/AppOps, F2FS and project quota separately. Reinstalling Telegram is not a kernel fix.
+
+## 11. GPU, touch and gaming performance
+
+- User's primary performance workload is Call of Duty Mobile; priorities include low input latency, stable frame pacing and touch responsiveness.
+- Device GPU is Mali-G57 MC2. Earlier user testing reported about 1003 MHz booting; 1050/1100 MHz did not improve smoothness; 1400 MHz at 1.1 V did not boot. Treat these as historical observations, not current guaranteed limits.
+- A 96 Hz display mode was reported working in an earlier build.
+- Do not change OPP/voltage/thermal/GED/DTB tables without a separate audit and device test.
+- Evaluate frame-time distribution, 1% lows, touch latency, CPU/GPU residency and thermal behavior, not average FPS alone.
+- User prefers lower latency over battery optimization, but do not remove thermal or hardware safety controls blindly.
+
+## 12. RAM overclock research
+
+- User-reported current DRAM data rate was 4266.
+- A 4300 experiment was discussed on a separate RAM OC branch. It is not part of the active baseline and should not be assumed safe or merged without a dedicated build and device validation.
+- Keep RAM OC experiments isolated from scheduler and modem fixes.
+
+## 13. Build, commit and release workflow rules
+
+1. Read `knowledge/preflight.md`, the current-state file, and the domain-specific report before any change.
+2. Start from the latest explicitly user-confirmed baseline, currently run 46319173094 / source commit 463c8c356f47c9becb8cefaaffadae906b078a1f.
+3. Preserve the cumulative patch stack. Do not drop a working layer when switching branches or workflows.
+4. Commit every change. Provide an experimental build after every patch/change; do not leave uncommitted kernel changes or an unbuilt patch.
+5. Record source branch/ref/SHA, workflow/run URL, patcher/audit, compile, image validation, AnyKernel package, ZIP integrity, artifact, boot, and device test as separate statuses.
+6. Only the user's explicit device confirmation promotes a build to the active baseline.
+7. User generally wants the flashable AnyKernel3 ZIP, not only a raw kernel image.
+8. Keep the kernel name exactly `MEYS V7`; short branch/build labels are preferred.
+9. Preserve Fleux attribution in release materials: “Based on Fleux” and https://github.com/daliboss/Fleux.
+10. Keep old branches' meaningful changes documented on `main` before any cleanup. The `branch-dump` inventory is metadata only; it is not a complete archive of every branch's patch contents.
+
+## 14. Known CI and patcher failures to avoid repeating
+
+- Capacity-margin sysctl patch insertion initially failed because it inserted the new table entry before the trailing comma of the existing `sched_cpu_mode` entry. The patcher was corrected to find and validate the comma, then insert after it. The corrected source patch is commit `935d5f19aee10741e868fe5a530e32b7e929a5df`; final run 46319173094 passed.
+- Scheduler proc-handler runtime failure: do not use `void __user *buffer` or `memdup_user_nul()` inside the 4.19 proc_handler callback; use kernel `void *buffer` and `kmalloc+memcpy`.
+- EEVDF migration guard: Fleux 4.19 `struct lb_env` did not have `migration_type` and `migrate_load` was unavailable; don't transplant newer API guards directly. Keep patcher and audit expectations synchronized.
+- A static audit passing does not prove compile, packaging, boot, or runtime.
+- AnyKernel's historical `Unsupported device Aborting` error requires checking real device props and whitelist; do not assume `fleur`, `miel`, and `missi` are interchangeable.
+- Android 13 `thrashing_limit=300` was reported to cause a bootloop; do not repeat without isolated rollback/testing.
+- MT Manager modem log collection returned `Bad system call`; cause unknown, not evidence of modem failure.
+
+## 15. Open validation items
+
+- Confirm runtime read/write/readback for `/proc/sys/kernel/sched_capacity_margin` on the newly booted baseline and compare carefully chosen values such as 1280 and 1024.
+- Continue long screen-off modem/suspend observation.
+- Keep app-data/storage regression tests on Telegram, Recorder, Camera/Media and Downloads; do not alter FS unless a reproducible regression and root cause justify it.
+- Recheck scheduler controls with safe values first; never leave `UINT_MAX` on a tunable whose downstream arithmetic has not been validated.
+- Run controlled COD Mobile frame-time/touch tests before claiming a performance improvement.
+- Keep RAM 4300 experimentation separate and unmerged until validated.
