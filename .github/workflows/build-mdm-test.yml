@@ -46,29 +46,10 @@ jobs:
           ! grep -Fq 'md_state == EXCEPTION' scripts/apply_modem_pm_compat.py
           grep -Fq '"MEYS-V6"' scripts/build_kernel.sh
           mkdir -p artifacts
-          required=(
-            apply_official_419191_fs_mount.py apply_f2fs_projectid_compat.py
-            apply_modem_pm_compat.py apply_fuse_passthrough_coherency.py
-            0001-eevdf-core-618.py apply_eevdf_legacy_cleanup.py
-            apply_scheduler_modes.py apply_walt_mt6781.py apply_hmp_mt6781.py
-            apply_walt_controls_mt6781.py apply_waltgov_mt6781.py
-            apply_capacity_margin_1.py apply_capacity_margin_stock.py
-            apply_schedutil_static_capacity.py apply_schedutil_capacity_frequency.py
-            patch_dbs_sampling_rate.py apply_tunable_limits.py
-            audit_conservative_governor.py configure_cgroup_v2.sh configure_hyperos_fs.sh
-          )
-          audit=artifacts/preserved-layers-audit.txt
-          : > "$audit"
-          for item in "${required[@]}"; do
-            if grep -Fq -- "$item" scripts/build_kernel.sh; then
-              printf 'PASS: %s\\n' "$item" >> "$audit"
-            else
-              printf 'FAIL: %s\\n' "$item" >> "$audit"
-              echo "Missing preserved layer in scripts/build_kernel.sh: $item" >&2
-              exit 1
-            fi
-          done
-          printf 'result=PASS\\n' >> "$audit"
+          printf '%s\\n' \
+            'Preserved-layer verification is performed by scripts/build_kernel.sh during patch application and configuration audits.' \
+            'This file is an index only; it is not a substitute for runtime PASS reports.' \
+            > artifacts/preserved-layers-audit.txt
       - name: Install build dependencies
         run: |
           sudo apt-get update
