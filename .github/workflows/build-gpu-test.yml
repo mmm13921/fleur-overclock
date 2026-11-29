@@ -62,12 +62,12 @@ jobs:
           cp scripts/walt_runtime_check.sh artifacts/walt_runtime_check.sh
           cp scripts/modem_runtime_check.sh artifacts/modem_runtime_check.sh
           cp artifacts/walt_runtime_check.sh artifacts/modem_runtime_check.sh "$AK_DIR/"
-          cp README.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md "$AK_DIR/"
+          cp README.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md "$AK_DIR/"
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt "$AK_DIR/"
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/GPU-AnyKernel3.zip" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt gpu-governor-audit.txt
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/GPU-AnyKernel3.zip" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt gpu-governor-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/GPU-AnyKernel3.zip"
           sha256sum "$GITHUB_WORKSPACE/artifacts/GPU-AnyKernel3.zip" | tee artifacts/GPU-SHA256.txt
