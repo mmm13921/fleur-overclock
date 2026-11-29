@@ -224,7 +224,7 @@ replace_once(
     "\t\t/* check_preempt_curr() may use rq clock */\n"
     "\t\tupdate_rq_clock(rq);\n"
     "\t\tif (p->se.sched_delayed)\n"
-    "\t\t\tenqueue_task(rq, p, ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n"
+    "\t\t\tenqueue_task(rq, p, ENQUEUE_WAKEUP | ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n"
     "\t\tttwu_do_wakeup(rq, p, wake_flags, &rf);",
     "remote delayed wakeup",
 )
@@ -239,7 +239,7 @@ replace_once(
     "\ttrace_sched_waking(p);\n\n"
     "\tif (task_on_rq_queued(p) && p->se.sched_delayed) {\n"
     "\t\tp->sched_contributes_to_load = 0;\n"
-    "\t\tenqueue_task(rq, p, ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n"
+    "\t\tenqueue_task(rq, p, ENQUEUE_WAKEUP | ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);\n"
     "\t}\n\n"
     "\tif (!task_on_rq_queued(p)) {",
     "local delayed wakeup",
@@ -772,7 +772,7 @@ checks = {
     "fallible_class_callback": "bool (*dequeue_task)" in src["sched"] and "return p->sched_class->dequeue_task" in src["core"],
     "generic_block_split": "static void block_task(" in src["core"] and "void __block_task(" in src["core"],
     "delayed_pick_cleanup": "DEQUEUE_SLEEP | DEQUEUE_DELAYED" in src["fair"],
-    "delayed_remote_wakeup": "ENQUEUE_NOCLOCK | ENQUEUE_DELAYED" in src["core"],
+    "delayed_remote_wakeup": "ENQUEUE_WAKEUP | ENQUEUE_NOCLOCK | ENQUEUE_DELAYED" in src["core"],
     "delayed_migration_preserved": "bool delayed_migration" in src["fair"] and "if (!delayed_migration)" in src["fair"],
     "special_state_exemption": "DEQUEUE_SPECIAL" in src["sched"] and "DEQUEUE_SPECIAL" in src["fair"],
     "no_delayed_preemption": "pse->sched_delayed" in src["fair"],
