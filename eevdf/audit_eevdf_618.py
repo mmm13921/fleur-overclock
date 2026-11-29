@@ -56,6 +56,7 @@ checks = [
     ("delay.iowait_guard", "p->in_iowait && !p->se.sched_delayed" in src["core"]),
     ("delay.psi_migration_guard", "if (!p->se.sched_delayed)\\n\\t\\t\\tpsi_ttwu_dequeue(p);" in src["core"]),
     ("delay.uninterruptible_guard", "!!task_contributes_to_load(p) &&" in src["core"] and "!p->se.sched_delayed;" in src["core"]),
+    ("delay.local_wakeup_load_guard", "p->sched_contributes_to_load = 0;" in src["core"] and "ENQUEUE_DELAYED" in src["core"]),
     ("delay.migration_tasklist", "list_move(&p->se.group_node, &rq->cfs_tasks);" in src["fair"]),
     ("delay.class_tasklist_cleanup", src["core"].count("list_del_init(&p->se.group_node);") >= 2),
     ("delay.nonfair_callbacks", all("static bool dequeue_task_" + n in src[k] and "return true;" in src[k] for k,n in [("rt","rt"),("dl","dl"),("stop","stop"),("idle","idle")])),
