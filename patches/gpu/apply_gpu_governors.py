@@ -15,6 +15,7 @@ headers = (
     "#include <linux/kobject.h>",
     "#include <linux/sysfs.h>",
     "#include <linux/kernel.h>",
+    "#include <linux/mm.h>",
     "#include <linux/string.h>",
 )
 for header in headers:
@@ -88,6 +89,26 @@ static bool meys_gpu_freq_valid(unsigned int freq)
     lowest = mt_gpufreq_get_freq_by_idx(count - 1);
 
     return freq >= lowest && freq <= highest;
+}
+
+static bool meys_gpu_limits_valid(unsigned int min_freq,
+                                     unsigned int max_freq)
+{
+    unsigned int i;
+    unsigned int count = mt_gpufreq_get_dvfs_table_num();
+
+    if (!count || (max_freq != ~0U && min_freq > max_freq))
+        return false;
+
+    for (i = 0; i < count; i++) {
+        unsigned int freq = mt_gpufreq_get_freq_by_idx(i);
+
+        if ((!min_freq || freq >= min_freq) &&
+            (max_freq == ~0U || freq <= max_freq))
+            return true;
+    }
+
+    return false;
 }
 
 /*
@@ -264,8 +285,7 @@ static ssize_t min_freq_store(struct kobject *kobj,
         return -EINVAL;
     if (value && !meys_gpu_freq_valid(value))
         return -EINVAL;
-    if (value && READ_ONCE(meys_gpu_max_freq) != ~0U &&
-        value > READ_ONCE(meys_gpu_max_freq))
+    if (!meys_gpu_limits_valid(value, READ_ONCE(meys_gpu_max_freq)))
         return -EINVAL;
 
     WRITE_ONCE(meys_gpu_min_freq, value);
@@ -296,8 +316,8 @@ static ssize_t max_freq_store(struct kobject *kobj,
         return -EINVAL;
     if (value && !meys_gpu_freq_valid(value))
         return -EINVAL;
-    if (value && READ_ONCE(meys_gpu_min_freq) &&
-        value < READ_ONCE(meys_gpu_min_freq))
+    if (!meys_gpu_limits_valid(READ_ONCE(meys_gpu_min_freq),
+                               value ? value : ~0U))
         return -EINVAL;
 
     WRITE_ONCE(meys_gpu_max_freq, value ? value : ~0U);
