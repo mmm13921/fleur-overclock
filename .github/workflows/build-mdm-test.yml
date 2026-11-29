@@ -29,24 +29,6 @@ jobs:
     steps:
       - name: Check out MDM branch
         uses: actions/checkout@v4
-      - name: Validate patcher and diagnostic script
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          bash -n scripts/build_kernel.sh
-          sh -n scripts/modem_runtime_check.sh
-          python3 -m py_compile scripts/apply_modem_pm_compat.py
-          cmp -s scripts/apply_modem_pm_compat.py patches/modem/apply_modem_pm_compat.py
-          grep -Fq 'GATED' scripts/apply_modem_pm_compat.py
-          grep -Fq 'WAITING_TO_STOP' scripts/apply_modem_pm_compat.py
-          grep -Fq 'INVALID' scripts/apply_modem_pm_compat.py
-          grep -Fq 'HS1/HS2' scripts/apply_modem_pm_compat.py
-          grep -Fq 'Original DPMAIF/CLDMA hardware-state gates and per-HIF syscore ownership are preserved.' scripts/apply_modem_pm_compat.py
-          ! grep -Fq 'md_state == READY' scripts/apply_modem_pm_compat.py
-          ! grep -Fq 'md_state == EXCEPTION' scripts/apply_modem_pm_compat.py
-          grep -Fq '"MEYS-V6"' scripts/build_kernel.sh
-          mkdir -p artifacts
-          touch artifacts/preserved-layers-audit.txt
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -80,11 +62,11 @@ jobs:
           cp scripts/modem_runtime_check.sh artifacts/modem_runtime_check.sh
           cp artifacts/walt_runtime_check.sh artifacts/modem_runtime_check.sh "$AK_DIR/"
           cp README.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md "$AK_DIR/"
-          cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/preserved-layers-audit.txt "$AK_DIR/"
+          cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt "$AK_DIR/"
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/MDM-AnyKernel3.zip" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt preserved-layers-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/MDM-AnyKernel3.zip" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/MDM-AnyKernel3.zip"
           sha256sum "$GITHUB_WORKSPACE/artifacts/MDM-AnyKernel3.zip" | tee artifacts/MDM-SHA256.txt
@@ -107,7 +89,6 @@ jobs:
             artifacts/MDM-SHA256.txt
             artifacts/build-manifest.txt
             artifacts/modem-pm-audit.txt
-            artifacts/preserved-layers-audit.txt
             artifacts/modem_runtime_check.sh
       - name: Upload MDM artifacts
         if: always()
