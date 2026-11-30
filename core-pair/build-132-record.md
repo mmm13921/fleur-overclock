@@ -1,4 +1,6 @@
-# Core Pair — Build 132 detailed record
+# Core Pair — Build 132 detailed record (historical)
+
+> Build 132 was confirmed booted by the user. It is the last device-confirmed checkpoint for this scheduler feature, but its fixed-order LITTLE policy and separate controls were superseded by Build 150. Build 150 CI success does not imply Build 150 boot confirmation.
 
 ## Provenance
 - Build: MEYS V7 LITTLE PAIR, Actions run #132
@@ -8,7 +10,7 @@
 - Artifact name: MEYS-V7-LITTLE-PAIR
 - Artifact ID: 15346743129
 - Artifact SHA-256: 4850d924a977c7203bcbf72ab1f0f6856240d55dc94f6fd7d55149f5cd89f53f
-- Result: CI build succeeded. Hardware validation remains pending.
+- Result: CI build succeeded; user subsequently confirmed that Build 132 booted. The later Build 150 implementation supersedes this policy.
 
 ## Build 131 failure and correction
 Build 131 stopped in the tunable audit. The audit did not recognize the custom handlers for the two boolean scheduler mode switches and complained about missing upper-bound treatment. The fix adds both mode sysctls to the protected set in scripts/apply_tunable_limits.py:
@@ -17,7 +19,7 @@ Build 131 stopped in the tunable audit. The audit did not recognize the custom h
 
 Their intended boolean bounds (0..1) and custom stage-reset handlers are retained. The fix was committed as 92eaeb7c26f7015d21bbfcdc6dad46175a9df1da and triggered Build 132.
 
-## Runtime interface
+## Historical runtime interface (superseded by Build 150 shared controls)
 - sched_big_single_core: boolean 0/1, default 0.
 - sched_big_single_core_threshold: integer 0..100, default 100.
 - sched_little_pair: boolean 0/1, default 0.
