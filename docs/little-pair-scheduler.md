@@ -8,12 +8,12 @@ The LITTLE cluster stays hardware-online. This mode only excludes selected CPUs 
 
 Controls:
 
-- `/proc/sys/kernel/sched_little_pair`: 0 disables; 1 enables. Default: 0.
-- `/proc/sys/kernel/sched_little_pair_threshold`: integer 0..100. Default: 100.
+- `/proc/sys/kernel/sched_single_mode`: 0 disables; 1 enables. Default: 0.
+- `/proc/sys/kernel/sched_single_threshold`: integer 0..100. Default: 100.
 
 ```sh
-echo 99 > /proc/sys/kernel/sched_little_pair_threshold
-echo 1 > /proc/sys/kernel/sched_little_pair
+echo 99 > /proc/sys/kernel/sched_single_threshold
+echo 1 > /proc/sys/kernel/sched_single_mode
 ```
 
 A threshold of 0 satisfies the load condition immediately. A threshold of 100 requires each first-stage core to reach its full PELT capacity. The threshold can be changed while enabled; if the stage has already unlocked, it stays unlocked.
