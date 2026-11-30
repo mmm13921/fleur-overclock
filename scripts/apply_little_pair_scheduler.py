@@ -216,26 +216,26 @@ in_func("kernel/sched/hmp.c", "hmp_select_cpu",
 # Start with no destination: the original cpumask_any_and() can select a
 # gated CPU and keep its load as the baseline after the loop skips it.
 in_func("kernel/sched/hmp.c", "hmp_select_cpu",
-        "\\ttarget = cpumask_any_and(&srcp, tsk_cpus_allow);\\n"
-        "\\tif (target >= num_possible_cpus())\\n"
-        "\\t\\tgoto out;",
-        "\\ttarget = num_possible_cpus();\\n"
-        "\\ttarget_wload = ~0UL;",
+        "\ttarget = cpumask_any_and(&srcp, tsk_cpus_allow);\n"
+        "\tif (target >= num_possible_cpus())\n"
+        "\t\tgoto out;",
+        "\ttarget = num_possible_cpus();\n"
+        "\ttarget_wload = ~0UL;",
         "LITTLE HMP target initialization")
 in_func("kernel/sched/hmp.c", "hmp_select_cpu",
-        "\\ttarget_wload = hmp_inc(cfs_load(target));\\n"
-        "\\ttarget_wload *= rq_length(target);\\n",
+        "\ttarget_wload = hmp_inc(cfs_load(target));\n"
+        "\ttarget_wload *= rq_length(target);\n",
         "",
         "LITTLE HMP remove ungated initial load")
 in_func("kernel/sched/hmp.c", "hmp_select_cpu",
-        "\\t\\t/* For global load balancing, unstable CPU will be bypassed */",
-        "\\t\\tif (target >= num_possible_cpus()) {\\n"
-        "\\t\\t\\ttarget = curr;\\n"
-        "\\t\\t\\ttarget_wload = hmp_inc(cfs_load(curr));\\n"
-        "\\t\\t\\ttarget_wload *= rq_length(curr);\\n"
-        "\\t\\t\\tcontinue;\\n"
-        "\\t\\t}\\n"
-        "\\t\\t/* For global load balancing, unstable CPU will be bypassed */",
+        "\t\t/* For global load balancing, unstable CPU will be bypassed */",
+        "\t\tif (target >= num_possible_cpus()) {\n"
+        "\t\t\ttarget = curr;\n"
+        "\t\t\ttarget_wload = hmp_inc(cfs_load(curr));\n"
+        "\t\t\ttarget_wload *= rq_length(curr);\n"
+        "\t\t\tcontinue;\n"
+        "\t\t}\n"
+        "\t\t/* For global load balancing, unstable CPU will be bypassed */",
         "LITTLE HMP first eligible target")
 
 
