@@ -233,12 +233,13 @@ audit_text = """MEYS MT6781 Big-core single-first scheduler patch
 target=Fleux V12 / Linux 4.19.325 / MT6781
 first_big_cpu=6
 second_big_cpu=7
-control_enable=/proc/sys/kernel/sched_big_single_core
-control_threshold=/proc/sys/kernel/sched_big_single_core_threshold
-enable_values=0:disabled,1:enabled
-threshold_range=0..100
+control_enable=/proc/sys/kernel/sched_single_mode
+control_threshold=/proc/sys/kernel/sched_single_threshold
+enable_values=0:both cluster gates disabled,1:both enabled
+threshold_range=0..100 percent, shared by LITTLE and BIG
 default_enable=0
 default_threshold=100
+shared_control=one master switch and one common PELT load threshold
 policy=CPU7 is excluded from ordinary CFS/HMP placement and migration destinations until CPU6 PELT reaches the configured threshold AND cpufreq_quick_get(6) reports at least 2055000 kHz (2055 MHz).
 release=one-way stage latch; CPU7 stays eligible until the mode is disabled.\nthreshold=runtime-adjustable 0..100 percent; zero satisfies utilization immediately but 2055 MHz remains mandatory.
 safety=fail-open if CPU6 or CPU7 is inactive; affinity masks remain authoritative if no other eligible CPU exists.
