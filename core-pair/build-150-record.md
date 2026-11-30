@@ -37,9 +37,9 @@ echo 1 > /proc/sys/kernel/sched_single_mode
 
 ## BIG progression retained
 - CPU6 remains the first BIG core.
-- CPU7 is held out of ordinary CFS/HMP destinations until CPU6 reaches the shared PELT threshold and its frequency is at least 2055 MHz.
+- CPU7 is held out of ordinary CFS/HMP destinations until CPU6 reaches the shared PELT threshold and its frequency is at least 2050 MHz.
 - CPU7 admission is sticky until the shared mode is disabled.
-- A zero threshold does not bypass the 2055 MHz requirement.
+- A zero threshold does not bypass the 2050 MHz requirement. The live frequency is now read through `cpufreq_quick_get(6)` at the gate decision.
 
 ## Migration and policy scope
 - The implementation is intended to gate ordinary CFS/HMP destinations, not physically offline CPUs.
@@ -57,7 +57,7 @@ CI compile/package success proves that the image and AnyKernel3 package were pro
 4. Verify one-at-a-time progression only after every currently admitted LITTLE CPU individually reaches threshold.
 5. Verify the selected next CPU is not determined by fixed CPU index.
 6. Verify admission remains sticky until disabling the shared mode.
-7. Verify BIG CPU7 release requires both CPU6 load threshold and 2055 MHz.
+7. Verify BIG CPU7 release requires both CPU6 load threshold and 2050 MHz.
 8. Verify cross-cluster migration in both directions.
 9. Disable and re-enable the mode; confirm both cluster gates reset and restart correctly.
 
