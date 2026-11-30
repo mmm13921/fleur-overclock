@@ -43,13 +43,20 @@ helper = r"""
 #ifdef CONFIG_MACH_MT6781
 /* Shared mode and threshold are defined by apply_big_single_core.py. */
 
-/* Escalate from one LITTLE pair to the next using PELT load only. */
+/*
+ * Keep an unordered set of eligible LITTLE CPUs.  The first two are chosen
+ * from currently active CPUs by lowest PELT utilization; each subsequent
+ * CPU is admitted individually after every already-admitted CPU reaches
+ * the shared threshold.  Once admitted, a CPU remains admitted until mode
+ * is disabled.
+ */
+static unsigned long sched_little_allowed_mask;
+
 static bool sched_little_cpu_at_limit(int cpu)
 {
 	unsigned int util, capacity;
 	unsigned int threshold = READ_ONCE(sysctl_sched_single_threshold);
 
-	/* An offline predecessor cannot receive work, so don't deadlock escalation. */
 	if (!cpu_active(cpu))
 		return true;
 	capacity = capacity_of(cpu);
@@ -59,53 +66,100 @@ static bool sched_little_cpu_at_limit(int cpu)
 	return (u64)util * 100 >= (u64)capacity * threshold;
 }
 
-static bool sched_little_group_saturated(void)
+static unsigned long sched_little_pick_initial_mask(void)
 {
-	/* All three first-stage LITTLE cores must independently reach threshold. */
-	return sched_little_cpu_at_limit(0) &&
-	       sched_little_cpu_at_limit(1) &&
-	       sched_little_cpu_at_limit(2);
-}
+	unsigned long mask = 0;
+	int chosen, cpu, pass;
 
-static unsigned int sched_little_pair_stage;
-
-void sched_little_pair_reset_stage(void)
-{
-	WRITE_ONCE(sched_little_pair_stage, 0);
+	for (pass = 0; pass < 2; pass++) {
+		unsigned long best_util = ULONG_MAX;
+		chosen = -1;
+		for (cpu = 0; cpu < 6; cpu++) {
+			unsigned long util;
+			if (!cpu_active(cpu) || (mask & BIT(cpu)))
+				continue;
+			util = cpu_util(cpu);
+			if (chosen < 0 || util < best_util) {
+				chosen = cpu;
+				best_util = util;
+			}
+		}
+		if (chosen >= 0)
+			mask |= BIT(chosen);
+	}
+	return mask;
 }
 
 static void sched_little_pair_update_stage(void)
 {
+	unsigned long mask, next_mask;
+	int cpu, candidate;
+	unsigned long candidate_util;
+
 	if (!READ_ONCE(sysctl_sched_single_mode)) {
-		WRITE_ONCE(sched_little_pair_stage, 0);
+		WRITE_ONCE(sched_little_allowed_mask, 0);
 		return;
 	}
 
-	if (!READ_ONCE(sched_little_pair_stage) &&
-	    sched_little_group_saturated())
-		cmpxchg(&sched_little_pair_stage, 0, 1);
+	mask = READ_ONCE(sched_little_allowed_mask);
+	if (!mask) {
+		next_mask = sched_little_pick_initial_mask();
+		if (next_mask)
+			cmpxchg(&sched_little_allowed_mask, 0, next_mask);
+		mask = READ_ONCE(sched_little_allowed_mask);
+	}
+	if (!mask || hweight_long(mask) >= 6)
+		return;
+
+	for (cpu = 0; cpu < 6; cpu++)
+		if ((mask & BIT(cpu)) && !sched_little_cpu_at_limit(cpu))
+			return;
+
+	/* Admit exactly one currently excluded LITTLE CPU; no fixed CPU order. */
+	candidate = -1;
+	candidate_util = ULONG_MAX;
+	for (cpu = 0; cpu < 6; cpu++) {
+		unsigned long util;
+		if (!cpu_active(cpu) || (mask & BIT(cpu)))
+			continue;
+		util = cpu_util(cpu);
+		if (candidate < 0 || util < candidate_util) {
+			candidate = cpu;
+			candidate_util = util;
+		}
+	}
+	if (candidate >= 0)
+		cmpxchg(&sched_little_allowed_mask, mask, mask | BIT(candidate));
+}
+
+void sched_little_pair_reset_stage(void)
+{
+	WRITE_ONCE(sched_little_allowed_mask, 0);
 }
 
 bool sched_little_pair_holds_cpu(int cpu)
 {
+	unsigned long mask;
+
+	if (cpu < 0 || cpu > 5)
+		return false;
 	if (!READ_ONCE(sysctl_sched_single_mode)) {
-		WRITE_ONCE(sched_little_pair_stage, 0);
+		WRITE_ONCE(sched_little_allowed_mask, 0);
 		return false;
 	}
 
 	sched_little_pair_update_stage();
-	return cpu >= 3 && cpu <= 5 &&
-	       !READ_ONCE(sched_little_pair_stage);
+	mask = READ_ONCE(sched_little_allowed_mask);
+	return mask && !(mask & BIT(cpu));
 }
 
 static int sched_little_pair_fallback_cpu(int cpu, struct task_struct *p)
 {
 	int candidate;
 
-	if (cpu < 3 || cpu > 5)
+	if (cpu < 0 || cpu > 5)
 		return -1;
 
-	/* Prefer any active, affinity-allowed CPU that is already unlocked. */
 	for_each_cpu(candidate, &p->cpus_allowed)
 		if (cpu_active(candidate) &&
 		    !sched_little_pair_holds_cpu(candidate))
