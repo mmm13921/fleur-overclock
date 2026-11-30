@@ -64,37 +64,16 @@ anchor = "const struct sched_class fair_sched_class;\n"
 state = """const struct sched_class fair_sched_class;
 
 #ifdef CONFIG_MACH_MT6781
-/* CPU6 is the first MT6781 big core; CPU7 is held back until CPU6 saturates. */
-static unsigned int sched_big_single_core_freq_khz;
-
-static int sched_big_single_core_cpufreq_transition(struct notifier_block *nb,
-		unsigned long val, void *data)
+/*
+ * Read CPU6's current policy frequency at the decision point.  A cached
+ * transition-notifier value can remain zero forever when the notifier is
+ * registered before the MTK cpufreq policy becomes available, preventing
+ * CPU7 from ever being released.
+ */
+static unsigned int sched_big_single_core_current_freq(void)
 {
-	struct cpufreq_freqs *freq = data;
-
-	if (val == CPUFREQ_POSTCHANGE && freq && freq->cpu == 6)
-		WRITE_ONCE(sched_big_single_core_freq_khz, freq->new);
-	return NOTIFY_OK;
+	return cpufreq_quick_get(6);
 }
-
-static struct notifier_block sched_big_single_core_cpufreq_nb = {
-	.notifier_call = sched_big_single_core_cpufreq_transition,
-};
-
-static int __init sched_big_single_core_cpufreq_init(void)
-{
-	unsigned int initial_freq_khz = cpufreq_quick_get(6);
-	int ret;
-
-	if (initial_freq_khz)
-		WRITE_ONCE(sched_big_single_core_freq_khz, initial_freq_khz);
-	ret = cpufreq_register_notifier(&sched_big_single_core_cpufreq_nb,
-			CPUFREQ_TRANSITION_NOTIFIER);
-	if (ret)
-		pr_warn("sched_big_single_core: cpufreq notifier registration failed: %d\\n", ret);
-	return 0;
-}
-late_initcall(sched_big_single_core_cpufreq_init);
 
 unsigned int sysctl_sched_single_mode;
 unsigned int sysctl_sched_single_threshold = 100;
@@ -133,8 +112,8 @@ bool sched_big_single_core_holds_cpu7(void)
 		return true;
 	threshold = READ_ONCE(sysctl_sched_single_threshold);
 	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold) {
-		/* Cached cpufreq policy value; no CPU hotplug or policy change. */
-		frequency = READ_ONCE(sched_big_single_core_freq_khz);
+		/* Live cpufreq policy read; no CPU hotplug or policy change. */
+		frequency = sched_big_single_core_current_freq();
 		if (frequency >= 2055000)
 			cmpxchg(&sched_big_single_core_stage, 0, 1);
 	}
@@ -240,10 +219,10 @@ threshold_range=0..100 percent, shared by LITTLE and BIG
 default_enable=0
 default_threshold=100
 shared_control=one master switch and one common PELT load threshold
-policy=CPU7 is excluded from ordinary CFS/HMP placement and migration destinations until CPU6 PELT reaches the configured threshold AND cpufreq_quick_get(6) reports at least 2055000 kHz (2055 MHz).
+policy=CPU7 is excluded from ordinary CFS/HMP placement, idle-pull and migration destinations until CPU6 PELT reaches the configured threshold AND a live cpufreq_quick_get(6) read reports at least 2055000 kHz (2055 MHz).
 release=one-way stage latch; CPU7 stays eligible until the mode is disabled.\nthreshold=runtime-adjustable 0..100 percent; zero satisfies utilization immediately but 2055 MHz remains mandatory.
 safety=fail-open if CPU6 or CPU7 is inactive; affinity masks remain authoritative if no other eligible CPU exists.
-scope=CFS task placement and fair load balancing; IRQs and kernel threads are not guaranteed to remain off CPU7.
+frequency_sampling=cpufreq_quick_get(6) is polled at each gate decision; no one-shot notifier cache can permanently stall release.\nscope=CFS wake/fork placement, fair load balancing, HMP selection and idle-pull; IRQs and kernel threads are not guaranteed to remain off CPU7.
 hardware_validation=required
 result=PASS
 """
