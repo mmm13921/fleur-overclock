@@ -6,17 +6,16 @@ Repository: https://github.com/mmm13921/fleur-overclock
 
 ## 1. Active stable baseline
 
-- Product name: **MEYS V7** (do not append EAS/EEVDF/MDM suffixes to the user-facing kernel name).
+- Product name: **MEYS V7 LITTLE PAIR** for the current scheduler feature branch.
 - Device: Redmi Note 11S 4G, `fleur`, MediaTek MT6781 / Helio G96.
 - Source family: Fleux V12; kernel line 4.19.325.
-- Kernel release string in the accepted image: `4.19.325-MEYS-V7`.
-- Active source branch at build time: `sched-minus-one`.
-- Source commit: `463c8c356f47c9becb8cefaaffadae906b078a1f`.
-- GitHub Actions run: [46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094).
-- Source patcher fix commit on main: [935d5f19aee10741e868fe5a530e32b7e929a5df](https://github.com/mmm13921/fleur-overclock/commit/935d5f19aee10741e868fe5a530e32b7e929a5df).
-- User explicitly confirmed: **the image boots**. This confirmation promotes this build to the new stable baseline and supersedes run [46316865185](https://github.com/mmm13921/fleur-overclock/actions/runs/46316865185), the previous scheduler-sysctl baseline.
-- Build pipeline evidence for run 46319173094: patch generation/audit PASS, kernel compile PASS, AnyKernel3 packaging PASS, ZIP integrity PASS, artifact upload PASS. The runtime boot is user-confirmed. Do not infer that every tunable value or every workload has been exhaustively device-tested from boot confirmation alone.
-- Earlier run #99 remains an important historical checkpoint for scheduler sysctl callback ABI repair; it is no longer the active baseline.
+- Active device-confirmed scheduler baseline: **Build 132**, branch `little-pair-load`, source commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`.
+- GitHub Actions run: [46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078).
+- User explicitly confirmed Build 132 boots. This is the last device-confirmed checkpoint for the core-pair scheduler work.
+- **Latest implementation candidate:** Build 150, run [46358853561](https://github.com/mmm13921/fleur-overclock/actions/runs/46358853561), source commit `a1848b6846bb50beff3fa692be9a68bbf52d0514`. CI compile and AnyKernel3 packaging succeeded; user reported build success. Device boot/runtime validation has not yet been explicitly confirmed.
+- Build 150 replaces the old fixed LITTLE pairs and separate controls with progressive unordered LITTLE admission and one shared BIG/LITTLE mode/threshold. See [core-pair/README.md](../core-pair/README.md) and [Build 150 record](../core-pair/build-150-record.md).
+- Build 150 manifest metadata correction: commit [21740f3a6d85cc29dcba8d237c85aeff9b93defb](https://github.com/mmm13921/fleur-overclock/commit/21740f3a6d85cc29dcba8d237c85aeff9b93defb); follow-up Build 151 run [46360115940](https://github.com/mmm13921/fleur-overclock/actions/runs/46360115940) was in progress at the time of this update.
+- Do not promote Build 150 or Build 151 to the device-confirmed baseline until the user confirms boot and runtime behavior. Preserve Build 132 as the last confirmed rollback point.
 
 ## 2. Device and build environment
 
