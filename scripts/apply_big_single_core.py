@@ -205,7 +205,7 @@ replace_once(
     "\t\t.procname\t= \"sched_energy_aware\",",
     "#ifdef CONFIG_MACH_MT6781\n"
     "\t{\n"
-    "\t\t.procname\t= \"sched_big_single_core\",\n"
+    "\t\t.procname\t= \"sched_single_mode\",\n"
     "\t\t.data\t\t= &sysctl_sched_single_mode,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
@@ -214,7 +214,7 @@ replace_once(
     "\t\t.extra2\t\t= &one,\n"
     "\t},\n"
     "\t{\n"
-    "\t\t.procname\t= \"sched_big_single_core_threshold\",\n"
+    "\t\t.procname\t= \"sched_single_threshold\",\n"
     "\t\t.data\t\t= &sysctl_sched_single_threshold,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
