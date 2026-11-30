@@ -4,12 +4,15 @@
 
 ## مرجع قطعی وضعیت فعلی
 
-**ابتدا [وضعیت فعلی و دانش جامع پروژه](current-state.md) را بخوان.** این سند baseline فعال، تمام لایه‌های patch، عیب‌یابی‌های تأییدشده، موارد نامشخص و تست‌های باز را یکجا جمع می‌کند. در صورت تعارض با یادداشت‌های قدیمی، وضعیت جدیدتر و تأیید صریح کاربر ملاک است.
+**ابتدا [وضعیت فعلی و دانش جامع پروژه](current-state.md) را بخوان.** این سند مرجع baseline، patchها، عیب‌یابی‌ها و تست‌های باز است.
 
-- **Baseline فعال:** MEYS V7، run [46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094)، source commit `463c8c356f47c9becb8cefaaffadae906b078a1f`.
-- **وضعیت دستگاه:** کاربر بوت موفق را تأیید کرده است؛ تست همهٔ مقادیر runtime به‌صورت جداگانه هنوز نباید مفروض گرفته شود.
-- **کنترل جدید:** `/proc/sys/kernel/sched_capacity_margin`، بازهٔ 0..4096، پیش‌فرض 1280.
-- **Baseline قبلی:** run [46316865185](https://github.com/mmm13921/fleur-overclock/actions/runs/46316865185) اکنون فقط سابقهٔ تاریخی است.
+- **آخرین مبنای scheduler با بوت تأییدشده:** Build 132، branch `little-pair-load`، run [46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078)، commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`.
+- **کاندیدای اصلاحی فعلی:** Build 156، run [46362084329](https://github.com/mmm13921/fleur-overclock/actions/runs/46362084329)، commit `f6b2362b006345fce5559fab00df05ba1ad761a7). آخرین وضعیت بررسی‌شده: pending؛ ZIP هنوز تأیید نشده.
+- **علت قطعی کارنکردن BIG:** جدول OPP سطح 0 در Fleux V12 سقف BIG برابر 2050000 kHz دارد؛ شرط قدیمی 2055000 kHz غیرقابل‌دستیابی بود. کد جدید شرط را به 2050000 کاهش می‌دهد و فرکانس CPU6 را به‌صورت زنده می‌خواند.
+- **اصلاح LITTLE:** انتخاب اولیه بر اساس بیشترین PELT نرمال‌شده، جلوگیری از HMP idle-pull روی هسته‌های قفل‌شده و انتخاب fallback از میان هسته‌های مجاز با بیشترین بار.
+- **مستندات scheduler:** [core-pair/README.md](../core-pair/README.md) و [Build 150 record](../core-pair/build-150-record.md).
+- Build 132 تا زمان تأیید بوت و رفتار Build 156 مبنای بازگشت باقی می‌ماند.
+
 
 ## قانون اصلی قبل از هر تغییر یا بیلد
 
