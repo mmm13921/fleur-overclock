@@ -36,8 +36,8 @@
 
 - مخزن: https://github.com/mmm13921/fleur-overclock
 - دستگاه: Redmi Note 11S 4G / `fleur` / MT6781 / Helio G96
-- **Baseline فعال جدید:** MEYS V7، run 46319173094، source commit `463c8c356f47c9becb8cefaaffadae906b078a1f`؛ کاربر بوت آن را تأیید کرده است.
-- **Baseline قبلی:** run 46316865185، scheduler sysctl ABI repair؛ برای تاریخچه نگه داشته شود، اما دیگر مبنای توسعه نیست.
+- **Baseline تأییدشدهٔ scheduler:** Build 132، run 46352247078، commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`.
+- **کاندیدای جدید:** Build 150، run 46358853561؛ CI موفق، بوت دستگاه تأییدنشده.
 - Build 30، 38، 49 و 116 همچنان نقاط تاریخی مهم‌اند؛ آن‌ها را حذف یا با baseline فعلی اشتباه نکن.
 - سورس توسعهٔ بعدی: Fleux V12، مگر درخواست صریح دیگر.
 
