@@ -7,12 +7,12 @@ CPU6 is the first BIG core. CPU7 remains hardware-online but is excluded from or
 
 Controls:
 
-- `/proc/sys/kernel/sched_big_single_core`: 0 disables; 1 enables. Default: 0.
-- `/proc/sys/kernel/sched_big_single_core_threshold`: integer 0..100. Default: 100.
+- `/proc/sys/kernel/sched_single_mode`: 0 disables; 1 enables. Default: 0.
+- `/proc/sys/kernel/sched_single_threshold`: integer 0..100. Default: 100.
 
 ```sh
-echo 99 > /proc/sys/kernel/sched_big_single_core_threshold
-echo 1 > /proc/sys/kernel/sched_big_single_core
+echo 99 > /proc/sys/kernel/sched_single_threshold
+echo 1 > /proc/sys/kernel/sched_single_mode
 ```
 
 A threshold of 0 satisfies only the utilization condition; the 2055 MHz condition is still required. Once CPU7 is released, it stays eligible until the mode is disabled. Changing the threshold does not re-lock an already released CPU7.
