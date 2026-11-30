@@ -1,6 +1,6 @@
 # Core Pair Scheduler — MEYS / MT6781
 
-> Current implementation candidate: Build 150. CI build and AnyKernel3 packaging succeeded. Device boot/runtime validation for Build 150 is not yet confirmed. Build 132 remains the last explicitly user-confirmed boot checkpoint.
+> Latest corrective candidate: Build 156, Actions run [46362084329](https://github.com/mmm13921/fleur-overclock/actions/runs/46362084329). Workflow was pending at last check; artifact and device boot are not yet confirmed. Build 132 remains the last explicitly user-confirmed boot checkpoint. Build 150 compiled but failed the user's scheduler behavior expectations and is superseded.
 
 ## Project and build provenance
 
@@ -10,11 +10,9 @@
 - Kernel source base: Fleux V12, Linux 4.19.325
 - OS target: HyperOS 1 / Android 13
 - Active feature branch: `little-pair-load`
-- Current scheduler implementation candidate: Build 150, Actions run [46358853561](https://github.com/mmm13921/fleur-overclock/actions/runs/46358853561)
-- Build 150 source commit: [`a1848b6846bb50beff3fa692be9a68bbf52d0514`](https://github.com/mmm13921/fleur-overclock/commit/a1848b6846bb50beff3fa692be9a68bbf52d0514)
-- Artifact: `MEYS-V7-LITTLE-PAIR`, ID `15348934080`
-- Artifact SHA-256: `47e608c1901f4547cdd85dccd8b00a92b1a92e027d71f33fb906e7761ab23288`
-- Build status: CI compile/package succeeded; Build 150 device boot: **not yet confirmed**.
+- Latest corrective candidate: Build 156, Actions run [46362084329](https://github.com/mmm13921/fleur-overclock/actions/runs/46362084329)
+- Build 156 source commit: [`f6b2362b006345fce5559fab00df05ba1ad761a7`](https://github.com/mmm13921/fleur-overclock/commit/f6b2362b006345fce5559fab00df05ba1ad761a7)
+- Build status: workflow pending at last check; no artifact has been verified.
 - Previous device-boot-confirmed checkpoint: Build 132, run [46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078), source commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`.
 
 ## Shared runtime controls
@@ -71,7 +69,7 @@ CPU7 then becomes eligible and remains eligible until `sched_single_mode` is dis
 Build 150 completed the CI compile and AnyKernel3 packaging path. Subsequent scheduler fixes are being built in Build 156; this record must not be used as evidence that those fixes are already in a tested ZIP. The ZIP integrity and artifact SHA-256 were checked. This establishes a build artifact, not device correctness.
 
 Device acceptance still requires:
-1. Boot the Build 150 ZIP and confirm clean boot.
+1. Boot the Build 156 ZIP and confirm clean boot.
 2. Confirm both shared sysctls exist and accept their documented ranges.
 3. With mode disabled, verify normal scheduler placement/migration.
 4. Enable mode at a known threshold; confirm the initial two LITTLE CPUs are not fixed by CPU number.
@@ -85,4 +83,4 @@ Device acceptance still requires:
 
 Build 132 implemented the earlier fixed-pair progression (CPU0–1, then CPU2–3, then CPU4–5) with separate BIG/LITTLE controls. It booted according to the user's confirmation, but its fixed-order policy was superseded by the shared-control progressive implementation in Build 150. See [build-132-record.md](build-132-record.md).
 
-Do not treat Build 150 as a new stable baseline until the user confirms that it boots and the runtime behavior is acceptable.
+Do not treat Build 156 as a new stable baseline until the user confirms that it boots and the runtime behavior is acceptable. Build 132 remains the rollback point.
