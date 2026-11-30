@@ -556,43 +556,6 @@ for path, needle in [
     if needle not in (root / path).read_text():
         raise SystemExit(f"HMP audit failed: {path} missing {needle}")
 
-# Keep HMP's direct migration and idle-pull paths behind the same CPU6 saturation gate.
-hmp_header = root / "kernel/sched/hmp.h"
-hmp_header_text = hmp_header.read_text()
-if "extern bool sched_big_single_core_holds_cpu7(void);" not in hmp_header_text:
-    decl_anchor = "extern unsigned int sysctl_sched_cpu_mode;\n"
-    if decl_anchor not in hmp_header_text:
-        raise SystemExit("Big single-core HMP declaration anchor missing")
-    hmp_header.write_text(hmp_header_text.replace(
-        decl_anchor,
-        decl_anchor + "extern bool sched_big_single_core_holds_cpu7(void);\n",
-        1,
-    ))
-
-replace_in_function(
-    "kernel/sched/hmp.c",
-    r"static void\s+hmp_force_up_migration\s*\(",
-    "\t\ttarget_cpu = hmp_select_cpu(HMP_GB, p, &fast_cpu_mask, -1, 0);",
-    "\t\ttarget_cpu = hmp_select_cpu(HMP_GB, p, &fast_cpu_mask, -1, 0);\n"
-    "#ifdef CONFIG_MACH_MT6781\n"
-    "\t\tif (target_cpu == 7 && sched_big_single_core_holds_cpu7() &&\n"
-    "\t\t    cpu_active(6) && cpumask_test_cpu(6, &p->cpus_allowed))\n"
-    "\t\t\ttarget_cpu = 6;\n"
-    "#endif",
-    "HMP forced up-migration CPU7 gate",
-)
-replace_in_function(
-    "kernel/sched/hmp.c",
-    r"static unsigned int\s+hmp_idle_pull\s*\(",
-    "\tif (!hmp_cpu_is_slowest(this_cpu))",
-    "#ifdef CONFIG_MACH_MT6781\n"
-    "\tif (this_cpu == 7 && sched_big_single_core_holds_cpu7())\n"
-    "\t\treturn 0;\n"
-    "#endif\n"
-    "\tif (!hmp_cpu_is_slowest(this_cpu))",
-    "HMP idle-pull CPU7 gate",
-)
-
 audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text(
     "result=PASS\n"
