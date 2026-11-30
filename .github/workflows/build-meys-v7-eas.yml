@@ -26,7 +26,7 @@ on:
       - 'scripts/apply_eevdf_legacy_cleanup.py'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: meys-v7-eas-${{ github.ref }}
   cancel-in-progress: true
@@ -84,6 +84,30 @@ jobs:
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
+      - name: Publish MEYS V7.2 GitHub Release
+        if: github.ref_name == 'no-core-gating'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          ZIP="artifacts/MEYS-V7.2-AnyKernel3.zip"
+          SUM="$ZIP.sha256"
+          NOTES="MEYS V7.2 for Redmi Note 11S 4G / fleur / MediaTek MT6781.
+
+Based on user-boot-confirmed Build 158 (no-core-gating).
+BIG Single-Core and LITTLE Pair scheduler gating implementations are removed.
+Other Build 158 baseline layers are retained.
+
+Source commit: $GITHUB_SHA
+Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+CI build success does not replace device boot validation."
+          if gh release view meys-v7.2 >/dev/null 2>&1; then
+            gh release upload meys-v7.2 "$ZIP" "$SUM" --clobber
+            gh release edit meys-v7.2 --title "MEYS V7.2" --notes "$NOTES"
+          else
+            gh release create meys-v7.2 "$ZIP" "$SUM" --title "MEYS V7.2" --notes "$NOTES"
+          fi
       - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
