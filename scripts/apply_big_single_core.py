@@ -114,7 +114,7 @@ bool sched_big_single_core_holds_cpu7(void)
 	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold) {
 		/* Live cpufreq policy read; no CPU hotplug or policy change. */
 		frequency = sched_big_single_core_current_freq();
-		if (frequency >= 2055000)
+		if (frequency >= 2050000)
 			cmpxchg(&sched_big_single_core_stage, 0, 1);
 	}
 
@@ -219,8 +219,8 @@ threshold_range=0..100 percent, shared by LITTLE and BIG
 default_enable=0
 default_threshold=100
 shared_control=one master switch and one common PELT load threshold
-policy=CPU7 is excluded from ordinary CFS/HMP placement, idle-pull and migration destinations until CPU6 PELT reaches the configured threshold AND a live cpufreq_quick_get(6) read reports at least 2055000 kHz (2055 MHz).
-release=one-way stage latch; CPU7 stays eligible until the mode is disabled.\nthreshold=runtime-adjustable 0..100 percent; zero satisfies utilization immediately but 2055 MHz remains mandatory.
+policy=CPU7 is excluded from ordinary CFS/HMP placement, idle-pull and migration destinations until CPU6 PELT reaches the configured threshold AND a live cpufreq_quick_get(6) read reports at least 2050000 kHz (2050 MHz).
+release=one-way stage latch; CPU7 stays eligible until the mode is disabled.\nthreshold=runtime-adjustable 0..100 percent; zero satisfies utilization immediately but 2050 MHz remains mandatory.
 safety=fail-open if CPU6 or CPU7 is inactive; affinity masks remain authoritative if no other eligible CPU exists.
 frequency_sampling=cpufreq_quick_get(6) is polled at each gate decision; no one-shot notifier cache can permanently stall release.\nscope=CFS wake/fork placement, fair load balancing, HMP selection and idle-pull; IRQs and kernel threads are not guaranteed to remain off CPU7.
 hardware_validation=required
