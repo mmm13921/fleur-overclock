@@ -19,7 +19,7 @@ def replace_once(path, old, new, label):
     p.write_text(s.replace(old, new, 1))
 
 def function_region(source, name):
-    m = re.search(r"(?m)^[\\w\\s\\*]+\\b" + re.escape(name) + r"\\s*\\([^;]*?\\)\\s*\\{", source)
+    m = re.search(r"(?m)^[\w\s\*]+\b" + re.escape(name) + r"\s*\([^;]*?\)\s*\{", source)
     if not m:
         raise SystemExit(f"{name}: function not found")
     brace = source.find("{", m.start())
@@ -42,7 +42,6 @@ def replace_in_function(path, name, old, new, label):
         raise SystemExit(f"{label}: expected one function anchor, found {body.count(old)}")
     p.write_text(s[:start] + body.replace(old, new, 1) + s[end:])
 
-# Public state is consumed by fair placement and load balancing.
 replace_once(
     "include/linux/sched/sysctl.h",
     "extern unsigned int sysctl_sched_cstate_aware;\n",
@@ -70,13 +69,25 @@ if s.count(anchor) != 1:
 s = s.replace(anchor, state, 1)
 fair.write_text(s)
 
-const helper = "#ifdef CONFIG_MACH_MT6781\nstatic inline bool meys_big_single_core_holds_cpu7(void)\n{\n\tif (!READ_ONCE(sysctl_sched_big_single_core))\n\t\treturn false;\n\tif (!cpu_active(6) || !cpu_active(7))\n\t\treturn false;\n\treturn cpu_util(6) * 100 <\n\t\tcapacity_of(6) * READ_ONCE(sysctl_sched_big_single_core_threshold);\n}\n#endif\n\n";
+helper = """#ifdef CONFIG_MACH_MT6781
+static inline bool meys_big_single_core_holds_cpu7(void)
+{
+	if (!READ_ONCE(sysctl_sched_big_single_core))
+		return false;
+	if (!cpu_active(6) || !cpu_active(7))
+		return false;
+	return cpu_util(6) * 100 <
+		capacity_of(6) * READ_ONCE(sysctl_sched_big_single_core_threshold);
+}
+#endif
+
+"""
 replace_once(
     "kernel/sched/fair.c",
-    "int\\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
-    helper + "int\\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
+    "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
+    helper + "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
     "Big single-core utilization gate helper",
-);
+)
 
 replace_in_function(
     "kernel/sched/fair.c",
