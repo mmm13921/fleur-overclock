@@ -1,0 +1,28 @@
+# MT6781 LITTLE Pair-by-Pair Scheduler Mode
+
+This experimental scheduler mode stages ordinary CFS work across the three LITTLE pairs:
+
+1. CPU0-CPU1 are the first pair and remain eligible.
+2. CPU2-CPU3 become eligible only after **both** CPU0 and CPU1 independently reach the configured PELT utilization threshold and at least 99% of the live LITTLE cpufreq policy maximum.
+3. CPU4-CPU5 become eligible only after **both** CPU2 and CPU3 meet the same two conditions.
+
+The threshold is a normalized value from 0 to 1024. A value of 1024 represents 100%; the default is 1014 (approximately 99%). Frequency is checked against the live policy maximum through the Linux 4.19 cpufreq quick-query API; no big-core frequency such as 2055 MHz is hard-coded into the LITTLE policy.
+
+Runtime controls:
+
+```sh
+cat /proc/sys/kernel/sched_little_pair
+cat /proc/sys/kernel/sched_little_pair_threshold
+echo 1014 > /proc/sys/kernel/sched_little_pair_threshold
+echo 1 > /proc/sys/kernel/sched_little_pair
+```
+
+Disable the mode without rebooting:
+
+```sh
+echo 0 > /proc/sys/kernel/sched_little_pair
+```
+
+The mode is disabled by default. It gates ordinary CFS wake/fork placement, fair load-balance destinations, and HMP idle-pull destinations. It does not offline CPUs or alter EEVDF, WALT accounting, EAS capacity calculations, cpufreq tables, or CPUFreq governor behavior.
+
+The mode is not a hard CPU isolation mechanism. IRQs, RT/deadline tasks, kernel threads, and tasks whose affinity excludes the preceding pair may still run on a gated CPU. If the live current/max frequency cannot be read, escalation stays gated rather than assuming saturation. Hardware validation is required before treating the mode as stable.
