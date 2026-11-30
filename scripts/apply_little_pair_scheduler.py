@@ -258,8 +258,9 @@ cpu4_cpu5_gate=CPU2 and CPU3 both saturated
 paths=CFS wake/fork placement and fair migration destination gate; HMP selector, forced migration and idle-pull all reject CPUs still locked behind the preceding pair; once a pair unlocks, it may receive normal migration even while initially idle
 frequency_source=not used
 frequency_guard=none; escalation is based only on PELT load
-safety=offline predecessor treated as unavailable; unknown frequency fails closed; affinity-constrained tasks may use gated CPUs
-migration_rule=do not globally reject zero-util destinations: that prevented newly unlocked pairs from receiving work; gate only CPUs whose stage has not yet been unlocked\nscope=ordinary CFS/HMP placement and migration; IRQs, RT/deadline and kernel threads are outside this migration gate
+safety=offline predecessor treated as unavailable; affinity-constrained tasks may use gated CPUs
+migration_rule=do not globally reject zero-util destinations: that prevented newly unlocked pairs from receiving work; gate only CPUs whose stage has not yet been unlocked
+scope=ordinary CFS/HMP placement and migration; IRQs, RT/deadline and kernel threads are outside this migration gate
 hardware_validation=required
 result=PASS
 """
