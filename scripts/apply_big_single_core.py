@@ -82,11 +82,11 @@ static struct notifier_block sched_big_single_core_cpufreq_nb = {
 
 static int __init sched_big_single_core_cpufreq_init(void)
 {
-	unsigned int current = cpufreq_quick_get(6);
+	unsigned int initial_freq_khz = cpufreq_quick_get(6);
 	int ret;
 
-	if (current)
-		WRITE_ONCE(sched_big_single_core_freq_khz, current);
+	if (initial_freq_khz)
+		WRITE_ONCE(sched_big_single_core_freq_khz, initial_freq_khz);
 	ret = cpufreq_register_notifier(&sched_big_single_core_cpufreq_nb,
 			CPUFREQ_TRANSITION_NOTIFIER);
 	if (ret)
