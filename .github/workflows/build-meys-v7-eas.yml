@@ -42,7 +42,7 @@ jobs:
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: ${{ github.ref_name == 'little-pair-load' && 'MEYS-V7-LITTLE-PAIR' || (github.ref_name == 'little-pair-load' && 'MEYS-V7-LITTLE-PAIR' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS')) }}
+      BUILD_LABEL: ${{ github.ref_name == 'little-pair-load' && 'MEYS-V7-LITTLE-PAIR' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))) }}
     steps:
       - name: Check out requested EAS / MDM branch
         uses: actions/checkout@v4
@@ -91,7 +91,7 @@ jobs:
       - name: Upload MEYS V7 build
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS')) }}
+          name: ${{ github.ref_name == 'little-pair-load' && 'MEYS-V7-LITTLE-PAIR' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))) }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
