@@ -1,27 +1,21 @@
-# MT6781 LITTLE Pair-by-Pair Scheduler Mode
+# MT6781 LITTLE 3+3 staged scheduler mode
 
-This scheduler mode stages ordinary CFS/HMP work across three LITTLE pairs:
+The LITTLE cluster stays hardware-online. This mode only excludes selected CPUs from ordinary CFS/HMP placement and migration destinations.
 
-1. CPU0-CPU1 are eligible first.
-2. CPU2-CPU3 become eligible after **both** CPU0 and CPU1 reach the configured PELT load threshold.
-3. CPU4-CPU5 become eligible after **both** CPU2 and CPU3 reach that threshold.
+- Stage 1: CPU0, CPU1 and CPU2 are eligible.
+- Stage 2: CPU3, CPU4 and CPU5 are all released together only after **each** of CPU0, CPU1 and CPU2 independently reaches the configured PELT utilization threshold.
+- The release is latched until the mode is disabled; a later load drop does not re-lock the second group.
+
+Controls:
 
 - `/proc/sys/kernel/sched_little_pair`: 0 disables; 1 enables. Default: 0.
-- `/proc/sys/kernel/sched_little_pair_threshold`: integer **0..100**. Default: 100. Values above 100 are rejected.
+- `/proc/sys/kernel/sched_little_pair_threshold`: integer 0..100. Default: 100.
 
 ```sh
-echo 100 > /proc/sys/kernel/sched_little_pair_threshold
+echo 99 > /proc/sys/kernel/sched_little_pair_threshold
 echo 1 > /proc/sys/kernel/sched_little_pair
 ```
 
-Disable:
+A threshold of 0 satisfies the load condition immediately. A threshold of 100 requires each first-stage core to reach its full PELT capacity. The threshold can be changed while enabled; if the stage has already unlocked, it stays unlocked.
 
-```sh
-echo 0 > /proc/sys/kernel/sched_little_pair
-```
-
-The threshold is a percentage of each core's PELT capacity and is adjustable while the mode is enabled. Both cores in the preceding pair must independently reach it before the next pair is unlocked. Once unlocked, a pair remains eligible until the feature is disabled; disabling resets the stage immediately so the next enable starts again at CPU0-CPU1.
-
-The migration restrictions apply only while this feature is enabled. When disabled, custom CFS/HMP gates return without restricting destinations, restoring normal scheduler migration. Idle CPUs are not globally rejected: a newly unlocked pair can receive work even when its instantaneous utilization is zero.
-
-This is a placement/migration policy, not hard CPU isolation. IRQs, RT/deadline tasks, pinned tasks, per-CPU kernel threads, and vendor-specific work may still execute on a gated CPU. Offline predecessor CPUs are treated as unavailable to avoid deadlock.
+No CPU is offlined and no cpufreq policy is changed. Cross-cluster migration remains possible. A locked CPU is rejected as a normal destination by the CFS and HMP gates; a task whose affinity permits no other CPU cannot be moved outside its affinity mask. IRQs, RT/deadline tasks and per-CPU kernel threads are not fully controlled by this CFS/HMP policy.
