@@ -17,7 +17,7 @@ def once(path, old, new, label):
 def in_func(path, name, old, new, label):
     p = root / path
     s = p.read_text()
-    pattern = r"(?m)^[\w\s\*]+\b" + re.escape(name) + r"\s*\([^;]*?\)\s*\{
+    pattern = r"(?m)^[\w\s\*]+\b" + re.escape(name) + r"\s*\([^;]*?\)\s*\{"
     m = re.search(pattern, s)
     if not m:
         raise SystemExit(f"{label}: function definition {name} missing")
