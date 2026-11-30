@@ -17,42 +17,27 @@ def once(path, old, new, label):
 def in_func(path, name, old, new, label):
     p = root / path
     s = p.read_text()
-    m = re.search(r"\b" + re.escape(name) + r"\s*\(", s)
+    pattern = r"(?m)^[\\w\\s\\*]+\\b" + re.escape(name) + r"\\s*\\([^;]*?\\)\\s*\\{"
+    m = re.search(pattern, s)
     if not m:
-        raise SystemExit(f"{label}: function {name} missing")
-    brace = s.find("{", m.end())
-    if brace < 0:
-        raise SystemExit(f"{label}: function body missing")
+        raise SystemExit(f"{label}: function definition {name} missing")
+    brace = s.find("{", m.start())
     depth = 0
     end = -1
     for i in range(brace, len(s)):
-        if s[i] == "{": depth += 1
+        if s[i] == "{":
+            depth += 1
         elif s[i] == "}":
             depth -= 1
             if depth == 0:
                 end = i + 1
                 break
+    if end < 0:
+        raise SystemExit(f"{label}: unterminated function {name}")
     body = s[m.start():end]
     if body.count(old) != 1:
         raise SystemExit(f"{label}: expected one function anchor, found {body.count(old)}")
     p.write_text(s[:m.start()] + body.replace(old, new, 1) + s[end:])
-
-once("include/linux/sched/sysctl.h",
-     "extern unsigned int sysctl_sched_big_single_core_threshold;\n",
-     "extern unsigned int sysctl_sched_big_single_core_threshold;\n"
-     "extern unsigned int sysctl_sched_little_pair;\n"
-     "extern unsigned int sysctl_sched_little_pair_threshold;\n",
-     "LITTLE sysctl declarations")
-
-once("kernel/sched/fair.c", '#include "sched.h"\n',
-     '#include "sched.h"\n#include <linux/cpufreq.h>\n',
-     "LITTLE cpufreq include")
-once("kernel/sched/fair.c",
-     "unsigned int sysctl_sched_big_single_core_threshold = 100;\n",
-     "unsigned int sysctl_sched_big_single_core_threshold = 100;\n"
-     "unsigned int sysctl_sched_little_pair;\n"
-     "unsigned int sysctl_sched_little_pair_threshold = 1014;\n",
-     "LITTLE controls")
 
 helper = r"""
 #ifdef CONFIG_MACH_MT6781
@@ -125,8 +110,15 @@ bool sched_little_pair_holds_cpu(int cpu)
 
 static int sched_little_pair_fallback_cpu(int cpu, struct task_struct *p)
 {
-	int first = (cpu == 2 || cpu == 3) ? 0 : 2;
-	int candidate;
+	unsigned int stage = READ_ONCE(sched_little_pair_stage);
+	int first, candidate;
+
+	if (cpu == 2 || cpu == 3)
+		first = 0;
+	else if (cpu == 4 || cpu == 5)
+		first = stage >= 1 ? 2 : 0;
+	else
+		return -1;
 
 	for (candidate = first; candidate < first + 2; candidate++)
 		if (cpu_active(candidate) &&
@@ -206,6 +198,20 @@ in_func("kernel/sched/hmp.c", "hmp_idle_pull",
         "#endif\n"
         "\tif (!hmp_cpu_is_slowest(this_cpu))",
         "LITTLE HMP idle-pull gate")
+
+# HMP's custom selector and active-migration paths bypass CFS can_migrate_task().
+# Filter every HMP destination centrally so periodic and forced migration obey
+# the same staged LITTLE gate as wake/fork placement.
+in_func("kernel/sched/hmp.c", "hmp_select_cpu",
+        "\t\tif (!cpu_online(curr) ||\n"
+        "\t\t\t\t!cpumask_test_cpu(curr, tsk_cpus_allow) ||\n"
+        "\t\t\t\tcpu_isolated(curr))",
+        "\t\tif (!cpu_online(curr) ||\n"
+        "\t\t\t\t!cpumask_test_cpu(curr, tsk_cpus_allow) ||\n"
+        "\t\t\t\tcpu_isolated(curr) ||\n"
+        "#ifdef CONFIG_MACH_MT6781\n"
+        "\t\t\t\tsched_little_pair_holds_cpu(curr))",
+        "LITTLE HMP destination filter")
 
 report = """MEYS MT6781 LITTLE pair-by-pair scheduler gate
 target=Fleux V12 / Linux 4.19.325 / MT6781
