@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MT6781 LITTLE scheduler: CPU0/1 -> CPU2/3 -> CPU4/5."""
+"""MT6781 LITTLE scheduler: busy-first initial pair, then progressive 2->3->4->5->6 admission."""
 from pathlib import Path
 import re, sys
 
@@ -71,15 +71,24 @@ static unsigned long sched_little_pick_initial_mask(void)
 	unsigned long mask = 0;
 	int chosen, cpu, pass;
 
+	/*
+	 * Start on the two LITTLE CPUs already carrying the most real PELT
+	 * demand.  Choosing the least-loaded CPUs here needlessly wakes idle
+	 * cores and spreads work before the active pair is saturated.
+	 */
 	for (pass = 0; pass < 2; pass++) {
-		unsigned long best_util = ULONG_MAX;
+		unsigned long best_util = 0;
 		chosen = -1;
 		for (cpu = 0; cpu < 6; cpu++) {
+			unsigned int capacity;
 			unsigned long util;
 			if (!cpu_active(cpu) || (mask & BIT(cpu)))
 				continue;
-			util = cpu_util(cpu);
-			if (chosen < 0 || util < best_util) {
+			capacity = capacity_of(cpu);
+			if (!capacity)
+				continue;
+			util = ((u64)cpu_util(cpu) * 1024) / capacity;
+			if (chosen < 0 || util > best_util) {
 				chosen = cpu;
 				best_util = util;
 			}
@@ -155,16 +164,33 @@ bool sched_little_pair_holds_cpu(int cpu)
 
 static int sched_little_pair_fallback_cpu(int cpu, struct task_struct *p)
 {
-	int candidate;
+	int candidate, best = -1;
+	unsigned long best_util = 0;
 
 	if (cpu < 0 || cpu > 5)
 		return -1;
 
-	for_each_cpu(candidate, &p->cpus_allowed)
-		if (cpu_active(candidate) &&
-		    !sched_little_pair_holds_cpu(candidate))
-			return candidate;
-	return -1;
+	/*
+	 * Keep fallback placement on the most-loaded eligible CPU instead of
+	 * selecting the first cpumask entry (which may be an idle CPU).
+	 * Respect the BIG gate as well: a LITTLE fallback must never bypass
+	 * the CPU6-before-CPU7 policy.
+	 */
+	for_each_cpu(candidate, &p->cpus_allowed) {
+		unsigned long util;
+
+		if (!cpu_active(candidate) ||
+		    sched_little_pair_holds_cpu(candidate))
+			continue;
+		if (candidate == 7 && sched_big_single_core_holds_cpu7())
+			continue;
+		util = cpu_util(candidate);
+		if (best < 0 || util > best_util) {
+			best = candidate;
+			best_util = util;
+		}
+	}
+	return best;
 }
 #endif
 
@@ -211,7 +237,9 @@ once("kernel/sched/hmp.h",
 in_func("kernel/sched/hmp.c", "hmp_idle_pull",
         "\tif (!hmp_cpu_is_slowest(this_cpu))",
         "#ifdef CONFIG_MACH_MT6781\n"
-        "\tif (sched_little_pair_holds_cpu(this_cpu))\n"
+        "\t/* Never let HMP idle-pull inject work onto a gated LITTLE or BIG CPU. */\n"
+        "\tif (sched_little_pair_holds_cpu(this_cpu) ||\n"
+        "\t    (this_cpu == 7 && sched_big_single_core_holds_cpu7()))\n"
         "\t\treturn 0;\n"
         "#endif\n"
         "\tif (!hmp_cpu_is_slowest(this_cpu))",
@@ -261,23 +289,25 @@ in_func("kernel/sched/hmp.c", "hmp_select_cpu",
 
 
 
-report = """MEYS MT6781 LITTLE pair-by-pair scheduler gate
+report = """MEYS MT6781 LITTLE progressive scheduler gate
 target=Fleux V12 / Linux 4.19.325 / MT6781
-group_order=CPU0-1-2 first, then CPU3-4-5
-enable=/proc/sys/kernel/sched_single_mode (0=both cluster gates disabled,1=both enabled)
+little_cpus=0..5
+initial_stage=two active LITTLE CPUs with highest normalized PELT utilization; no fixed CPU-number order
+progression=every admitted LITTLE CPU must individually reach shared threshold before exactly one more active LITTLE CPU is admitted
+next_cpu_selection=lowest normalized PELT utilization among remaining active LITTLE CPUs
+admission=sticky until shared sched_single_mode is disabled
+enable=/proc/sys/kernel/sched_single_mode (0=both gates disabled,1=both enabled)
 threshold=/proc/sys/kernel/sched_single_threshold (shared load threshold with BIG)
 threshold_range=0..100 percent
 default_enable=0
 default_threshold=100 percent
-release_rule=CPU0, CPU1 and CPU2 must each independently reach the configured PELT load threshold; CPU3, CPU4 and CPU5 then unlock together
-cpu2_cpu3_gate=CPU0 and CPU1 both saturated
-cpu4_cpu5_gate=CPU2 and CPU3 both saturated
-paths=CFS wake/fork placement, fair migration destination gate, HMP selector, forced migration and idle-pull reject locked destinations
-frequency_source=not used
-frequency_guard=none; escalation is based only on PELT load
-safety=offline first-stage CPU treated as unavailable; affinity remains authoritative if no other allowed eligible CPU exists
-migration_rule=locked CPUs are not ordinary migration destinations; cross-cluster migration remains available
-scope=ordinary CFS/HMP placement and migration; IRQs, RT/deadline and kernel threads are outside this migration gate
+paths=CFS wake/fork placement, fair migration destination gate, HMP selector, HMP idle-pull, forced migration destination selection
+idle_load_protection=initial pair is selected by highest existing PELT demand; gated LITTLE CPUs are rejected as CFS/HMP destinations; HMP idle-pull cannot inject work onto gated LITTLE or BIG CPUs
+big_gate_respected_by_little_fallback=yes; CPU7 is rejected while CPU6-before-CPU7 gate is active
+frequency_source=not used for LITTLE
+safety=inactive CPUs are not selected; affinity remains authoritative if no eligible allowed CPU exists
+migration_rule=cluster-local gates only; cross-cluster migration remains possible through eligible CPUs
+scope=ordinary CFS/HMP placement and migration; IRQs, RT/deadline and per-CPU kernel threads are outside this migration gate
 hardware_validation=required
 result=PASS
 """
