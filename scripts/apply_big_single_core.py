@@ -70,7 +70,7 @@ s = s.replace(anchor, state, 1)
 fair.write_text(s)
 
 helper = """#ifdef CONFIG_MACH_MT6781
-static inline bool meys_big_single_core_holds_cpu7(void)
+bool sched_big_single_core_holds_cpu7(void)
 {
 	if (!READ_ONCE(sysctl_sched_big_single_core))
 		return false;
@@ -96,7 +96,7 @@ replace_in_function(
     "\tcpu = (result & LB_CPU_MASK);\n"
     "#ifdef CONFIG_MACH_MT6781\n"
     "\t/* Keep ordinary CFS placement on CPU6 until it reaches the selected load. */\n"
-    "\tif (cpu == 7 && meys_big_single_core_holds_cpu7() &&\n"
+    "\tif (cpu == 7 && sched_big_single_core_holds_cpu7() &&\n"
     "\t    cpu_active(6) && cpumask_test_cpu(6, &p->cpus_allowed)) {\n"
     "\t\tresult = (result & ~LB_CPU_MASK) | 6;\n"
     "\t\tcpu = 6;\n"
@@ -111,7 +111,7 @@ replace_in_function(
     "\tif (throttled_lb_pair(task_group(p), env->src_cpu, env->dst_cpu))",
     "#ifdef CONFIG_MACH_MT6781\n"
     "\t/* Do not pull ordinary CFS tasks onto CPU7 before CPU6 is saturated. */\n"
-    "\tif (env->dst_cpu == 7 && meys_big_single_core_holds_cpu7() &&\n"
+    "\tif (env->dst_cpu == 7 && sched_big_single_core_holds_cpu7() &&\n"
     "\t    cpumask_test_cpu(6, &p->cpus_allowed))\n"
     "\t\treturn 0;\n"
     "#endif\n"
