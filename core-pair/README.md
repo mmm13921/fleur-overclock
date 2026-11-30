@@ -50,12 +50,12 @@ A threshold of 0 makes the load condition immediately satisfiable; a threshold o
 
 ## BIG cluster: CPU6 before CPU7
 
-CPU6 is the first BIG core. CPU7 remains excluded from ordinary CFS/HMP destinations until both conditions are met:
+CPU6 is the first BIG core. CPU7 remains excluded from ordinary CFS/HMP destinations and HMP idle-pull until both conditions are met:
 
 1. CPU6 PELT utilization reaches the shared threshold.
-2. CPU6 current frequency is at least 2055 MHz.
+2. CPU6 current frequency is at least 2050 MHz (the level-0 BIG OPP ceiling in Fleux V12).
 
-CPU7 then becomes eligible and remains eligible until `sched_single_mode` is disabled. A threshold of 0 does not bypass the 2055 MHz frequency condition.
+CPU7 then becomes eligible and remains eligible until `sched_single_mode` is disabled. A threshold of 0 does not bypass the 2050 MHz frequency condition. The earlier 2055 MHz condition was unreachable because Fleux V12's MT6781 level-0 BIG OPP table tops out at 2050000 kHz. The current gate samples CPU6 frequency live with `cpufreq_quick_get(6)` rather than relying on a notifier cache.
 
 ## Cross-cluster migration and scope
 
@@ -77,7 +77,7 @@ Device acceptance still requires:
 4. Enable mode at a known threshold; confirm the initial two LITTLE CPUs are not fixed by CPU number.
 5. Confirm one additional LITTLE CPU is admitted only after every currently admitted LITTLE CPU reaches threshold; repeat until all six are admitted.
 6. Confirm unlocked LITTLE CPUs remain eligible until mode disable.
-7. Confirm CPU7 remains gated until both CPU6 load threshold and 2055 MHz are met.
+7. Confirm CPU7 remains gated until both CPU6 load threshold and 2050 MHz are met.
 8. Test migration between LITTLE and BIG clusters in both directions.
 9. Disable the shared mode and confirm both gates reset; re-enable and confirm both restart from initial stages.
 
