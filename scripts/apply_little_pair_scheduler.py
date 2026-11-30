@@ -41,14 +41,13 @@ def in_func(path, name, old, new, label):
 
 helper = r"""
 #ifdef CONFIG_MACH_MT6781
-unsigned int sysctl_sched_little_pair;
-unsigned int sysctl_sched_little_pair_threshold = 100;
+/* Shared mode and threshold are defined by apply_big_single_core.py. */
 
 /* Escalate from one LITTLE pair to the next using PELT load only. */
 static bool sched_little_cpu_at_limit(int cpu)
 {
 	unsigned int util, capacity;
-	unsigned int threshold = READ_ONCE(sysctl_sched_little_pair_threshold);
+	unsigned int threshold = READ_ONCE(sysctl_sched_single_threshold);
 
 	/* An offline predecessor cannot receive work, so don't deadlock escalation. */
 	if (!cpu_active(cpu))
@@ -77,7 +76,7 @@ void sched_little_pair_reset_stage(void)
 
 static void sched_little_pair_update_stage(void)
 {
-	if (!READ_ONCE(sysctl_sched_little_pair)) {
+	if (!READ_ONCE(sysctl_sched_single_mode)) {
 		WRITE_ONCE(sched_little_pair_stage, 0);
 		return;
 	}
@@ -89,7 +88,7 @@ static void sched_little_pair_update_stage(void)
 
 bool sched_little_pair_holds_cpu(int cpu)
 {
-	if (!READ_ONCE(sysctl_sched_little_pair)) {
+	if (!READ_ONCE(sysctl_sched_single_mode)) {
 		WRITE_ONCE(sched_little_pair_stage, 0);
 		return false;
 	}
@@ -116,13 +115,7 @@ static int sched_little_pair_fallback_cpu(int cpu, struct task_struct *p)
 #endif
 
 """
-once("include/linux/sched/sysctl.h",
-     "extern unsigned int sysctl_sched_big_single_core_threshold;\n",
-     "extern unsigned int sysctl_sched_big_single_core_threshold;\n"
-     "extern unsigned int sysctl_sched_little_pair;\n"
-     "extern unsigned int sysctl_sched_little_pair_threshold;\n"
-     "void sched_little_pair_reset_stage(void);\n",
-     "LITTLE sysctl declarations")
+
 once("kernel/sched/fair.c",
      "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
      helper + "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
@@ -153,39 +146,8 @@ in_func("kernel/sched/fair.c", "can_migrate_task",
         "\tif (throttled_lb_pair(task_group(p), env->src_cpu, env->dst_cpu))",
         "LITTLE fair migration gate")
 
-once("kernel/sysctl.c", "static int one_hundred = 100;\n",
-     "static int one_hundred = 100;\n"
-     "#ifdef CONFIG_MACH_MT6781\n"
-     "static int proc_sched_little_pair_enable(struct ctl_table *table, int write,\n"
-     "\t\t\t\t\t void __user *buffer, size_t *lenp, loff_t *ppos)\n"
-     "{\n"
-     "\tint ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);\n"
-     "\tif (!ret && write && !READ_ONCE(sysctl_sched_little_pair))\n"
-     "\t\tsched_little_pair_reset_stage();\n"
-     "\treturn ret;\n"
-     "}\n"
-     "#endif\n\n",
-     "LITTLE threshold max")
-once("kernel/sysctl.c",
-     '\t{\n\t\t.procname\t= "sched_big_single_core_threshold",',
-     '\t{\n\t\t.procname\t= "sched_little_pair",\n'
-     '\t\t.data\t\t= &sysctl_sched_little_pair,\n'
-     '\t\t.maxlen\t\t= sizeof(unsigned int),\n'
-     '\t\t.mode\t\t= 0644,\n'
-     '\t\t.proc_handler\t= proc_sched_little_pair_enable,\n'
-     '\t\t.extra1\t\t= &zero,\n'
-     '\t\t.extra2\t\t= &one,\n'
-     '\t},\n'
-     '\t{\n\t\t.procname\t= "sched_little_pair_threshold",\n'
-     '\t\t.data\t\t= &sysctl_sched_little_pair_threshold,\n'
-     '\t\t.maxlen\t\t= sizeof(unsigned int),\n'
-     '\t\t.mode\t\t= 0644,\n'
-     '\t\t.proc_handler\t= proc_dointvec_minmax,\n'
-     '\t\t.extra1\t\t= &zero,\n'
-     '\t\t.extra2\t\t= &one_hundred,\n'
-     '\t},\n'
-     '\t{\n\t\t.procname\t= "sched_big_single_core_threshold",',
-     "LITTLE sysctl table")
+
+
 
 once("kernel/sched/hmp.h",
      "extern bool sched_big_single_core_holds_cpu7(void);\n",
