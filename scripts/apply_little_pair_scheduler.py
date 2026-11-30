@@ -68,6 +68,11 @@ static bool sched_little_pair_saturated(int first)
 
 static unsigned int sched_little_pair_stage;
 
+void sched_little_pair_reset_stage(void)
+{
+	WRITE_ONCE(sched_little_pair_stage, 0);
+}
+
 static void sched_little_pair_update_stage(void)
 {
 	unsigned int stage;
@@ -129,7 +134,8 @@ once("include/linux/sched/sysctl.h",
      "extern unsigned int sysctl_sched_big_single_core_threshold;\n",
      "extern unsigned int sysctl_sched_big_single_core_threshold;\n"
      "extern unsigned int sysctl_sched_little_pair;\n"
-     "extern unsigned int sysctl_sched_little_pair_threshold;\n",
+     "extern unsigned int sysctl_sched_little_pair_threshold;\n"
+     "void sched_little_pair_reset_stage(void);\n",
      "LITTLE sysctl declarations")
 once("kernel/sched/fair.c",
      "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
@@ -163,7 +169,17 @@ in_func("kernel/sched/fair.c", "can_migrate_task",
         "LITTLE fair migration gate")
 
 once("kernel/sysctl.c", "static int one_hundred = 100;\n",
-     "static int one_hundred = 100;\n\n",
+     "static int one_hundred = 100;\n"
+     "#ifdef CONFIG_MACH_MT6781\n"
+     "static int proc_sched_little_pair_enable(struct ctl_table *table, int write,\n"
+     "\t\t\t\t\t void __user *buffer, size_t *lenp, loff_t *ppos)\n"
+     "{\n"
+     "\tint ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);\n"
+     "\tif (!ret && write && !READ_ONCE(sysctl_sched_little_pair))\n"
+     "\t\tsched_little_pair_reset_stage();\n"
+     "\treturn ret;\n"
+     "}\n"
+     "#endif\n\n",
      "LITTLE threshold max")
 once("kernel/sysctl.c",
      '\t{\n\t\t.procname\t= "sched_big_single_core_threshold",',
@@ -171,7 +187,7 @@ once("kernel/sysctl.c",
      '\t\t.data\t\t= &sysctl_sched_little_pair,\n'
      '\t\t.maxlen\t\t= sizeof(unsigned int),\n'
      '\t\t.mode\t\t= 0644,\n'
-     '\t\t.proc_handler\t= proc_dointvec_minmax,\n'
+     '\t\t.proc_handler\t= proc_sched_little_pair_enable,\n'
      '\t\t.extra1\t\t= &zero,\n'
      '\t\t.extra2\t\t= &one,\n'
      '\t},\n'
