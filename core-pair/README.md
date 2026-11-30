@@ -1,105 +1,88 @@
 # Core Pair Scheduler — MEYS / MT6781
 
-> Build 132 compiled successfully. Device boot and runtime validation are pending; do not treat CI success as proof of hardware correctness.
+> Current implementation candidate: Build 150. CI build and AnyKernel3 packaging succeeded. Device boot/runtime validation for Build 150 is not yet confirmed. Build 132 remains the last explicitly user-confirmed boot checkpoint.
 
 ## Project and build provenance
 
 - Repository: `mmm13921/fleur-overclock`
-- Target: Redmi Note 11S 4G (fleur), MediaTek MT6781 / Helio G96
+- Target: Redmi Note 11S 4G (`fleur`), MediaTek MT6781 / Helio G96
 - CPU topology: LITTLE CPUs 0–5; big CPUs 6–7
 - Kernel source base: Fleux V12, Linux 4.19.325
 - OS target: HyperOS 1 / Android 13
-- Build: MEYS V7 LITTLE PAIR, Actions run [#132](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078)
-- Feature branch: `little-pair-load`
-- Exact source commit: [`92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`](https://github.com/mmm13921/fleur-overclock/commit/92eaeb7c26f7015d21bbfcdc6dad46175a9df1da)
-- Artifact: `MEYS-V7-LITTLE-PAIR`, ID `15346743129`
-- Artifact SHA-256: `4850d924a977c7203bcbf72ab1f0f6856240d55dc94f6fd7d55149f5cd89f53f`
-- Build status: successful; hardware test: pending.
+- Active feature branch: `little-pair-load`
+- Current scheduler implementation candidate: Build 150, Actions run [46358853561](https://github.com/mmm13921/fleur-overclock/actions/runs/46358853561)
+- Build 150 source commit: [`a1848b6846bb50beff3fa692be9a68bbf52d0514`](https://github.com/mmm13921/fleur-overclock/commit/a1848b6846bb50beff3fa692be9a68bbf52d0514)
+- Artifact: `MEYS-V7-LITTLE-PAIR`, ID `15348934080`
+- Artifact SHA-256: `47e608c1901f4547cdd85dccd8b00a92b1a92e027d71f33fb906e7761ab23288`
+- Build status: CI compile/package succeeded; Build 150 device boot: **not yet confirmed**.
+- Previous device-boot-confirmed checkpoint: Build 132, run [46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078), source commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`.
 
-## Purpose
+## Shared runtime controls
 
-Two independent opt-in scheduler modes stage ordinary CFS/HMP placement inside each CPU cluster. They must not impose a global migration barrier or prevent tasks from moving between LITTLE and big clusters through eligible CPUs.
-
-## Big cluster: CPU6 before CPU7
-
-| Sysctl | Values | Default |
-|---|---:|---:|
-| `/proc/sys/kernel/sched_big_single_core` | 0=off, 1=on | 0 |
-| `/proc/sys/kernel/sched_big_single_core_threshold` | integer 0..100 (%) | 100 |
-
-When enabled, CPU7 is held out of ordinary CFS wake/fork placement and fair load-balance destinations until CPU6 reaches the selected PELT utilization threshold relative to its capacity. CPU7 then becomes eligible and remains eligible until the mode is disabled. Disabling resets the stage. This is a staged placement policy, not CPU hotplug or hard isolation.
-
-## LITTLE cluster: pairs in sequence
+The BIG and LITTLE gates use one master switch and one common threshold:
 
 | Sysctl | Values | Default |
 |---|---:|---:|
-| `/proc/sys/kernel/sched_little_pair` | 0=off, 1=on | 0 |
-| `/proc/sys/kernel/sched_little_pair_threshold` | integer 0..100 (%) | 100 |
+| `/proc/sys/kernel/sched_single_mode` | 0=both gates off, 1=both gates on | 0 |
+| `/proc/sys/kernel/sched_single_threshold` | integer 0..100 (%) | 100 |
 
-Stages:
-1. CPU0–1 are initially eligible.
-2. CPU2–3 become eligible only after **both** CPU0 and CPU1 reach the threshold.
-3. CPU4–5 become eligible only after **both** CPU2 and CPU3 reach the threshold.
-
-The comparison is PELT utilization relative to each core's capacity. There is no frequency requirement. Each stage unlock is latched until the mode is disabled. Disabling resets the stage so the next enable starts at CPU0–1.
-
-## Cross-cluster migration
-
-- Big mode gates only big CPU7; CPU6 remains eligible.
-- LITTLE mode gates only LITTLE CPUs 2–5 according to the active stage; CPUs 0–1 remain eligible.
-- There is no global CPU mask or blanket migration prohibition.
-- Cross-cluster migration remains available through eligible first-stage destinations (LITTLE CPU0/1 and big CPU6). A destination gated by its own cluster's active stage is temporarily ineligible; this is a local destination restriction, not a ban on crossing clusters.
-- The two modes and their thresholds are independent. Disabling one resets only that mode and restores its normal destination eligibility.
-
-## Runtime commands
-
-Enable Big mode at 100%:
+Example:
 
 ```sh
-echo 100 > /proc/sys/kernel/sched_big_single_core_threshold
-echo 1 > /proc/sys/kernel/sched_big_single_core
+echo 99 > /proc/sys/kernel/sched_single_threshold
+echo 1 > /proc/sys/kernel/sched_single_mode
 ```
 
-Enable LITTLE pair mode at 100%:
+Writing `0` to `sched_single_mode` disables both policies and resets both stage states. Re-enabling starts from their initial stages.
 
-```sh
-echo 100 > /proc/sys/kernel/sched_little_pair_threshold
-echo 1 > /proc/sys/kernel/sched_little_pair
-```
+## LITTLE cluster: progressive, unordered admission
 
-Disable/reset each mode:
+The six LITTLE CPUs remain hardware-online. The policy controls ordinary CFS/HMP placement and migration destinations; it does not hotplug CPUs or impose a fixed CPU-number order.
 
-```sh
-echo 0 > /proc/sys/kernel/sched_big_single_core
-echo 0 > /proc/sys/kernel/sched_little_pair
-```
+1. Initially, any two active LITTLE CPUs are admitted. The initial pair is selected dynamically from CPUs 0–5 by lowest current PELT utilization.
+2. Progression is evaluated against the common threshold. **Every currently admitted LITTLE CPU must individually reach the configured PELT utilization threshold** before the policy admits another core.
+3. Exactly one additional active LITTLE CPU is admitted per progression step.
+4. The next CPU is selected from the remaining active LITTLE CPUs by lowest current PELT utilization. CPU number does not define priority.
+5. Admission is sticky: once admitted, a CPU remains eligible until `sched_single_mode` is disabled.
+6. The process repeats until all six LITTLE CPUs are admitted.
 
-Both thresholds accept integer percentages 0–100. The feature modes default to disabled. A stage already unlocked remains unlocked until its own mode is disabled; changing the threshold does not re-lock it.
+A threshold of 0 makes the load condition immediately satisfiable; a threshold of 100 requires each admitted CPU to reach full PELT capacity. The policy uses load/capacity, not a LITTLE frequency threshold.
 
-## Build 132 source/audit record
+## BIG cluster: CPU6 before CPU7
 
-Build 131 had failed in the tunable audit because the custom boolean sysctl handlers were not recognized as protected mode switches. Commit `92eaeb7c` adds `sched_big_single_core` and `sched_little_pair` to the protected set in `scripts/apply_tunable_limits.py`, preserving their intended 0/1 bounds and custom reset handlers. Build 132 then completed successfully.
+CPU6 is the first BIG core. CPU7 remains excluded from ordinary CFS/HMP destinations until both conditions are met:
 
-The CI artifact includes these structural audit records:
-- `big-single-core-audit.txt`
-- `little-pair-scheduler-audit.txt`
-- `scheduler-modes-audit.txt`
+1. CPU6 PELT utilization reaches the shared threshold.
+2. CPU6 current frequency is at least 2055 MHz.
 
-A passing structural audit does not establish that the phone boots or that the runtime policy behaves correctly.
+CPU7 then becomes eligible and remains eligible until `sched_single_mode` is disabled. A threshold of 0 does not bypass the 2055 MHz frequency condition.
 
-## Device test checklist
+## Cross-cluster migration and scope
 
-1. Confirm the kernel boots on Redmi Note 11S 4G / MT6781.
-2. Confirm all four sysctls exist; verify mode controls accept only 0/1 and thresholds accept 0–100.
-3. With both modes disabled, verify normal scheduler migration.
-4. Enable Big mode: verify CPU7 is gated below threshold and becomes eligible after CPU6 reaches it.
-5. Enable LITTLE mode: verify pair 2–3 waits for both 0 and 1; pair 4–5 waits for both 2 and 3.
-6. While either mode is active, test task movement between LITTLE and big clusters through eligible CPUs in both directions.
-7. Disable each mode separately; verify its stage resets and normal migration returns. Re-enable and confirm it starts from the first stage.
-8. Enable both simultaneously and verify their state/thresholds remain independent.
+- No global CPU mask or blanket migration prohibition is intended.
+- The gates reject locked CPUs as ordinary CFS/HMP destinations only within their respective cluster.
+- Cross-cluster migration remains possible through currently eligible CPUs in the other cluster.
+- CPUs are not physically offlined and cpufreq policies are not changed.
+- Affinity remains authoritative; a task cannot be moved outside its allowed mask.
+- IRQs, RT/deadline tasks, per-CPU kernel threads and some vendor-specific work are outside this ordinary CFS/HMP placement gate. This is not hard CPU isolation.
 
-## Limitations
+## Build 150 evidence and validation boundary
 
-This policy covers ordinary CFS/HMP placement and migration; it is not hard CPU isolation. IRQs, RT/deadline tasks, affinity-pinned tasks, per-CPU kernel threads, and vendor-specific work may still execute on a gated CPU. Affinity-constrained tasks may use a gated CPU if no eligible CPU is in their allowed mask. Big mode fails open if CPU6 or CPU7 is inactive; LITTLE handling treats an offline predecessor as unavailable.
+Build 150 completed the CI compile and AnyKernel3 packaging path. The ZIP integrity and artifact SHA-256 were checked. This establishes a build artifact, not device correctness.
 
-Do not promote this feature to a stable baseline until the user confirms boot and the device tests above pass.
+Device acceptance still requires:
+1. Boot the Build 150 ZIP and confirm clean boot.
+2. Confirm both shared sysctls exist and accept their documented ranges.
+3. With mode disabled, verify normal scheduler placement/migration.
+4. Enable mode at a known threshold; confirm the initial two LITTLE CPUs are not fixed by CPU number.
+5. Confirm one additional LITTLE CPU is admitted only after every currently admitted LITTLE CPU reaches threshold; repeat until all six are admitted.
+6. Confirm unlocked LITTLE CPUs remain eligible until mode disable.
+7. Confirm CPU7 remains gated until both CPU6 load threshold and 2055 MHz are met.
+8. Test migration between LITTLE and BIG clusters in both directions.
+9. Disable the shared mode and confirm both gates reset; re-enable and confirm both restart from initial stages.
+
+## Historical Build 132 record
+
+Build 132 implemented the earlier fixed-pair progression (CPU0–1, then CPU2–3, then CPU4–5) with separate BIG/LITTLE controls. It booted according to the user's confirmation, but its fixed-order policy was superseded by the shared-control progressive implementation in Build 150. See [build-132-record.md](build-132-record.md).
+
+Do not treat Build 150 as a new stable baseline until the user confirms that it boots and the runtime behavior is acceptable.
