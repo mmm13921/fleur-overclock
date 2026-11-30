@@ -135,10 +135,9 @@ once("kernel/sched/fair.c",
      "LITTLE helper insertion")
 
 in_func("kernel/sched/fair.c", "select_task_rq_fair",
-        "\t\tcpu = 6;\n\t}\n\t#endif",
-        "\t\tcpu = 6;\n\t}\n"
-        "\t#endif\n"
-        "\t#ifdef CONFIG_MACH_MT6781\n"
+        "\tcpu = (result & LB_CPU_MASK);",
+        "\tcpu = (result & LB_CPU_MASK);\n"
+        "#ifdef CONFIG_MACH_MT6781\n"
         "\t/* Keep ordinary CFS placement on the preceding pair until both cores saturate. */\n"
         "\tif (sched_little_pair_holds_cpu(cpu)) {\n"
         "\t\tint fallback = sched_little_pair_fallback_cpu(cpu, p);\n"
@@ -147,7 +146,7 @@ in_func("kernel/sched/fair.c", "select_task_rq_fair",
         "\t\t\tcpu = fallback;\n"
         "\t\t}\n"
         "\t}\n"
-        "\t#endif",
+        "#endif",
         "LITTLE wake/fork placement gate")
 
 in_func("kernel/sched/fair.c", "can_migrate_task",
