@@ -2,20 +2,27 @@
 
 ## مرجع فعال — 2026-11-30
 
-<badge>ACTIVE BASELINE</badge>
+<badge>DEVICE-CONFIRMED BASELINE</badge>
 
-- Kernel: **MEYS V7**
-- Kernel release: `4.19.325-MEYS-V7`
+- Kernel: **MEYS V7 LITTLE PAIR**
 - Device: Redmi Note 11S 4G / fleur / MT6781
-- Source: Fleux V12 profile, branch `sched-minus-one`
-- Source commit: `463c8c356f47c9becb8cefaaffadae906b078a1f`
-- GitHub Actions: [run 46319173094](https://github.com/mmm13921/fleur-overclock/actions/runs/46319173094)
-- Device status: **boot confirmed by user**.
-- New feature: live `/proc/sys/kernel/sched_capacity_margin`, default 1280, writable range 0..4096.
-- Build audit: capacity sysctl registration and bounds PASS; `READ_ONCE` live read; no schedutil capacity/frequency reads; independent HMP guard.
-- This baseline explicitly supersedes run [46316865185](https://github.com/mmm13921/fleur-overclock/actions/runs/46316865185).
+- Source: Fleux V12, branch `little-pair-load`
+- Device-confirmed Build 132 source commit: `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`
+- GitHub Actions: [run 46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078)
+- Device status: **user confirmed boot**. This remains the last confirmed scheduler-feature baseline.
 
-The user confirmed boot on 2026-11-30. Do not claim that every runtime value or every workload has been fully validated unless separately reported. The previous run #99 remains a historical scheduler ABI milestone.
+## Latest experimental candidate
+
+- Build 150, run [46358853561](https://github.com/mmm13921/fleur-overclock/actions/runs/46358853561)
+- Source commit: `a1848b6846bb50beff3fa692be9a68bbf52d0514`
+- CI compile and AnyKernel3 packaging: **success**
+- Artifact ID: `15348934080`
+- Artifact SHA-256: `47e608c1901f4547cdd85dccd8b00a92b1a92e027d71f33fb906e7761ab23288`
+- Device boot/runtime: **not yet explicitly confirmed**.
+- Scheduler behavior: shared `sched_single_mode` and `sched_single_threshold`; LITTLE begins with any two active cores, then admits one additional core each time every admitted LITTLE core individually reaches threshold; no fixed CPU-number order; unlock is sticky. BIG CPU7 remains gated until CPU6 reaches the shared threshold and 2055 MHz.
+- Manifest correction commit: `21740f3a6d85cc29dcba8d237c85aeff9b93defb`; follow-up Build 151 run [46360115940](https://github.com/mmm13921/fleur-overclock/actions/runs/46360115940) is rebuilding so the embedded manifest matches the implementation.
+
+Do not mark Build 150/151 stable until the user confirms the new kernel boots and the scheduler behavior is correct. Keep Build 132 as the device-confirmed rollback point.
 
 ## Historical reference points
 
