@@ -17,7 +17,7 @@ def once(path, old, new, label):
 def in_func(path, name, old, new, label):
     p = root / path
     s = p.read_text()
-    pattern = r"(?m)^[\\w\\s\\*]+\\b" + re.escape(name) + r"\\s*\\([^;]*?\\)\\s*\\{"
+    pattern = r"(?m)^[\w\s\*]+\b" + re.escape(name) + r"\s*\([^;]*?\)\s*\{
     m = re.search(pattern, s)
     if not m:
         raise SystemExit(f"{label}: function definition {name} missing")
@@ -239,6 +239,67 @@ in_func("kernel/sched/hmp.c", "hmp_select_cpu",
         "LITTLE HMP first eligible target")
 
 
+in_func("kernel/sched/fair.c", "can_migrate_task",
+        "\tif (throttled_lb_pair(task_group(p), env->src_cpu, env->dst_cpu))",
+        "#ifdef CONFIG_MACH_MT6781\n"
+        "\t/* A zero-util CPU must never be a CFS migration endpoint while enabled. */\n"
+        "\tif (READ_ONCE(sysctl_sched_little_pair) &&\n"
+        "\t    (!cpu_util(env->src_cpu) || !cpu_util(env->dst_cpu)))\n"
+        "\t\treturn 0;\n"
+        "#endif\n"
+        "\tif (throttled_lb_pair(task_group(p), env->src_cpu, env->dst_cpu))",
+        "LITTLE CFS zero-load source/destination migration guard")
+
+in_func("kernel/sched/hmp.c", "hmp_select_cpu",
+        "\t\t/* Check CPU status and task affinity */",
+        "#ifdef CONFIG_MACH_MT6781\n"
+        "\t\t/* Never select a zero-load CPU as an HMP migration destination. */\n"
+        "\t\tif (READ_ONCE(sysctl_sched_little_pair) && !cpu_util(curr))\n"
+        "\t\t\tcontinue;\n"
+        "#endif\n"
+        "\t\t/* Check CPU status and task affinity */",
+        "LITTLE HMP zero-load destination exclusion")
+
+in_func("kernel/sched/hmp.c", "hmp_force_up_migration",
+        "\tfor_each_online_cpu(curr_cpu) {",
+        "\tfor_each_online_cpu(curr_cpu) {\n"
+        "#ifdef CONFIG_MACH_MT6781\n"
+        "\t\tif (READ_ONCE(sysctl_sched_little_pair) && !cpu_util(curr_cpu))\n"
+        "\t\t\tcontinue;\n"
+        "#endif",
+        "LITTLE HMP zero-load up-migration source exclusion")
+
+in_func("kernel/sched/hmp.c", "hmp_force_down_migration",
+        "\t/* Migrate light task from big to LITTLE */",
+        "#ifdef CONFIG_MACH_MT6781\n"
+        "\tif (READ_ONCE(sysctl_sched_little_pair) && !cpu_util(this_cpu))\n"
+        "\t\treturn;\n"
+        "#endif\n"
+        "\t/* Migrate light task from big to LITTLE */",
+        "LITTLE HMP zero-load down-migration source exclusion")
+
+in_func("kernel/sched/hmp.c", "hmp_active_load_balance_cpu_stop",
+        "\tint cpu = cpu_of(src_rq);",
+        "\tint cpu = cpu_of(src_rq);\n"
+        "#ifdef CONFIG_MACH_MT6781\n"
+        "\tif (READ_ONCE(sysctl_sched_little_pair) && !cpu_util(cpu)) {\n"
+        "\t\tlocal_irq_enable();\n"
+        "\t\treturn 0;\n"
+        "\t}\n"
+        "#endif",
+        "LITTLE HMP active-migration zero-load source guard")
+
+in_func("kernel/sched/hmp.c", "hmp_idle_pull",
+        "\tif (!hmp_cpu_is_slowest(this_cpu))",
+        "#ifdef CONFIG_MACH_MT6781\n"
+        "\t/* Idle-pull would migrate onto a zero-load destination CPU. */\n"
+        "\tif (READ_ONCE(sysctl_sched_little_pair) && !cpu_util(this_cpu))\n"
+        "\t\treturn 0;\n"
+        "#endif\n"
+        "\tif (!hmp_cpu_is_slowest(this_cpu))",
+        "LITTLE HMP zero-load idle-pull destination guard")
+
+
 report = """MEYS MT6781 LITTLE pair-by-pair scheduler gate
 target=Fleux V12 / Linux 4.19.325 / MT6781
 pair_order=CPU0-1 then CPU2-3 then CPU4-5
@@ -250,11 +311,11 @@ default_threshold=1014 (approximately 99 percent)
 release_rule=both cores in preceding pair independently meet PELT threshold AND >=99 percent of live cpufreq policy maximum
 cpu2_cpu3_gate=CPU0 and CPU1 both saturated
 cpu4_cpu5_gate=CPU2 and CPU3 both saturated
-paths=CFS wake/fork placement, fair load-balance destinations, HMP central destination selection, periodic/forced migration and idle-pull
+paths=CFS wake/fork placement; fair migration rejects zero-load source/destination; HMP selector rejects zero-load destinations; forced up/down and active migration reject zero-load sources; idle-pull rejects zero-load destinations
 frequency_source=cpufreq_quick_get and cpufreq_quick_get_max in kHz
 frequency_guard=99 percent of live policy maximum; no hard-coded big-core 2055 MHz value
 safety=offline predecessor treated as unavailable; unknown frequency fails closed; affinity-constrained tasks may use gated CPUs
-scope=ordinary CFS/HMP placement; IRQs, RT/deadline and kernel threads are not guaranteed to remain off gated CPUs
+zero_load_rule=while enabled, no ordinary CFS/HMP migration may use cpu_util()==0 as source or destination; HMP active migration and idle-pull are guarded separately\nscope=ordinary CFS/HMP placement and migration; IRQs, RT/deadline and kernel threads are outside this migration gate
 hardware_validation=required
 result=PASS
 """
