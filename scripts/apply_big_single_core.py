@@ -64,6 +64,37 @@ state = """const struct sched_class fair_sched_class;
 
 #ifdef CONFIG_MACH_MT6781
 /* CPU6 is the first MT6781 big core; CPU7 is held back until CPU6 saturates. */
+static unsigned int sched_big_single_core_freq_khz;
+
+static int sched_big_single_core_cpufreq_transition(struct notifier_block *nb,
+		unsigned long val, void *data)
+{
+	struct cpufreq_freqs *freq = data;
+
+	if (val == CPUFREQ_POSTCHANGE && freq && freq->cpu == 6)
+		WRITE_ONCE(sched_big_single_core_freq_khz, freq->new);
+	return NOTIFY_OK;
+}
+
+static struct notifier_block sched_big_single_core_cpufreq_nb = {
+	.notifier_call = sched_big_single_core_cpufreq_transition,
+};
+
+static int __init sched_big_single_core_cpufreq_init(void)
+{
+	unsigned int current = cpufreq_quick_get(6);
+	int ret;
+
+	if (current)
+		WRITE_ONCE(sched_big_single_core_freq_khz, current);
+	ret = cpufreq_register_notifier(&sched_big_single_core_cpufreq_nb,
+			CPUFREQ_TRANSITION_NOTIFIER);
+	if (ret)
+		pr_warn("sched_big_single_core: cpufreq notifier registration failed: %d\\n", ret);
+	return 0;
+}
+late_initcall(sched_big_single_core_cpufreq_init);
+
 unsigned int sysctl_sched_big_single_core;
 unsigned int sysctl_sched_big_single_core_threshold = 100;
 #endif
@@ -102,7 +133,7 @@ bool sched_big_single_core_holds_cpu7(void)
 	threshold = READ_ONCE(sysctl_sched_big_single_core_threshold);
 	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold) {
 		/* Cached cpufreq policy value; no CPU hotplug or policy change. */
-		frequency = cpufreq_quick_get(6);
+		frequency = READ_ONCE(sched_big_single_core_freq_khz);
 		if (frequency >= 2055000)
 			cmpxchg(&sched_big_single_core_stage, 0, 1);
 	}
