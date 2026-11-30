@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MT6781 LITTLE scheduler: busy-first initial pair, then progressive 2->3->4->5->6 admission."""
+"""MT6781 LITTLE scheduler: one busy-first initial CPU, then progressive 1->2->3->4->5->6 admission."""
 from pathlib import Path
 import re, sys
 
@@ -44,11 +44,10 @@ helper = r"""
 /* Shared mode and threshold are defined by apply_big_single_core.py. */
 
 /*
- * Keep an unordered set of eligible LITTLE CPUs.  The first two are chosen
- * from currently active CPUs by lowest PELT utilization; each subsequent
- * CPU is admitted individually after every already-admitted CPU reaches
- * the shared threshold.  Once admitted, a CPU remains admitted until mode
- * is disabled.
+ * Keep an unordered set of eligible LITTLE CPUs. Exactly one initially
+ * selected busy CPU is admitted. Each subsequent CPU is admitted
+ * individually after every already-admitted CPU reaches the shared
+ * threshold. Once admitted, a CPU remains admitted until mode is disabled.
  */
 static unsigned long sched_little_allowed_mask;
 
@@ -72,11 +71,11 @@ static unsigned long sched_little_pick_initial_mask(void)
 	int chosen, cpu, pass;
 
 	/*
-	 * Start on the two LITTLE CPUs already carrying the most real PELT
-	 * demand.  Choosing the least-loaded CPUs here needlessly wakes idle
-	 * cores and spreads work before the active pair is saturated.
+	 * Start on exactly one LITTLE CPU: the active CPU carrying the most
+	 * real PELT demand. Do not spread tasks to another idle core before
+	 * this first CPU reaches the configured threshold.
 	 */
-	for (pass = 0; pass < 2; pass++) {
+	for (pass = 0; pass < 1; pass++) {
 		unsigned long best_util = 0;
 		chosen = -1;
 		for (cpu = 0; cpu < 6; cpu++) {
@@ -205,7 +204,7 @@ in_func("kernel/sched/fair.c", "select_task_rq_fair",
         "\tcpu = (result & LB_CPU_MASK);",
         "\tcpu = (result & LB_CPU_MASK);\n"
         "#ifdef CONFIG_MACH_MT6781\n"
-        "\t/* Keep ordinary CFS placement on the preceding pair until both cores saturate. */\n"
+        "\t/* Keep ordinary CFS placement on the admitted single-core stage. */\n"
         "\tif (sched_little_pair_holds_cpu(cpu)) {\n"
         "\t\tint fallback = sched_little_pair_fallback_cpu(cpu, p);\n"
         "\t\tif (fallback >= 0) {\n"
@@ -292,7 +291,7 @@ in_func("kernel/sched/hmp.c", "hmp_select_cpu",
 report = """MEYS MT6781 LITTLE progressive scheduler gate
 target=Fleux V12 / Linux 4.19.325 / MT6781
 little_cpus=0..5
-initial_stage=two active LITTLE CPUs with highest normalized PELT utilization; no fixed CPU-number order
+initial_stage=exactly one active LITTLE CPU with highest normalized PELT utilization; no fixed CPU-number order
 progression=every admitted LITTLE CPU must individually reach shared threshold before exactly one more active LITTLE CPU is admitted
 next_cpu_selection=lowest normalized PELT utilization among remaining active LITTLE CPUs
 admission=sticky until shared sched_single_mode is disabled
@@ -302,7 +301,7 @@ threshold_range=0..100 percent
 default_enable=0
 default_threshold=100 percent
 paths=CFS wake/fork placement, fair migration destination gate, HMP selector, HMP idle-pull, forced migration destination selection
-idle_load_protection=initial pair is selected by highest existing PELT demand; gated LITTLE CPUs are rejected as CFS/HMP destinations; HMP idle-pull cannot inject work onto gated LITTLE or BIG CPUs
+idle_load_protection=initial single CPU is selected by highest existing PELT demand; all other LITTLE CPUs are rejected as CFS/HMP destinations until admitted; HMP idle-pull cannot inject work onto gated LITTLE or BIG CPUs
 big_gate_respected_by_little_fallback=yes; CPU7 is rejected while CPU6-before-CPU7 gate is active
 frequency_source=not used for LITTLE
 safety=inactive CPUs are not selected; affinity remains authoritative if no eligible allowed CPU exists

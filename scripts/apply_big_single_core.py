@@ -57,24 +57,10 @@ replace_once(
 
 fair = root / "kernel/sched/fair.c"
 s = fair.read_text()
-if "#include <linux/cpufreq.h>" not in s:
-    s = "#include <linux/cpufreq.h>\n" + s
-    fair.write_text(s)
 anchor = "const struct sched_class fair_sched_class;\n"
 state = """const struct sched_class fair_sched_class;
 
 #ifdef CONFIG_MACH_MT6781
-/*
- * Read CPU6's current policy frequency at the decision point.  A cached
- * transition-notifier value can remain zero forever when the notifier is
- * registered before the MTK cpufreq policy becomes available, preventing
- * CPU7 from ever being released.
- */
-static unsigned int sched_big_single_core_current_freq(void)
-{
-	return cpufreq_quick_get(6);
-}
-
 unsigned int sysctl_sched_single_mode;
 unsigned int sysctl_sched_single_threshold = 100;
 #endif
@@ -96,7 +82,7 @@ void sched_big_single_core_reset_stage(void)
 
 bool sched_big_single_core_holds_cpu7(void)
 {
-	unsigned int capacity, threshold, frequency;
+	unsigned int capacity, threshold;
 
 	if (!READ_ONCE(sysctl_sched_single_mode)) {
 		WRITE_ONCE(sched_big_single_core_stage, 0);
@@ -111,12 +97,9 @@ bool sched_big_single_core_holds_cpu7(void)
 	if (!capacity)
 		return true;
 	threshold = READ_ONCE(sysctl_sched_single_threshold);
-	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold) {
-		/* Live cpufreq policy read; no CPU hotplug or policy change. */
-		frequency = sched_big_single_core_current_freq();
-		if (frequency >= 2050000)
-			cmpxchg(&sched_big_single_core_stage, 0, 1);
-	}
+	/* PELT load threshold alone controls admission. */
+	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold)
+		cmpxchg(&sched_big_single_core_stage, 0, 1);
 
 	return !READ_ONCE(sched_big_single_core_stage);
 }
@@ -219,10 +202,10 @@ threshold_range=0..100 percent, shared by LITTLE and BIG
 default_enable=0
 default_threshold=100
 shared_control=one master switch and one common PELT load threshold
-policy=CPU7 is excluded from ordinary CFS/HMP placement, idle-pull and migration destinations until CPU6 PELT reaches the configured threshold AND a live cpufreq_quick_get(6) read reports at least 2050000 kHz (2050 MHz).
-release=one-way stage latch; CPU7 stays eligible until the mode is disabled.\nthreshold=runtime-adjustable 0..100 percent; zero satisfies utilization immediately but 2050 MHz remains mandatory.
+policy=CPU7 is excluded from ordinary CFS/HMP placement, idle-pull and migration destinations until CPU6 PELT utilization reaches the configured threshold.
+release=one-way stage latch; CPU7 stays eligible until the mode is disabled.\nthreshold=runtime-adjustable 0..100 percent; threshold alone controls admission; no frequency side-condition.
 safety=fail-open if CPU6 or CPU7 is inactive; affinity masks remain authoritative if no other eligible CPU exists.
-frequency_sampling=cpufreq_quick_get(6) is polled at each gate decision; no one-shot notifier cache can permanently stall release.\nscope=CFS wake/fork placement, fair load balancing, HMP selection and idle-pull; IRQs and kernel threads are not guaranteed to remain off CPU7.
+frequency_sampling=none; admission is controlled only by PELT utilization.\nscope=CFS wake/fork placement, fair load balancing, HMP selection and idle-pull; IRQs and kernel threads are not guaranteed to remain off CPU7.
 hardware_validation=required
 result=PASS
 """
