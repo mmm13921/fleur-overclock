@@ -123,6 +123,9 @@ static int sched_proc_doulongvec_minmax_minus_one(struct ctl_table *table, int w
 # Every other numeric sched_* sysctl gets a zero lower bound and no artificial
 # sysctl upper bound. Native C type limits and scheduler arithmetic still apply.
 SCHED_PROTECTED = {
+    # Boolean mode switches keep their intentional 0/1 bounds and custom reset handlers.
+    "sched_big_single_core",
+    "sched_little_pair",
     "sched_child_runs_first",
     "sched_tunable_scaling",
     "sched_schedstats",
