@@ -210,8 +210,8 @@ in_func("kernel/sched/hmp.c", "hmp_select_cpu",
 report = """MEYS MT6781 LITTLE pair-by-pair scheduler gate
 target=Fleux V12 / Linux 4.19.325 / MT6781
 group_order=CPU0-1-2 first, then CPU3-4-5
-enable=/proc/sys/kernel/sched_little_pair (0=disabled,1=enabled)
-threshold=/proc/sys/kernel/sched_little_pair_threshold
+enable=/proc/sys/kernel/sched_single_mode (0=both cluster gates disabled,1=both enabled)
+threshold=/proc/sys/kernel/sched_single_threshold (shared load threshold with BIG)
 threshold_range=0..100 percent
 default_enable=0
 default_threshold=100 percent
