@@ -47,9 +47,10 @@ replace_once(
     "extern unsigned int sysctl_sched_cstate_aware;\n",
     "extern unsigned int sysctl_sched_cstate_aware;\n"
     "#ifdef CONFIG_MACH_MT6781\n"
-    "extern unsigned int sysctl_sched_big_single_core;\n"
-    "extern unsigned int sysctl_sched_big_single_core_threshold;\n"
+    "extern unsigned int sysctl_sched_single_mode;\n"
+    "extern unsigned int sysctl_sched_single_threshold;\n"
     "void sched_big_single_core_reset_stage(void);\n"
+    "void sched_little_pair_reset_stage(void);\n"
     "#endif\n",
     "Big single-core sysctl declarations",
 )
@@ -95,8 +96,8 @@ static int __init sched_big_single_core_cpufreq_init(void)
 }
 late_initcall(sched_big_single_core_cpufreq_init);
 
-unsigned int sysctl_sched_big_single_core;
-unsigned int sysctl_sched_big_single_core_threshold = 100;
+unsigned int sysctl_sched_single_mode;
+unsigned int sysctl_sched_single_threshold = 100;
 #endif
 """
 if s.count(anchor) != 1:
@@ -118,7 +119,7 @@ bool sched_big_single_core_holds_cpu7(void)
 {
 	unsigned int capacity, threshold, frequency;
 
-	if (!READ_ONCE(sysctl_sched_big_single_core)) {
+	if (!READ_ONCE(sysctl_sched_single_mode)) {
 		WRITE_ONCE(sched_big_single_core_stage, 0);
 		return false;
 	}
@@ -130,7 +131,7 @@ bool sched_big_single_core_holds_cpu7(void)
 	capacity = capacity_of(6);
 	if (!capacity)
 		return true;
-	threshold = READ_ONCE(sysctl_sched_big_single_core_threshold);
+	threshold = READ_ONCE(sysctl_sched_single_threshold);
 	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold) {
 		/* Cached cpufreq policy value; no CPU hotplug or policy change. */
 		frequency = READ_ONCE(sched_big_single_core_freq_khz);
@@ -184,12 +185,14 @@ replace_once(
     "static int one_hundred = 100;\n",
     "static int one_hundred = 100;\n"
     "#ifdef CONFIG_MACH_MT6781\n"
-    "static int proc_sched_big_single_core_enable(struct ctl_table *table, int write,\n"
+    "static int proc_sched_single_mode(struct ctl_table *table, int write,\n"
     "\t\t\t\t\t     void __user *buffer, size_t *lenp, loff_t *ppos)\n"
     "{\n"
     "\tint ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);\n"
-    "\tif (!ret && write && !READ_ONCE(sysctl_sched_big_single_core))\n"
+    "\tif (!ret && write && !READ_ONCE(sysctl_sched_single_mode)) {\n"
     "\t\tsched_big_single_core_reset_stage();\n"
+    "\t\tsched_little_pair_reset_stage();\n"
+    "\t}\n"
     "\treturn ret;\n"
     "}\n"
     "#endif\n",
@@ -203,16 +206,16 @@ replace_once(
     "#ifdef CONFIG_MACH_MT6781\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_big_single_core\",\n"
-    "\t\t.data\t\t= &sysctl_sched_big_single_core,\n"
+    "\t\t.data\t\t= &sysctl_sched_single_mode,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_sched_big_single_core_enable,\n"
+    "\t\t.proc_handler\t= proc_sched_single_mode,\n"
     "\t\t.extra1\t\t= &zero,\n"
     "\t\t.extra2\t\t= &one,\n"
     "\t},\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_big_single_core_threshold\",\n"
-    "\t\t.data\t\t= &sysctl_sched_big_single_core_threshold,\n"
+    "\t\t.data\t\t= &sysctl_sched_single_threshold,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
     "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
