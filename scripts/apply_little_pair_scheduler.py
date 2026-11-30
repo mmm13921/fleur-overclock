@@ -85,14 +85,41 @@ static bool sched_little_pair_saturated(int first)
 	       sched_little_cpu_at_limit(first + 1);
 }
 
+static unsigned int sched_little_pair_stage;
+
+static void sched_little_pair_update_stage(void)
+{
+	unsigned int stage;
+
+	if (!READ_ONCE(sysctl_sched_little_pair)) {
+		WRITE_ONCE(sched_little_pair_stage, 0);
+		return;
+	}
+
+	stage = READ_ONCE(sched_little_pair_stage);
+	if (stage < 1 && sched_little_pair_saturated(0))
+		cmpxchg(&sched_little_pair_stage, 0, 1);
+
+	stage = READ_ONCE(sched_little_pair_stage);
+	if (stage >= 1 && stage < 2 && sched_little_pair_saturated(2))
+		cmpxchg(&sched_little_pair_stage, 1, 2);
+}
+
 bool sched_little_pair_holds_cpu(int cpu)
 {
-	if (!READ_ONCE(sysctl_sched_little_pair))
+	unsigned int stage;
+
+	if (!READ_ONCE(sysctl_sched_little_pair)) {
+		WRITE_ONCE(sched_little_pair_stage, 0);
 		return false;
+	}
+
+	sched_little_pair_update_stage();
+	stage = READ_ONCE(sched_little_pair_stage);
 	if (cpu == 2 || cpu == 3)
-		return !sched_little_pair_saturated(0);
+		return stage < 1;
 	if (cpu == 4 || cpu == 5)
-		return !sched_little_pair_saturated(2);
+		return stage < 2;
 	return false;
 }
 
