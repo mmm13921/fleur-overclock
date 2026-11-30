@@ -216,9 +216,11 @@ in_func("kernel/sched/hmp.c", "hmp_select_cpu",
         "\t\t\t\tcpu_isolated(curr))",
         "\t\tif (!cpu_online(curr) ||\n"
         "\t\t\t\t!cpumask_test_cpu(curr, tsk_cpus_allow) ||\n"
-        "\t\t\t\tcpu_isolated(curr) ||\n"
+        "\t\t\t\tcpu_isolated(curr)\n"
         "#ifdef CONFIG_MACH_MT6781\n"
-        "\t\t\t\tsched_little_pair_holds_cpu(curr))",
+        "\t\t\t\t|| sched_little_pair_holds_cpu(curr)\n"
+        "#endif\n"
+        "\t\t\t\t)",
         "LITTLE HMP destination filter")
 
 # Start with no destination: the original cpumask_any_and() can select a
