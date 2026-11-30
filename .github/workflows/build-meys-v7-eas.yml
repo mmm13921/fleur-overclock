@@ -12,6 +12,7 @@ on:
       - 'scripts/build_kernel.sh'
       - 'scripts/apply_scheduler_modes.py'
       - 'scripts/apply_big_single_core.py'
+      - 'docs/big-single-core-mode.md'
       - 'scripts/apply_hmp_mt6781.py'
       - 'scripts/apply_tunable_limits.py'
       - 'scripts/apply_modem_pm_compat.py'
