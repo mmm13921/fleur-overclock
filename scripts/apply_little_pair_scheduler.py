@@ -60,10 +60,12 @@ static bool sched_little_cpu_at_limit(int cpu)
 	return (u64)util * 100 >= (u64)capacity * threshold;
 }
 
-static bool sched_little_pair_saturated(int first)
+static bool sched_little_group_saturated(void)
 {
-	return sched_little_cpu_at_limit(first) &&
-	       sched_little_cpu_at_limit(first + 1);
+	/* All three first-stage LITTLE cores must independently reach threshold. */
+	return sched_little_cpu_at_limit(0) &&
+	       sched_little_cpu_at_limit(1) &&
+	       sched_little_cpu_at_limit(2);
 }
 
 static unsigned int sched_little_pair_stage;
@@ -75,55 +77,39 @@ void sched_little_pair_reset_stage(void)
 
 static void sched_little_pair_update_stage(void)
 {
-	unsigned int stage;
-
 	if (!READ_ONCE(sysctl_sched_little_pair)) {
 		WRITE_ONCE(sched_little_pair_stage, 0);
 		return;
 	}
 
-	stage = READ_ONCE(sched_little_pair_stage);
-	if (stage < 1 && sched_little_pair_saturated(0))
+	if (!READ_ONCE(sched_little_pair_stage) &&
+	    sched_little_group_saturated())
 		cmpxchg(&sched_little_pair_stage, 0, 1);
-
-	stage = READ_ONCE(sched_little_pair_stage);
-	if (stage >= 1 && stage < 2 && sched_little_pair_saturated(2))
-		cmpxchg(&sched_little_pair_stage, 1, 2);
 }
 
 bool sched_little_pair_holds_cpu(int cpu)
 {
-	unsigned int stage;
-
 	if (!READ_ONCE(sysctl_sched_little_pair)) {
 		WRITE_ONCE(sched_little_pair_stage, 0);
 		return false;
 	}
 
 	sched_little_pair_update_stage();
-	stage = READ_ONCE(sched_little_pair_stage);
-	if (cpu == 2 || cpu == 3)
-		return stage < 1;
-	if (cpu == 4 || cpu == 5)
-		return stage < 2;
-	return false;
+	return cpu >= 3 && cpu <= 5 &&
+	       !READ_ONCE(sched_little_pair_stage);
 }
 
 static int sched_little_pair_fallback_cpu(int cpu, struct task_struct *p)
 {
-	unsigned int stage = READ_ONCE(sched_little_pair_stage);
-	int first, candidate;
+	int candidate;
 
-	if (cpu == 2 || cpu == 3)
-		first = 0;
-	else if (cpu == 4 || cpu == 5)
-		first = stage >= 1 ? 2 : 0;
-	else
+	if (cpu < 3 || cpu > 5)
 		return -1;
 
-	for (candidate = first; candidate < first + 2; candidate++)
+	/* Prefer any active, affinity-allowed CPU that is already unlocked. */
+	for_each_cpu(candidate, &p->cpus_allowed)
 		if (cpu_active(candidate) &&
-		    cpumask_test_cpu(candidate, &p->cpus_allowed))
+		    !sched_little_pair_holds_cpu(candidate))
 			return candidate;
 	return -1;
 }
@@ -161,8 +147,7 @@ in_func("kernel/sched/fair.c", "can_migrate_task",
         "\tif (throttled_lb_pair(task_group(p), env->src_cpu, env->dst_cpu))",
         "#ifdef CONFIG_MACH_MT6781\n"
         "\t/* Only block a destination when this task can run on the preceding pair. */\n"
-        "\tif (sched_little_pair_holds_cpu(env->dst_cpu) &&\n"
-        "\t    sched_little_pair_fallback_cpu(env->dst_cpu, p) >= 0)\n"
+        "\tif (sched_little_pair_holds_cpu(env->dst_cpu))\n"
         "\t\treturn 0;\n"
         "#endif\n"
         "\tif (throttled_lb_pair(task_group(p), env->src_cpu, env->dst_cpu))",
@@ -262,20 +247,20 @@ in_func("kernel/sched/hmp.c", "hmp_select_cpu",
 
 report = """MEYS MT6781 LITTLE pair-by-pair scheduler gate
 target=Fleux V12 / Linux 4.19.325 / MT6781
-pair_order=CPU0-1 then CPU2-3 then CPU4-5
+group_order=CPU0-1-2 first, then CPU3-4-5
 enable=/proc/sys/kernel/sched_little_pair (0=disabled,1=enabled)
 threshold=/proc/sys/kernel/sched_little_pair_threshold
 threshold_range=0..100 percent
 default_enable=0
 default_threshold=100 percent
-release_rule=both cores in preceding pair independently reach the configured PELT load threshold; no frequency condition
+release_rule=CPU0, CPU1 and CPU2 must each independently reach the configured PELT load threshold; CPU3, CPU4 and CPU5 then unlock together
 cpu2_cpu3_gate=CPU0 and CPU1 both saturated
 cpu4_cpu5_gate=CPU2 and CPU3 both saturated
-paths=CFS wake/fork placement and fair migration destination gate; HMP selector, forced migration and idle-pull all reject CPUs still locked behind the preceding pair; once a pair unlocks, it may receive normal migration even while initially idle
+paths=CFS wake/fork placement, fair migration destination gate, HMP selector, forced migration and idle-pull reject locked destinations
 frequency_source=not used
 frequency_guard=none; escalation is based only on PELT load
-safety=offline predecessor treated as unavailable; affinity-constrained tasks may use gated CPUs
-migration_rule=do not globally reject zero-util destinations: that prevented newly unlocked pairs from receiving work; gate only CPUs whose stage has not yet been unlocked
+safety=offline first-stage CPU treated as unavailable; affinity remains authoritative if no other allowed eligible CPU exists
+migration_rule=locked CPUs are not ordinary migration destinations; cross-cluster migration remains available
 scope=ordinary CFS/HMP placement and migration; IRQs, RT/deadline and kernel threads are outside this migration gate
 hardware_validation=required
 result=PASS
