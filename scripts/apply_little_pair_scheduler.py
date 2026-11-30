@@ -41,6 +41,9 @@ def in_func(path, name, old, new, label):
 
 helper = r"""
 #ifdef CONFIG_MACH_MT6781
+unsigned int sysctl_sched_little_pair;
+unsigned int sysctl_sched_little_pair_threshold = 1014;
+
 /* A predecessor core is saturated only when BOTH its PELT load and
  * live frequency reach their thresholds. cpufreq values are in kHz. */
 static bool sched_little_cpu_at_limit(int cpu)
@@ -129,6 +132,12 @@ static int sched_little_pair_fallback_cpu(int cpu, struct task_struct *p)
 #endif
 
 """
+once("include/linux/sched/sysctl.h",
+     "extern unsigned int sysctl_sched_big_single_core_threshold;\n",
+     "extern unsigned int sysctl_sched_big_single_core_threshold;\n"
+     "extern unsigned int sysctl_sched_little_pair;\n"
+     "extern unsigned int sysctl_sched_little_pair_threshold;\n",
+     "LITTLE sysctl declarations")
 once("kernel/sched/fair.c",
      "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
      helper + "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
@@ -277,17 +286,6 @@ in_func("kernel/sched/hmp.c", "hmp_force_down_migration",
         "\t/* Migrate light task from big to LITTLE */",
         "LITTLE HMP zero-load down-migration source exclusion")
 
-in_func("kernel/sched/hmp.c", "hmp_active_load_balance_cpu_stop",
-        "\tint cpu = cpu_of(src_rq);",
-        "\tint cpu = cpu_of(src_rq);\n"
-        "#ifdef CONFIG_MACH_MT6781\n"
-        "\tif (READ_ONCE(sysctl_sched_little_pair) && !cpu_util(cpu)) {\n"
-        "\t\tlocal_irq_enable();\n"
-        "\t\treturn 0;\n"
-        "\t}\n"
-        "#endif",
-        "LITTLE HMP active-migration zero-load source guard")
-
 in_func("kernel/sched/hmp.c", "hmp_idle_pull",
         "\tif (!hmp_cpu_is_slowest(this_cpu))",
         "#ifdef CONFIG_MACH_MT6781\n"
@@ -310,11 +308,11 @@ default_threshold=1014 (approximately 99 percent)
 release_rule=both cores in preceding pair independently meet PELT threshold AND >=99 percent of live cpufreq policy maximum
 cpu2_cpu3_gate=CPU0 and CPU1 both saturated
 cpu4_cpu5_gate=CPU2 and CPU3 both saturated
-paths=CFS wake/fork placement; fair migration rejects zero-load source/destination; HMP selector rejects zero-load destinations; forced up/down and active migration reject zero-load sources; idle-pull rejects zero-load destinations
+paths=CFS wake/fork placement; fair migration rejects zero-load source/destination; HMP selector rejects zero-load destinations; forced up/down migration reject zero-load sources before queueing active migration; idle-pull rejects zero-load destinations
 frequency_source=cpufreq_quick_get and cpufreq_quick_get_max in kHz
 frequency_guard=99 percent of live policy maximum; no hard-coded big-core 2055 MHz value
 safety=offline predecessor treated as unavailable; unknown frequency fails closed; affinity-constrained tasks may use gated CPUs
-zero_load_rule=while enabled, no ordinary CFS/HMP migration may use cpu_util()==0 as source or destination; HMP active migration and idle-pull are guarded separately\nscope=ordinary CFS/HMP placement and migration; IRQs, RT/deadline and kernel threads are outside this migration gate
+zero_load_rule=while enabled, no ordinary CFS/HMP migration may use cpu_util()==0 as source or destination; HMP active migration source is checked before work is queued; cpu-stopper callback retains native IRQ/lock cleanup\nscope=ordinary CFS/HMP placement and migration; IRQs, RT/deadline and kernel threads are outside this migration gate
 hardware_validation=required
 result=PASS
 """
