@@ -84,7 +84,7 @@ bool sched_big_single_core_holds_cpu7(void)
 """
 replace_once(
     "kernel/sched/fair.c",
-    "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
+    "static inline int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
     helper + "int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
     "Big single-core utilization gate helper",
 )
