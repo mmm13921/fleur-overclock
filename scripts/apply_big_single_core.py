@@ -70,14 +70,31 @@ s = s.replace(anchor, state, 1)
 fair.write_text(s)
 
 helper = """#ifdef CONFIG_MACH_MT6781
+/* CPU7 is released once CPU6 reaches the threshold; keep it released
+ * until the mode is disabled to avoid CPU6/CPU7 migration oscillation. */
+static unsigned int sched_big_single_core_stage;
+
 bool sched_big_single_core_holds_cpu7(void)
 {
-	if (!READ_ONCE(sysctl_sched_big_single_core))
+	unsigned int capacity, threshold;
+
+	if (!READ_ONCE(sysctl_sched_big_single_core)) {
+		WRITE_ONCE(sched_big_single_core_stage, 0);
 		return false;
+	}
 	if (!cpu_active(6) || !cpu_active(7))
 		return false;
-	return cpu_util(6) * 100 <
-		capacity_of(6) * READ_ONCE(sysctl_sched_big_single_core_threshold);
+	if (READ_ONCE(sched_big_single_core_stage))
+		return false;
+
+	capacity = capacity_of(6);
+	if (!capacity)
+		return true;
+	threshold = READ_ONCE(sysctl_sched_big_single_core_threshold);
+	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold)
+		cmpxchg(&sched_big_single_core_stage, 0, 1);
+
+	return !READ_ONCE(sched_big_single_core_stage);
 }
 #endif
 
