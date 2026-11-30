@@ -6,16 +6,20 @@ Repository: https://github.com/mmm13921/fleur-overclock
 
 ## 1. Active stable baseline
 
-- Product name: **MEYS V7 LITTLE PAIR** for the current scheduler feature branch.
-- Device: Redmi Note 11S 4G, `fleur`, MediaTek MT6781 / Helio G96.
-- Source family: Fleux V12; kernel line 4.19.325.
-- Active device-confirmed scheduler baseline: **Build 132**, branch `little-pair-load`, source commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`.
-- GitHub Actions run: [46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078).
-- User explicitly confirmed Build 132 boots. This is the last device-confirmed checkpoint for the core-pair scheduler work.
-- **Latest implementation candidate:** Build 150, run [46358853561](https://github.com/mmm13921/fleur-overclock/actions/runs/46358853561), source commit `a1848b6846bb50beff3fa692be9a68bbf52d0514`. CI compile and AnyKernel3 packaging succeeded; user reported build success. Device boot/runtime validation has not yet been explicitly confirmed.
-- Build 150 replaces the old fixed LITTLE pairs and separate controls with progressive unordered LITTLE admission and one shared BIG/LITTLE mode/threshold. See [core-pair/README.md](../core-pair/README.md) and [Build 150 record](../core-pair/build-150-record.md).
-- Build 150 manifest metadata correction: commit [21740f3a6d85cc29dcba8d237c85aeff9b93defb](https://github.com/mmm13921/fleur-overclock/commit/21740f3a6d85cc29dcba8d237c85aeff9b93defb); follow-up Build 151 run [46360115940](https://github.com/mmm13921/fleur-overclock/actions/runs/46360115940) was in progress at the time of this update.
-- Do not promote Build 150 or Build 151 to the device-confirmed baseline until the user confirms boot and runtime behavior. Preserve Build 132 as the last confirmed rollback point.
+- Device-confirmed scheduler rollback point: **Build 132**, branch `little-pair-load`, commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`, Actions run [46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078). The user confirmed that this build boots.
+- Build 150 (run [46358853561](https://github.com/mmm13921/fleur-overclock/actions/runs/46358853561)) compiled and packaged, but the user reported incorrect LITTLE idle-core load and that BIG single-core mode did not operate. Do not treat Build 150 as acceptable.
+- **Latest corrective candidate: Build 156**, run [46362084329](https://github.com/mmm13921/fleur-overclock/actions/runs/46362084329), branch `little-pair-load`, head commit `f6b2362b006345fce5559fab00df05ba1ad761a7`. The workflow was pending at the time of this update; no artifact or device validation is claimed yet.
+- Corrective commits in the candidate:
+  - `11772c6`: busy-first LITTLE initial pair and HMP idle-pull guard for locked LITTLE/BIG CPUs; fallback chooses the most-loaded eligible CPU.
+  - `d057638`: replace one-shot cpufreq notifier cache with a live CPU6 frequency read.
+  - `0215ddc`: lower BIG release threshold from 2055000 to 2050000 kHz.
+  - `3bae107`: update embedded build manifest.
+  - `f6b2362`: document the reachable frequency ceiling.
+- **Confirmed BIG root cause in Fleux V12 source:** `drivers/misc/mediatek/base/power/cpufreq_v1/src/mach/mt6781/mtk_cpufreq_opp_table.h` defines the level-0 BIG maximum as `CPU_DVFS_FREQ0_L_6781T 2050000` kHz; the prior gate required 2055000 kHz, which is unreachable. The device level resolver initializes to `CPU_LEVEL_0` in `mtk_cpufreq_platform.c`. See [the Fleux V12 OPP table](https://gitlab.com/daliboss/fleux/-/blob/v12/drivers/misc/mediatek/base/power/cpufreq_v1/src/mach/mt6781/mtk_cpufreq_opp_table.h).
+- LITTLE's initial pair is now selected by highest normalized PELT utilization; one further CPU is admitted only after every admitted LITTLE CPU individually reaches the common threshold. HMP idle-pull is blocked on locked LITTLE CPUs and on CPU7 while BIG gate is closed. No CPU hotplug is intended.
+- Shared controls remain `/proc/sys/kernel/sched_single_mode` and `/proc/sys/kernel/sched_single_threshold`; both cluster gates are controlled together.
+- Do not promote Build 156 to the device-confirmed baseline until it compiles, packages, boots, and the user confirms the observed LITTLE and BIG behavior. Preserve Build 132 as rollback point.
+
 
 ## 2. Device and build environment
 
