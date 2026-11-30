@@ -49,6 +49,7 @@ replace_once(
     "#ifdef CONFIG_MACH_MT6781\n"
     "extern unsigned int sysctl_sched_big_single_core;\n"
     "extern unsigned int sysctl_sched_big_single_core_threshold;\n"
+    "void sched_big_single_core_reset_stage(void);\n"
     "#endif\n",
     "Big single-core sysctl declarations",
 )
@@ -73,6 +74,11 @@ helper = """#ifdef CONFIG_MACH_MT6781
 /* CPU7 is released once CPU6 reaches the threshold; keep it released
  * until the mode is disabled to avoid CPU6/CPU7 migration oscillation. */
 static unsigned int sched_big_single_core_stage;
+
+void sched_big_single_core_reset_stage(void)
+{
+	WRITE_ONCE(sched_big_single_core_stage, 0);
+}
 
 bool sched_big_single_core_holds_cpu7(void)
 {
@@ -139,7 +145,17 @@ replace_in_function(
 replace_once(
     "kernel/sysctl.c",
     "static int one_hundred = 100;\n",
-    "static int ninety_five = 95;\nstatic int one_hundred = 100;\n",
+    "static int one_hundred = 100;\n"
+    "#ifdef CONFIG_MACH_MT6781\n"
+    "static int proc_sched_big_single_core_enable(struct ctl_table *table, int write,\n"
+    "\t\t\t\t\t     void __user *buffer, size_t *lenp, loff_t *ppos)\n"
+    "{\n"
+    "\tint ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);\n"
+    "\tif (!ret && write && !READ_ONCE(sysctl_sched_big_single_core))\n"
+    "\t\tsched_big_single_core_reset_stage();\n"
+    "\treturn ret;\n"
+    "}\n"
+    "#endif\n",
     "Big single-core threshold bounds",
 )
 replace_once(
@@ -153,7 +169,7 @@ replace_once(
     "\t\t.data\t\t= &sysctl_sched_big_single_core,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
+    "\t\t.proc_handler\t= proc_sched_big_single_core_enable,\n"
     "\t\t.extra1\t\t= &zero,\n"
     "\t\t.extra2\t\t= &one,\n"
     "\t},\n"
@@ -163,7 +179,7 @@ replace_once(
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
     "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &ninety_five,\n"
+    "\t\t.extra1\t\t= &zero,\n"
     "\t\t.extra2\t\t= &one_hundred,\n"
     "\t},\n"
     "#endif\n"
@@ -180,7 +196,7 @@ second_big_cpu=7
 control_enable=/proc/sys/kernel/sched_big_single_core
 control_threshold=/proc/sys/kernel/sched_big_single_core_threshold
 enable_values=0:disabled,1:enabled
-threshold_range=95..100
+threshold_range=0..100
 default_enable=0
 default_threshold=100
 policy=CPU7 is excluded from ordinary CFS wake placement and fair load-balance destinations while CPU6 utilization is below the selected threshold.
