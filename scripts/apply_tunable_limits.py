@@ -125,7 +125,9 @@ static int sched_proc_doulongvec_minmax_minus_one(struct ctl_table *table, int w
 SCHED_PROTECTED = {
     # Boolean mode switches keep their intentional 0/1 bounds and custom reset handlers.
     "sched_big_single_core",
+    "sched_big_single_core_threshold",
     "sched_little_pair",
+    "sched_little_pair_threshold",
     "sched_child_runs_first",
     "sched_tunable_scaling",
     "sched_schedstats",
