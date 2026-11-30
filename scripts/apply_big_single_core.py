@@ -63,25 +63,20 @@ state = """const struct sched_class fair_sched_class;
 /* CPU6 is the first MT6781 big core; CPU7 is held back until CPU6 saturates. */
 unsigned int sysctl_sched_big_single_core;
 unsigned int sysctl_sched_big_single_core_threshold = 100;
-
-static inline bool meys_big_single_core_holds_cpu7(void)
-{
-	if (!READ_ONCE(sysctl_sched_big_single_core))
-		return false;
-
-	/* Fail open if either big CPU is unavailable. */
-	if (!cpu_active(6) || !cpu_active(7))
-		return false;
-
-	return cpu_util(6) * 100 <
-		capacity_of(6) * READ_ONCE(sysctl_sched_big_single_core_threshold);
-}
 #endif
 """
 if s.count(anchor) != 1:
     raise SystemExit("fair.c: fair sched class declaration anchor changed")
 s = s.replace(anchor, state, 1)
 fair.write_text(s)
+
+const helper = "#ifdef CONFIG_MACH_MT6781\nstatic inline bool meys_big_single_core_holds_cpu7(void)\n{\n\tif (!READ_ONCE(sysctl_sched_big_single_core))\n\t\treturn false;\n\tif (!cpu_active(6) || !cpu_active(7))\n\t\treturn false;\n\treturn cpu_util(6) * 100 <\n\t\tcapacity_of(6) * READ_ONCE(sysctl_sched_big_single_core_threshold);\n}\n#endif\n\n";
+replace_once(
+    "kernel/sched/fair.c",
+    "int\\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
+    helper + "int\\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
+    "Big single-core utilization gate helper",
+);
 
 replace_in_function(
     "kernel/sched/fair.c",
