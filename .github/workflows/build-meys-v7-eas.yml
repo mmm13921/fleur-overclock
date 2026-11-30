@@ -1,5 +1,5 @@
 name: MEYS V7.2 CPU Kernel
-run-name: MEYS V7.2 Build #${{ github.run_number }}
+run-name: 'MEYS V7.2 Build #${{ github.run_number }}'
 on:
   push:
     branches:
@@ -26,7 +26,7 @@ on:
       - 'scripts/apply_eevdf_legacy_cleanup.py'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: meys-v7-eas-${{ github.ref }}
   cancel-in-progress: true
@@ -84,28 +84,10 @@ jobs:
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
-      - name: Publish MEYS V7.2 release
-        if: contains(github.event.head_commit.message, '[release-v7.2]')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -Eeuo pipefail
-          gh release create meys-v7.2 artifacts/MEYS-V7.2-AnyKernel3.zip artifacts/MEYS-V7.2-AnyKernel3.zip.sha256 \
-            --title "MEYS V7.2" \
-            --notes "MEYS V7.2 for Redmi Note 11S 4G / fleur / MediaTek MT6781.
-
-Based on the user-boot-confirmed Build 158 (no-core-gating).
-BIG Single-Core and LITTLE Pair scheduler gating implementations are removed.
-Other Build 158 baseline layers are retained.
-
-Source commit: $GITHUB_SHA
-Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
-
-CI build success does not replace device boot validation."
       - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))) }}
+          name: ${{ github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))) }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
