@@ -19,7 +19,7 @@
 - Artifact ID: `15348934080`
 - Artifact SHA-256: `47e608c1901f4547cdd85dccd8b00a92b1a92e027d71f33fb906e7761ab23288`
 - Device boot/runtime: **not yet explicitly confirmed**.
-- Scheduler behavior: shared `sched_single_mode` and `sched_single_threshold`; LITTLE begins with any two active cores, then admits one additional core each time every admitted LITTLE core individually reaches threshold; no fixed CPU-number order; unlock is sticky. BIG CPU7 remains gated until CPU6 reaches the shared threshold and 2055 MHz.
+- Scheduler behavior: shared `sched_single_mode` and `sched_single_threshold`; LITTLE begins with any two active cores, then admits one additional core each time every admitted LITTLE core individually reaches threshold; no fixed CPU-number order; unlock is sticky. BIG CPU7 remains gated until CPU6 reaches the shared threshold and 2050 MHz.
 - Manifest correction commit: `21740f3a6d85cc29dcba8d237c85aeff9b93defb`; follow-up Build 151 run [46360115940](https://github.com/mmm13921/fleur-overclock/actions/runs/46360115940) is rebuilding so the embedded manifest matches the implementation.
 
 Do not mark Build 150/151 stable until the user confirms the new kernel boots and the scheduler behavior is correct. Keep Build 132 as the device-confirmed rollback point.
