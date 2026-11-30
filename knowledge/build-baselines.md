@@ -11,18 +11,16 @@
 - GitHub Actions: [run 46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078)
 - Device status: **user confirmed boot**. This remains the last confirmed scheduler-feature baseline.
 
-## Latest experimental candidate
+## Latest corrective candidate
 
-- Build 150, run [46358853561](https://github.com/mmm13921/fleur-overclock/actions/runs/46358853561)
-- Source commit: `a1848b6846bb50beff3fa692be9a68bbf52d0514`
-- CI compile and AnyKernel3 packaging: **success**
-- Artifact ID: `15348934080`
-- Artifact SHA-256: `47e608c1901f4547cdd85dccd8b00a92b1a92e027d71f33fb906e7761ab23288`
-- Device boot/runtime: **not yet explicitly confirmed**.
-- Scheduler behavior: shared `sched_single_mode` and `sched_single_threshold`; LITTLE begins with any two active cores, then admits one additional core each time every admitted LITTLE core individually reaches threshold; no fixed CPU-number order; unlock is sticky. BIG CPU7 remains gated until CPU6 reaches the shared threshold and 2050 MHz.
-- Manifest correction commit: `21740f3a6d85cc29dcba8d237c85aeff9b93defb`; follow-up Build 151 run [46360115940](https://github.com/mmm13921/fleur-overclock/actions/runs/46360115940) is rebuilding so the embedded manifest matches the implementation.
+- Build 156, run [46362084329](https://github.com/mmm13921/fleur-overclock/actions/runs/46362084329)
+- Branch: `little-pair-load`; head commit: `f6b2362b006345fce5559fab00df05ba1ad761a7`
+- Status at documentation update: workflow pending; no build artifact claimed.
+- Includes busy-first LITTLE initial selection, locked-core HMP idle-pull guard, highest-load eligible fallback, live CPU6 frequency sampling, and corrected BIG release threshold 2050000 kHz.
+- BIG root cause: Fleux V12 MT6781 level-0 BIG OPP max is 2050000 kHz, while prior gate required 2055000 kHz. The prior frequency condition could never be met.
+- Device boot/runtime: **not validated**.
 
-Do not mark Build 150/151 stable until the user confirms the new kernel boots and the scheduler behavior is correct. Keep Build 132 as the device-confirmed rollback point.
+Build 150 (run [46358853561](https://github.com/mmm13921/fleur-overclock/actions/runs/46358853561)) compiled and packaged but user-reported scheduler behavior was incorrect; it is superseded, not a stable baseline. Build 132 remains the last device-confirmed rollback point. Do not mark Build 156 stable until CI succeeds and the user confirms boot and behavior.
 
 ## Historical reference points
 
