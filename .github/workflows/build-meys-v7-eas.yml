@@ -1,5 +1,5 @@
-name: MEYS V7 CPU Kernel
-run-name: MEYS V7 Build #${{ github.run_number }}
+name: MEYS V7.2 CPU Kernel
+run-name: MEYS V7.2 Build #${{ github.run_number }}
 on:
   push:
     branches:
@@ -26,7 +26,7 @@ on:
       - 'scripts/apply_eevdf_legacy_cleanup.py'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: meys-v7-eas-${{ github.ref }}
   cancel-in-progress: true
@@ -38,7 +38,7 @@ jobs:
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: ${{ github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))) }}
+      BUILD_LABEL: ${{ github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))) }}
     steps:
       - name: Check out requested EAS / MDM branch
         uses: actions/checkout@v4
@@ -77,14 +77,32 @@ jobs:
           cp README.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md "$AK_DIR/"
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt "$AK_DIR/"
-          if [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
+          if [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt 
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
-      - name: Upload MEYS V7 build
+      - name: Publish MEYS V7.2 release
+        if: contains(github.event.head_commit.message, '[release-v7.2]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release create meys-v7.2 artifacts/MEYS-V7.2-AnyKernel3.zip artifacts/MEYS-V7.2-AnyKernel3.zip.sha256 \
+            --title "MEYS V7.2" \
+            --notes "MEYS V7.2 for Redmi Note 11S 4G / fleur / MediaTek MT6781.
+
+Based on the user-boot-confirmed Build 158 (no-core-gating).
+BIG Single-Core and LITTLE Pair scheduler gating implementations are removed.
+Other Build 158 baseline layers are retained.
+
+Source commit: $GITHUB_SHA
+Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+CI build success does not replace device boot validation."
+      - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))) }}
