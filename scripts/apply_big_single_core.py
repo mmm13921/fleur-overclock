@@ -56,6 +56,9 @@ replace_once(
 
 fair = root / "kernel/sched/fair.c"
 s = fair.read_text()
+if "#include <linux/cpufreq.h>" not in s:
+    s = "#include <linux/cpufreq.h>\n" + s
+    fair.write_text(s)
 anchor = "const struct sched_class fair_sched_class;\n"
 state = """const struct sched_class fair_sched_class;
 
@@ -82,7 +85,7 @@ void sched_big_single_core_reset_stage(void)
 
 bool sched_big_single_core_holds_cpu7(void)
 {
-	unsigned int capacity, threshold;
+	unsigned int capacity, threshold, frequency;
 
 	if (!READ_ONCE(sysctl_sched_big_single_core)) {
 		WRITE_ONCE(sched_big_single_core_stage, 0);
@@ -97,8 +100,12 @@ bool sched_big_single_core_holds_cpu7(void)
 	if (!capacity)
 		return true;
 	threshold = READ_ONCE(sysctl_sched_big_single_core_threshold);
-	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold)
-		cmpxchg(&sched_big_single_core_stage, 0, 1);
+	if ((u64)cpu_util(6) * 100 >= (u64)capacity * threshold) {
+		/* Cached cpufreq policy value; no CPU hotplug or policy change. */
+		frequency = cpufreq_quick_get(6);
+		if (frequency >= 2055000)
+			cmpxchg(&sched_big_single_core_stage, 0, 1);
+	}
 
 	return !READ_ONCE(sched_big_single_core_stage);
 }
@@ -134,8 +141,7 @@ replace_in_function(
     "\tif (throttled_lb_pair(task_group(p), env->src_cpu, env->dst_cpu))",
     "#ifdef CONFIG_MACH_MT6781\n"
     "\t/* Do not pull ordinary CFS tasks onto CPU7 before CPU6 is saturated. */\n"
-    "\tif (env->dst_cpu == 7 && sched_big_single_core_holds_cpu7() &&\n"
-    "\t    cpumask_test_cpu(6, &p->cpus_allowed))\n"
+    "\tif (env->dst_cpu == 7 && sched_big_single_core_holds_cpu7())\n"
     "\t\treturn 0;\n"
     "#endif\n"
     "\tif (throttled_lb_pair(task_group(p), env->src_cpu, env->dst_cpu))",
@@ -199,9 +205,9 @@ enable_values=0:disabled,1:enabled
 threshold_range=0..100
 default_enable=0
 default_threshold=100
-policy=CPU7 is excluded from ordinary CFS wake placement and fair load-balance destinations while CPU6 utilization is below the selected threshold.
-release=CPU7 becomes eligible when CPU6 utilization reaches the selected threshold.
-safety=fail-open if CPU6 or CPU7 is inactive; tasks whose affinity excludes CPU6 are not blocked from CPU7.
+policy=CPU7 is excluded from ordinary CFS/HMP placement and migration destinations until CPU6 PELT reaches the configured threshold AND cpufreq_quick_get(6) reports at least 2055000 kHz (2055 MHz).
+release=one-way stage latch; CPU7 stays eligible until the mode is disabled.\nthreshold=runtime-adjustable 0..100 percent; zero satisfies utilization immediately but 2055 MHz remains mandatory.
+safety=fail-open if CPU6 or CPU7 is inactive; affinity masks remain authoritative if no other eligible CPU exists.
 scope=CFS task placement and fair load balancing; IRQs and kernel threads are not guaranteed to remain off CPU7.
 hardware_validation=required
 result=PASS
