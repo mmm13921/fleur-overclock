@@ -213,6 +213,32 @@ in_func("kernel/sched/hmp.c", "hmp_select_cpu",
         "\t\t\t\tsched_little_pair_holds_cpu(curr))",
         "LITTLE HMP destination filter")
 
+# Start with no destination: the original cpumask_any_and() can select a
+# gated CPU and keep its load as the baseline after the loop skips it.
+in_func("kernel/sched/hmp.c", "hmp_select_cpu",
+        "\\ttarget = cpumask_any_and(&srcp, tsk_cpus_allow);\\n"
+        "\\tif (target >= num_possible_cpus())\\n"
+        "\\t\\tgoto out;",
+        "\\ttarget = num_possible_cpus();\\n"
+        "\\ttarget_wload = ~0UL;",
+        "LITTLE HMP target initialization")
+in_func("kernel/sched/hmp.c", "hmp_select_cpu",
+        "\\ttarget_wload = hmp_inc(cfs_load(target));\\n"
+        "\\ttarget_wload *= rq_length(target);\\n",
+        "",
+        "LITTLE HMP remove ungated initial load")
+in_func("kernel/sched/hmp.c", "hmp_select_cpu",
+        "\\t\\t/* For global load balancing, unstable CPU will be bypassed */",
+        "\\t\\tif (target >= num_possible_cpus()) {\\n"
+        "\\t\\t\\ttarget = curr;\\n"
+        "\\t\\t\\ttarget_wload = hmp_inc(cfs_load(curr));\\n"
+        "\\t\\t\\ttarget_wload *= rq_length(curr);\\n"
+        "\\t\\t\\tcontinue;\\n"
+        "\\t\\t}\\n"
+        "\\t\\t/* For global load balancing, unstable CPU will be bypassed */",
+        "LITTLE HMP first eligible target")
+
+
 report = """MEYS MT6781 LITTLE pair-by-pair scheduler gate
 target=Fleux V12 / Linux 4.19.325 / MT6781
 pair_order=CPU0-1 then CPU2-3 then CPU4-5
@@ -224,7 +250,7 @@ default_threshold=1014 (approximately 99 percent)
 release_rule=both cores in preceding pair independently meet PELT threshold AND >=99 percent of live cpufreq policy maximum
 cpu2_cpu3_gate=CPU0 and CPU1 both saturated
 cpu4_cpu5_gate=CPU2 and CPU3 both saturated
-paths=CFS wake/fork placement, fair load-balance destinations, HMP idle-pull
+paths=CFS wake/fork placement, fair load-balance destinations, HMP central destination selection, periodic/forced migration and idle-pull
 frequency_source=cpufreq_quick_get and cpufreq_quick_get_max in kHz
 frequency_guard=99 percent of live policy maximum; no hard-coded big-core 2055 MHz value
 safety=offline predecessor treated as unavailable; unknown frequency fails closed; affinity-constrained tasks may use gated CPUs
