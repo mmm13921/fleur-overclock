@@ -6,6 +6,8 @@ This experimental scheduler mode stages ordinary CFS work across the three LITTL
 2. CPU2-CPU3 become eligible only after **both** CPU0 and CPU1 independently reach the configured PELT utilization threshold and at least 99% of the live LITTLE cpufreq policy maximum.
 3. CPU4-CPU5 become eligible only after **both** CPU2 and CPU3 meet the same two conditions.
 
+Escalation is latched: after a pair is unlocked, it stays eligible even if the earlier pair's load falls as work spreads out. Disabling the mode resets the stage to CPU0-CPU1; re-enable it to start a fresh sequence.
+
 The threshold is a normalized value from 0 to 1024. A value of 1024 represents 100%; the default is 1014 (approximately 99%). Frequency is checked against the live policy maximum through the Linux 4.19 cpufreq quick-query API; no big-core frequency such as 2055 MHz is hard-coded into the LITTLE policy.
 
 Runtime controls:
