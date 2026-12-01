@@ -1,5 +1,5 @@
 name: MEYS V7.2 CPU Kernel
-run-name: MEYS V7.2 Build #${{ github.run_number }}
+run-name: MEYS V7.2 Build #${{ github.run_number }} (MDM diagnostic)
 on:
   push:
     branches:
