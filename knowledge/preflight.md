@@ -103,3 +103,14 @@
 ## وضعیت ref upstream در 2026-11-24
 
 بررسی مستقیم GitLab پروژهٔ رسمی `daliboss/fleux` نشان داد آخرین tag منتشرشده `v11` با commit `e2d900276a445fc9e31592c80df89a6f5e24175d` است و branch پیش‌فرض `lineage-24.0` نیز به همان commit اشاره می‌کند. tag یا branch قابل مشاهده‌ای با نام `v12` وجود ندارد. بنابراین workflowهایی که `SOURCE_REF: v11` دارند، V12 محسوب نمی‌شوند. تا وقتی ref واقعی V12 در upstream قابل resolve نباشد، آن را جعل نکن و بدون تأیید کاربر به V11 downgrade نکن.
+
+
+## V7.3 release checks — 2026-12-02
+- Confirm run 46765745472 and head SHA `f6e4a834310f2dd0f7a9164b3f3aa50246b57cdf` on `fs-4.14-port`.
+- Verify manifest kernel string `4.19.325-MEYS-V7.3`, source pin `6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9`, and profile.
+- Inspect generated audits; declared patches are not equivalent to passing audits.
+- Verify AnyKernel3 ZIP integrity and checksum.
+- Inspect actual artifact for the Capacity monitor; record exact filename, source, fields, invocation and ZIP inclusion. Do not invent a path or assume it is included.
+- Confirm GitHub Release `meys-v7.3` contains ZIP and SHA-256.
+- Keep compile/package/release/boot/runtime/modem/storage results separate. Promote only after explicit user boot/behavior confirmation.
+- Preserve the V7.3 kernel name for subsequent builds unless the user changes it.

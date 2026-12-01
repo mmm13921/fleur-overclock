@@ -1,3 +1,30 @@
+# CURRENT PROJECT STATE — 2026-12-02
+
+> This dated section supersedes stale candidate-status statements below. Historical reports remain historical.
+
+## Active V7.3 candidate
+- Branch: `fs-4.14-port`; run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472), workflow run #175.
+- Commit: `f6e4a834310f2dd0f7a9164b3f3aa50246b57cdf`.
+- Profile: `meys-v12-build62-walt-full-mt6781`; label `MEYS-V7.3`; intended kernel string `4.19.325-MEYS-V7.3`.
+- Fleux V12 pinned source commit: `6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9`; Android Clang r563880c.
+- Last checked: build step still running at kernel compilation; setup/dependencies/toolchain passed; packaging/release/upload pending; no artifact returned.
+- Full evidence and release gates: [V7.3 run record](builds/MEYS-V7.3-run-46765745472.md).
+
+## Evidence boundaries and baseline
+- V7.3 remains experimental. No V7.3 boot, runtime, modem recovery, storage migration or Capacity-monitor validation is established.
+- Last documented device-confirmed scheduler rollback point: Build 132, branch `little-pair-load`, run [46352247078](https://github.com/mmm13921/fleur-overclock/actions/runs/46352247078), commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`.
+- Build 150 compiled/packaged but user reported incorrect LITTLE idle-load behavior and BIG single-core mode failure; do not promote it.
+- Keep core-pair experiments separate from V7.3 FS/modem/stability work. Do not replace the known rollback point without explicit boot confirmation.
+- Capacity monitor was requested; exact filename, fields and ZIP inclusion are pending artifact inspection.
+
+## V7.3 pipeline inventory (not runtime proof)
+Additive FS 4.14.186 missing-file import; official Fleur 4.19.191 mount compatibility; F2FS Project ID/quota; FUSE passthrough coherency; HMP/EAS/Hybrid; Fleur-native HMP/WALT; WALT controls/governor; EEVDF layer 1 and legacy cleanup; Conservative/Ondemand with schedutil default; runtime capacity-margin interface (stock default 1280; audit pending); Mali-G57 GPU governor/top OPP 1003 MHz; DPMAIF/CLDMA PM guards; cgroup v2/cpuset helpers. This inventory describes the pipeline, not proof that the final kernel boots or each interface works.
+
+## Naming
+Keep `BUILD_LABEL=MEYS-V7.3` and intended kernel string `4.19.325-MEYS-V7.3` for subsequent builds on the V7.3 workflow path unless the user explicitly changes the version.
+
+---
+
 # MEYS V7 — authoritative project state
 Updated: 2026-11-30
 Repository: https://github.com/mmm13921/fleur-overclock

@@ -69,3 +69,11 @@
 - قابلیت جدید: `/proc/sys/kernel/sched_capacity_margin` با default=1280 و range=0..4096. HMP guard با `HMP_CAPACITY_MARGIN=1280` مستقل است؛ schedutil capacity/frequency reads در audit برابر صفر است.
 - اصلاح callback ABI برای `sched_base_slice` و sentinelهای `-1` همچنان بخشی از دانش لازم‌الاجراست؛ run #99 اکنون checkpoint تاریخی است.
 - تمام جزئیات به‌روز دستگاه، scheduler، WALT، HMP/EAS، governors، cgroups، modem، filesystem، GPU، RAM OC، خطاهای patcher و تست‌های باز در [current-state.md](current-state.md) ثبت شده است. این سند مرجع خلاصهٔ جاری است و سوابق تاریخی قبلی را حذف نمی‌کند.
+
+
+## 2026-12-02 — V7.3 candidate tracking
+- Run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472), branch `fs-4.14-port`, commit `f6e4a834310f2dd0f7a9164b3f3aa50246b57cdf`.
+- Profile `meys-v12-build62-walt-full-mt6781`, label `MEYS-V7.3`, intended kernel string `4.19.325-MEYS-V7.3`.
+- Last checked: compile in progress; packaging/release/artifact pending. No boot/runtime claim.
+- Capacity monitor requested; exact path/behavior and ZIP inclusion await artifact inspection.
+- Keep V7.3 FS/modem work separate from core-pair experiments; do not promote without explicit device confirmation.

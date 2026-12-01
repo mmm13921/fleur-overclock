@@ -1,3 +1,16 @@
+# Build baseline update — 2026-12-02
+
+## V7.3 experimental candidate (not promoted)
+- Run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472), #175; branch `fs-4.14-port`; commit `f6e4a834310f2dd0f7a9164b3f3aa50246b57cdf`.
+- Profile `meys-v12-build62-walt-full-mt6781`; label `MEYS-V7.3`; intended kernel string `4.19.325-MEYS-V7.3`.
+- Fleux V12 pinned to `6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9`; Clang r563880c.
+- Last checked: kernel compile in progress; no artifact, ZIP, release or boot evidence.
+- Capacity monitor requested; exact implementation and packaging await artifact inspection.
+- Does not replace last documented device-confirmed scheduler baseline Build 132 (run 46352247078, commit `92eaeb7c26f7015d21bbfcdc6dad46175a9df1da`).
+- Details: [V7.3 run record](builds/MEYS-V7.3-run-46765745472.md).
+
+---
+
 # Build baselines و سوابق انتشار
 
 ## مرجع فعال — 2026-11-30

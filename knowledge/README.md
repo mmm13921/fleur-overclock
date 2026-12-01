@@ -1,3 +1,9 @@
+# وضعیت جاری دانش پروژه — 2026-12-02
+
+نامزد فعلی MEYS V7.3: run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472)، شاخه `fs-4.14-port`، commit `f6e4a834310f2dd0f7a9164b3f3aa50246b57cdf`. آخرین بررسی: کامپایل در حال اجرا؛ artifact/release/boot تأیید نشده. Capacity monitor درخواست شده اما محتویات خروجی باید پس از اتمام run بررسی شود. baseline بوت‌تأییدشده Build 132 جدا حفظ می‌شود. گزارش: [V7.3 run record](builds/MEYS-V7.3-run-46765745472.md) و [وضعیت جامع](current-state.md).
+
+---
+
 # Kernel Project Knowledge Base
 
 این پوشه مرجع مرکزی و دائمی دانش پروژه MEYS VX برای Redmi Note 11S 4G / fleur است. تاریخچه از شروع پروژه، تصمیم‌ها، baselineها، patchها، باگ‌های مودم و دیتای برنامه‌ها، HMP/EAS، EEVDF، فایل‌سیستم، DTB، عملکرد و تمام خطاهای شناخته‌شده باید اینجا نگهداری شود.
