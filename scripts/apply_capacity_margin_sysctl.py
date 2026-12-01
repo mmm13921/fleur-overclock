@@ -123,7 +123,7 @@ sysctl_path.write_text(sysctl)
 hmp_path = one_file("kernel/sched/hmp.c")
 hmp = hmp_path.read_text()
 macro_re = re.compile(
-    r"(?m)^(?P<prefix>[ \\t]*#define[ \\t]+HMP_CAPACITY_MARGIN[ \\t]+)1280(?P<suffix>[ \\t]*)$"
+    r"(?m)^(?P<prefix>[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+)1280(?P<suffix>[ \t]*)$"
 )
 hmp, hmp_macro_count = macro_re.subn(
     lambda m: m.group("prefix") + "READ_ONCE(capacity_margin)" + m.group("suffix"),
@@ -143,7 +143,7 @@ if "extern unsigned int capacity_margin;" not in hmp:
         raise SystemExit("HMP include anchor missing or ambiguous; cannot declare shared capacity margin")
     hmp = hmp.replace(
         include_anchor,
-        include_anchor + "\\nextern unsigned int capacity_margin;",
+        include_anchor + "\nextern unsigned int capacity_margin;",
         1,
     )
 hmp_path.write_text(hmp)
