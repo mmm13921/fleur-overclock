@@ -307,6 +307,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   fi
   echo "fs_414_port=Fleur Xiaomi 4.14.186 reference; additive import of missing filesystem files only; existing 4.19 VFS/F2FS/ext4 files preserved"
   echo "fs_414_audit=fs-414-port-audit.txt"
+  echo "fs_414_reference=MiCode fleur-s-oss 4.14.186"
   echo "f2fs_projectid=unmodified Xiaomi sea-t-oss 4.19.191 native F2FS project-ID implementation"
   echo "f2fs_project_quota=real quota transfer and inode persistence; requires on-disk EXTRA_ATTR and PRJQUOTA"
   echo "android13_mediaprovider_bridge=not built or included in this kernel-only stability test"
