@@ -117,15 +117,42 @@ insert_at = comma_pos + 1
 sysctl = sysctl[:insert_at] + capacity_entry + sysctl[insert_at:]
 sysctl_path.write_text(sysctl)
 
-# HMP's native migration guard is intentionally independent.
+# HMP and EAS must consume the same live sysctl value. Previously HMP
+# retained a compile-time 1280 constant, making the parameter ineffective
+# whenever native HMP placement handled the task-fit/migration decision.
 hmp_path = one_file("kernel/sched/hmp.c")
 hmp = hmp_path.read_text()
-if not re.search(r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$", hmp):
-    raise SystemExit("native HMP capacity guard changed; expected independent HMP_CAPACITY_MARGIN=1280")
+macro_re = re.compile(
+    r"(?m)^(?P<prefix>[ \\t]*#define[ \\t]+HMP_CAPACITY_MARGIN[ \\t]+)1280(?P<suffix>[ \\t]*)$"
+)
+hmp, hmp_macro_count = macro_re.subn(
+    lambda m: m.group("prefix") + "READ_ONCE(capacity_margin)" + m.group("suffix"),
+    hmp,
+)
+if hmp_macro_count != 1:
+    raise SystemExit(
+        "expected exactly one native HMP_CAPACITY_MARGIN=1280 definition, "
+        f"found {hmp_macro_count}"
+    )
+
+# fair.c owns the shared variable. HMP reads it with READ_ONCE, so live sysctl
+# updates are visible without depending on cpufreq governor callbacks.
+if "extern unsigned int capacity_margin;" not in hmp:
+    include_anchor = '#include "hmp.h"'
+    if hmp.count(include_anchor) != 1:
+        raise SystemExit("HMP include anchor missing or ambiguous; cannot declare shared capacity margin")
+    hmp = hmp.replace(
+        include_anchor,
+        include_anchor + "\\nextern unsigned int capacity_margin;",
+        1,
+    )
+hmp_path.write_text(hmp)
 
 # Structural readback checks.
 if "READ_ONCE(capacity_margin)" not in fair_path.read_text():
-    raise SystemExit("runtime fits_capacity readback audit failed")
+    raise SystemExit("runtime EAS fits_capacity readback audit failed")
+if "HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_path.read_text():
+    raise SystemExit("runtime HMP capacity margin readback audit failed")
 final_sysctl = sysctl_path.read_text()
 if not re.search(r'\.procname\s*=\s*"sched_capacity_margin"', final_sysctl):
     raise SystemExit("sysctl registration audit failed")
@@ -147,7 +174,8 @@ audit.write_text("\n".join([
     "stock_1280=25_percent_headroom",
     "runtime_read=READ_ONCE",
     f"schedutil_capacity_frequency_reads={schedutil_hits}",
-    "hmp_guard=independent;HMP_CAPACITY_MARGIN=1280",
-    "semantics=live EAS and MTK fits_capacity margin; HMP native migration guard is intentionally not coupled",
+    "hmp_guard=live;HMP_CAPACITY_MARGIN=READ_ONCE(capacity_margin)",
+    "governor_independent=EAS and HMP placement paths read the same live sysctl; no cpufreq governor callback required",
+    "semantics=live EAS fits_capacity and native HMP migration guard share one runtime margin",
 ]) + "\n")
 print(audit.read_text(), end="")
