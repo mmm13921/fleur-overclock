@@ -1,3 +1,7 @@
+> **وضعیت 2026-12-02:** این پوشه آرشیو تاریخی/مرجعی است، نه پیکربندی فعال V7.3. نامزد V7.3 روی شاخه `fs-4.14-port` و run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472) است؛ آخرین وضعیت بررسی‌شده کامپایل در حال اجرا و فاقد artifact/تأیید بوت بود. این محتوا را بدون audit به build جاری اعمال نکن. مرجع جاری: [knowledge/current-state.md](../knowledge/current-state.md).
+
+---
+
 # EEVDF Linux 6.18 backport archive
 
 This directory is the consolidated, source-controlled archive of the MEYS EEVDF Linux 6.18 backport work.

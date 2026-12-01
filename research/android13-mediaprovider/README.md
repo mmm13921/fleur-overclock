@@ -1,3 +1,7 @@
+> **وضعیت 2026-12-02:** این پوشه تحقیق آرشیوی است و به‌تنهایی فعال بودن کد آن در V7.3 را ثابت نمی‌کند. نامزد V7.3 در run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472) هنوز در مرحله کامپایل بود. برای وضعیت واقعی اعمال patchها، manifest و audit نهایی را بررسی کن. مرجع جاری: [knowledge/current-state.md](../../knowledge/current-state.md).
+
+---
+
 # Android 13 MediaProvider FUSE Project-ID bridge
 
 This source change targets the exact AOSP Android 13 branch:

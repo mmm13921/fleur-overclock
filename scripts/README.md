@@ -1,3 +1,7 @@
+> **وضعیت پروژه 2026-12-02:** نامزد جاری MEYS V7.3 روی شاخه `fs-4.14-port`، run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472)، commit `f6e4a834` است؛ کامپایل هنوز تأیید نهایی نشده و artifact/boot موجود نیست. این پوشه را با فهرست patchهای فعال build یکی فرض نکن؛ manifest و audit را ملاک قرار بده. مرجع: [knowledge/current-state.md](../knowledge/current-state.md).
+
+---
+
 # Scripts
 
 Active scripts used by build workflows and manual validation live here.
