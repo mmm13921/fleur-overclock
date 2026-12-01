@@ -1,3 +1,7 @@
+> **وضعیت جاری — 2026-12-02:** نامزد V7.3، run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472) روی `fs-4.14-port`، آخرین بار در مرحله کامپایل بود؛ هنوز تأیید بوت یا رفع قطعی باگ مودم/دیتا وجود ندارد. گارد DPMAIF/CLDMA فقط workaround آزمایشی است. سوابق این فایل را به‌عنوان مسئله باز نگه دار؛ اجرای CI دلیل رفع باگ نیست. [گزارش V7.3](../knowledge/builds/MEYS-V7.3-run-46765745472.md).
+
+---
+
 # Debug archive — Meys V2 and Fleux V12
 Device: Redmi Note 11S 4G (fleur, MT6781), Fleux V12 / Linux 4.19.325
 Reference baseline: Meys V2 release, tag `meys-v2`, commit `ff630a656fdd2d5fb39c8c68da3f07b194d49c87`.

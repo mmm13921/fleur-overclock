@@ -1,3 +1,7 @@
+> **Track separation — 2026-12-02:** این پوشه تاریخچه مستقل Core-pair/LITTLE-BIG است. نامزد V7.3 روی شاخه `fs-4.14-port` و run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472) مربوط به مسیر FS/modem/stability است و نتیجه تست Core-pair محسوب نمی‌شود. آخرین baseline بوت‌تأییدشده مستند در این مسیر Build 132 است؛ candidateهای بعدی تا تأیید بوت/رفتار توسط کاربر آزمایشی می‌مانند. [وضعیت جامع](../knowledge/current-state.md).
+
+---
+
 # Core Pair Scheduler — MEYS / MT6781
 
 > Latest corrective candidate: Build 156, Actions run [46362084329](https://github.com/mmm13921/fleur-overclock/actions/runs/46362084329). Workflow was pending at last check; artifact and device boot are not yet confirmed. Build 132 remains the last explicitly user-confirmed boot checkpoint. Build 150 compiled but failed the user's scheduler behavior expectations and is superseded.
