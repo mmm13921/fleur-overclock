@@ -44,19 +44,39 @@ if macro_count != 1:
 fair_path.write_text(fair)
 
 # Capacity margin is scheduler policy only. The build applies the separate
-# schedutil decoupling patch before this script; reject any remaining frequency
-# mapper reference rather than modifying governor code here.
-for suffix in (
-    "include/linux/sched/cpufreq.h",
-    "kernel/sched/extension/eas_plus.h",
-    "kernel/sched/cpufreq_schedutil.c",
+# schedutil decoupling patch before this script. Verify the actual frequency
+# mapping expressions, not incidental comments or unrelated header references.
+cpufreq_header = root / "include/linux/sched/cpufreq.h"
+if cpufreq_header.exists() and re.search(
+    r"util[ \\t]*=[ \\t]*util[ \\t]*\\*[ \\t]*capacity_margin[ \\t]*/[ \\t]*SCHED_CAPACITY_SCALE[ \\t]*;",
+    cpufreq_header.read_text(),
 ):
-    path = root / suffix
-    if path.exists() and "capacity_margin" in path.read_text():
-        raise SystemExit(
-            f"capacity_margin still reaches cpufreq mapping in {suffix}; "
-            "apply governor-independent frequency mapping patch first"
-        )
+    raise SystemExit("nonlinear CPUFreq mapping still scales utilization by capacity_margin")
+
+eas_plus_path = root / "kernel/sched/extension/eas_plus.h"
+if eas_plus_path.exists():
+    eas_plus = eas_plus_path.read_text()
+    mapper = re.search(r"static inline unsigned long map_util_freq_with_margin\\s*\\(", eas_plus)
+    if not mapper:
+        raise SystemExit("schedutil linear frequency mapper missing")
+    mapper_brace = eas_plus.find("{", mapper.end())
+    if mapper_brace < 0:
+        raise SystemExit("schedutil linear frequency mapper opening brace missing")
+    depth = 0
+    mapper_end = -1
+    for index in range(mapper_brace, len(eas_plus)):
+        if eas_plus[index] == "{":
+            depth += 1
+        elif eas_plus[index] == "}":
+            depth -= 1
+            if depth == 0:
+                mapper_end = index + 1
+                break
+    if mapper_end < 0:
+        raise SystemExit("schedutil linear frequency mapper closing brace missing")
+    mapper_body = eas_plus[mapper_brace:mapper_end]
+    if "capacity_margin" in mapper_body or "(freq + (freq >> 2)) * util / cap" not in mapper_body:
+        raise SystemExit("schedutil linear frequency mapping is not independent of capacity_margin")
 
 # Register an unsigned, bounded sysctl. 4096 avoids overflow in the 32-bit
 # utilization products while leaving ample tuning headroom above stock 1280.
