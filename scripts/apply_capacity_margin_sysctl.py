@@ -43,21 +43,20 @@ if macro_count != 1:
     raise SystemExit(f"expected one MTK fits_capacity margin literal, found {macro_count}")
 fair_path.write_text(fair)
 
-# Keep the optional schedutil capacity/frequency mapping synchronized.
-schedutil_hits = 0
-for path in (root / "kernel/sched").rglob("*.c"):
-    if path == fair_path:
-        continue
-    text = path.read_text()
-    pattern = re.compile(
-        r"util[ \t]*=[ \t]*util[ \t]*\*[ \t]*capacity_margin[ \t]*/[ \t]*SCHED_CAPACITY_SCALE[ \t]*;"
-    )
-    updated, count = pattern.subn(
-        "util = util * READ_ONCE(capacity_margin) / SCHED_CAPACITY_SCALE;", text
-    )
-    if count:
-        path.write_text(updated)
-        schedutil_hits += count
+# Capacity margin is scheduler policy only. The build applies the separate
+# schedutil decoupling patch before this script; reject any remaining frequency
+# mapper reference rather than modifying governor code here.
+for suffix in (
+    "include/linux/sched/cpufreq.h",
+    "kernel/sched/extension/eas_plus.h",
+    "kernel/sched/cpufreq_schedutil.c",
+):
+    path = root / suffix
+    if path.exists() and "capacity_margin" in path.read_text():
+        raise SystemExit(
+            f"capacity_margin still reaches cpufreq mapping in {suffix}; "
+            "apply governor-independent frequency mapping patch first"
+        )
 
 # Register an unsigned, bounded sysctl. 4096 avoids overflow in the 32-bit
 # utilization products while leaving ample tuning headroom above stock 1280.
@@ -121,10 +120,10 @@ sysctl_path.write_text(sysctl)
 hmp_path = one_file("kernel/sched/hmp.c")
 hmp = hmp_path.read_text()
 hmp_macro_re = re.compile(
-    r"(?m)^[ \\t]*#define[ \\t]+HMP_CAPACITY_MARGIN[ \\t]+1280[ \\t]*$"
+    r"(?m)^[ \\t]*#define[ \\t]+HMP_CAPACITY_MARGIN[ \\t]+1[ \\t]*$"
 )
 if len(hmp_macro_re.findall(hmp)) != 1:
-    raise SystemExit("expected exactly one stock HMP_CAPACITY_MARGIN=1280 definition")
+    raise SystemExit("expected exactly one HMP_CAPACITY_MARGIN=1 definition from the MT6781 HMP port")
 if "extern unsigned int capacity_margin;" not in hmp:
     include_anchor = "#include <linux/list_sort.h>\\n"
     if hmp.count(include_anchor) != 1:
@@ -166,9 +165,9 @@ audit.write_text("\n".join([
     "scale=1024",
     "stock_1280=25_percent_headroom",
     "runtime_read=READ_ONCE",
-    f"schedutil_capacity_frequency_reads={schedutil_hits}",
     "hmp_runtime_read=READ_ONCE(capacity_margin)",
     "hmp_guard=live;HMP_CAPACITY_MARGIN=READ_ONCE(capacity_margin)",
     "semantics=live EAS, MTK fits_capacity and native HMP migration guard share one runtime margin",
+    "governor_independence=capacity_margin absent from schedutil frequency mapping",
 ]) + "\n")
 print(audit.read_text(), end="")
