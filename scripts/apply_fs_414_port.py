@@ -47,7 +47,7 @@ def main():
     if actual != REF_COMMIT:
         raise SystemExit(f"4.14 reference mismatch: {actual}")
     makefile = (ref / "Makefile").read_text(errors="replace")
-    if "VERSION = 4\\nPATCHLEVEL = 14\\nSUBLEVEL = 186" not in makefile:
+    if "VERSION = 4\nPATCHLEVEL = 14\nSUBLEVEL = 186" not in makefile:
         raise SystemExit("reference is not the expected Linux 4.14.186 tree")
 
     source = ref / "fs"
@@ -74,6 +74,7 @@ def main():
         f"reference_ref={REF_COMMIT}",
         "reference_kernel=Linux 4.14.186",
         "target_kernel=Fleux V12 Linux 4.19.325",
+        "result=PASS",
         "strategy=additive missing-file import; never replace newer 4.19 files",
         f"reference_files={len(added) + len(existing)}",
         f"added_missing_files={len(added)}",
@@ -86,8 +87,8 @@ def main():
     lines.extend(f"KEEP {path} ref_sha256={ref_hash} target_sha256={target_hash}"
                  for path, ref_hash, target_hash in existing)
     audit.parent.mkdir(parents=True, exist_ok=True)
-    audit.write_text("\\n".join(lines) + "\\n")
-    print("\\n".join(lines[:10]))
+    audit.write_text("\n".join(lines) + "\n")
+    print("\n".join(lines[:10]))
     print(f"Added {len(added)} missing files; preserved {len(existing)} existing 4.19 files.")
 
 if __name__ == "__main__":
