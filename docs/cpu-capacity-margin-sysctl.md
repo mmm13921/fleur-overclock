@@ -1,10 +1,10 @@
 # Runtime CPU capacity margin
 
-The MEYS V7 MT6781 profile exposes Fleux V12's EAS/MTK capacity margin as:
+The MEYS V7 MT6781 profile exposes one live margin through:
 
 ```sh
 cat /proc/sys/kernel/sched_capacity_margin
-echo 1280 > /proc/sys/kernel/sched_capacity_margin
+echo 1024 > /proc/sys/kernel/sched_capacity_margin
 cat /proc/sys/kernel/sched_capacity_margin
 ```
 
@@ -13,17 +13,20 @@ cat /proc/sys/kernel/sched_capacity_margin
 - Scale: `1024`
 - `1280`: 25% capacity headroom (stock Fleux value)
 - `1024`: no additional headroom
-- `0`: disables the EAS/MTK capacity headroom comparison for positive capacities
+- `0`: removes the additional headroom multiplier from the EAS/MTK and HMP fit checks
+
+The same backing variable is read at runtime by:
+- EAS/MTK `fits_capacity()` in `kernel/sched/fair.c`
+- Native Fleur HMP's fast-cluster spare-capacity and oversubscription checks in `kernel/sched/hmp.c`
+- The optional schedutil capacity/frequency mapping when enabled by the profile
 
 Writes take effect immediately; no reboot is required. To apply a value at boot,
-put the same write command in a root boot script (for example a Kernel Manager
-boot script or Magisk `service.d` script) after procfs is mounted.
+put the same write command in a root boot script after procfs is mounted.
 
-The exposed value controls the EAS backing variable and MTK `fits_capacity()`
-comparison. The Fleur-native HMP migration guard remains separately fixed at
-`HMP_CAPACITY_MARGIN=1280`. It is intentionally not tied to this sysctl because
-that guard also influences down-migration decisions. The sysctl is bounded at
-4096 to keep utilization multiplication within safe arithmetic limits.
+The sysctl uses an unsigned bounded handler. The maximum is 4096 to keep the
+utilization multiplication within safe arithmetic limits. Thermal limits and
+CPUFreq policy limits are unchanged.
 
-Static build audits verify registration and bounds. Actual scheduler behavior
-and boot-script timing still require device-side validation.
+Build audits verify that EAS/MTK and HMP both read the same live variable.
+Actual migration behavior, including Little/Big placement under device workloads,
+still requires device-side validation.
