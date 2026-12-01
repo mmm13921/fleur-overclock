@@ -10,6 +10,7 @@ on:
       - no-core-gating
       - mdm-no-dpmaif-suspend
       - fs-4.14-port
+      - capacity-margin-fix
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'
