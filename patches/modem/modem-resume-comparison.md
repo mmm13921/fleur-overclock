@@ -29,6 +29,12 @@ The test patch makes the DPMAIF syscore callbacks NULL-safe and permits DPMAIF r
 
 No changes are made to the modem firmware, RF calibration, device tree, modem power rails, or baseband image.
 
+## MD1 active suspend-bypass experiment
+
+Based on MEYS V7.2, this isolated test keeps the existing DPMAIF/CLDMA NULL-safety and FSM guards, but bypasses the DPMAIF syscore suspend call whenever MD1 is in an active FSM state. The callback logs the MD1 state and returns without invoking the DPMAIF power-down path. GATED, WAITING_TO_STOP, and INVALID remain skipped.
+
+This is diagnostic only: it tests whether the DPMAIF syscore suspend sequence contributes to the MD1 exception observed after prolonged screen-off. It is not a confirmed fix and may increase suspend power consumption. Do not merge into the stable release without device validation.
+
 ## Validation boundary
 
 CI can establish that the patched kernel compiles and that the AnyKernel3 package is structurally valid. It cannot prove radio recovery. Device testing must include prolonged screen-off, screen wake, modem state, radio log, CCCI/DPMAIF/CLDMA/CCIF kernel messages, and airplane-mode recovery. Keep a known-good boot image available.
