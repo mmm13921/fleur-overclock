@@ -83,23 +83,27 @@ dpmaif_suspend = """static int dpmaif_syssuspend(void)
 
 	md_state = ccci_fsm_get_md_state(dpmaif_ctrl->md_id);
 	CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-		"[%s] syscore suspend: dpmaif_state=%d md_state=%d\\n",
+		"[%s] syscore suspend test: dpmaif_state=%d md_state=%d\\n",
 		__func__, dpmaif_ctrl->dpmaif_state, md_state);
 
 	/*
-	 * Do not touch the AP-side DPMAIF transport while MD1 is gated,
-	 * stopping, or invalid. In those FSM states the modem lifecycle owns
-	 * shutdown; suspending its transport can leave stale resume state.
+	 * EXPERIMENT: keep the AP-side DPMAIF transport out of syscore
+	 * suspend while MD1 is active. This isolates the modem suspend path
+	 * from the DPMAIF power-down sequence. Gated/stopping/invalid states
+	 * remain untouched as before. This may increase suspend power use.
 	 */
 	if (md_state == GATED || md_state == WAITING_TO_STOP ||
 	    md_state == INVALID) {
 		CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
-			"[%s] skip DPMAIF suspend: md_state=%d\\n",
+			"[%s] skip DPMAIF suspend: inactive md_state=%d\\n",
 			__func__, md_state);
 		return 0;
 	}
 
-	return dpmaif_suspend(dpmaif_ctrl->hif_id);
+	CCCI_NORMAL_LOG(dpmaif_ctrl->md_id, TAG,
+		"[%s] TEST skip DPMAIF syscore suspend while MD1 active: md_state=%d\\n",
+		__func__, md_state);
+	return 0;
 }"""
 
 dpmaif = replace_once(dpmaif,
@@ -209,14 +213,16 @@ if "ccci_fsm_get_md_state" not in dp_suspend_body:
 for state in ("GATED", "WAITING_TO_STOP", "INVALID"):
     if not re.search(r"md_state\s*==\s*" + state + r"\b", dp_suspend_body):
         raise SystemExit("DPMAIF syscore suspend is missing FSM exclusion: " + state)
-if "return dpmaif_suspend(dpmaif_ctrl->hif_id);" not in dp_suspend_body:
-    raise SystemExit("DPMAIF syscore suspend lost its per-HIF suspend call")
+if "TEST skip DPMAIF syscore suspend while MD1 active" not in dp_suspend_body:
+    raise SystemExit("Experimental active-MD1 DPMAIF suspend bypass is missing")
+if "return dpmaif_suspend(dpmaif_ctrl->hif_id);" in dp_suspend_body:
+    raise SystemExit("Experimental DPMAIF syscore suspend bypass is incomplete")
 
 dpmaif_path.write_text(dpmaif)
 cldma_path.write_text(cldma)
 
 print("Applied MT6781 DPMAIF and CLDMA syscore NULL-safety.")
 print("Applied Fleur 4.14 FSM lifecycle guard to DPMAIF and CLDMA resume.")
-print("DPMAIF syscore suspend skips GATED/WAITING_TO_STOP/INVALID before touching transport.")
+print("TEST: DPMAIF syscore suspend is bypassed while MD1 is active; inactive FSM states remain skipped.")
 print("GATED/WAITING_TO_STOP/INVALID are skipped; HS1/HS2 and recovery states remain eligible.")
-print("Original DPMAIF/CLDMA hardware-state gates and per-HIF syscore ownership are preserved.")
+print("Original DPMAIF/CLDMA resume hardware-state gates and per-HIF ownership are preserved.")
