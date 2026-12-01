@@ -43,21 +43,20 @@ if macro_count != 1:
     raise SystemExit(f"expected one MTK fits_capacity margin literal, found {macro_count}")
 fair_path.write_text(fair)
 
-# Keep the optional schedutil capacity/frequency mapping synchronized.
-schedutil_hits = 0
-for path in (root / "kernel/sched").rglob("*.c"):
-    if path == fair_path:
-        continue
-    text = path.read_text()
-    pattern = re.compile(
-        r"util[ \t]*=[ \t]*util[ \t]*\*[ \t]*capacity_margin[ \t]*/[ \t]*SCHED_CAPACITY_SCALE[ \t]*;"
-    )
-    updated, count = pattern.subn(
-        "util = util * READ_ONCE(capacity_margin) / SCHED_CAPACITY_SCALE;", text
-    )
-    if count:
-        path.write_text(updated)
-        schedutil_hits += count
+# Capacity margin is scheduler policy only. The build applies the separate
+# schedutil decoupling patch before this script; reject any remaining frequency
+# mapper reference rather than modifying governor code here.
+for suffix in (
+    "include/linux/sched/cpufreq.h",
+    "kernel/sched/extension/eas_plus.h",
+    "kernel/sched/cpufreq_schedutil.c",
+):
+    path = root / suffix
+    if path.exists() and "capacity_margin" in path.read_text():
+        raise SystemExit(
+            f"capacity_margin still reaches cpufreq mapping in {suffix}; "
+            "apply governor-independent frequency mapping patch first"
+        )
 
 # Register an unsigned, bounded sysctl. 4096 avoids overflow in the 32-bit
 # utilization products while leaving ample tuning headroom above stock 1280.
@@ -117,15 +116,35 @@ insert_at = comma_pos + 1
 sysctl = sysctl[:insert_at] + capacity_entry + sysctl[insert_at:]
 sysctl_path.write_text(sysctl)
 
-# HMP's native migration guard is intentionally independent.
+# Couple the native HMP migration guard to the same live sysctl value.
 hmp_path = one_file("kernel/sched/hmp.c")
 hmp = hmp_path.read_text()
-if not re.search(r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$", hmp):
-    raise SystemExit("native HMP capacity guard changed; expected independent HMP_CAPACITY_MARGIN=1280")
+hmp_macro_re = re.compile(
+    r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$"
+)
+if len(hmp_macro_re.findall(hmp)) != 1:
+    raise SystemExit("expected exactly one stock HMP_CAPACITY_MARGIN=1280 definition after stock-margin restore")
+if "extern unsigned int capacity_margin;" not in hmp:
+    include_anchor = "#include <linux/list_sort.h>\n"
+    if hmp.count(include_anchor) != 1:
+        raise SystemExit("HMP include anchor missing or ambiguous; cannot declare live capacity margin")
+    hmp = hmp.replace(
+        include_anchor,
+        include_anchor + "#include <linux/compiler.h>\n\nextern unsigned int capacity_margin;\n",
+        1,
+    )
+hmp, hmp_count = hmp_macro_re.subn(
+    "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)", hmp
+)
+if hmp_count != 1:
+    raise SystemExit("failed to connect HMP migration guard to live capacity_margin")
+hmp_path.write_text(hmp)
 
 # Structural readback checks.
 if "READ_ONCE(capacity_margin)" not in fair_path.read_text():
     raise SystemExit("runtime fits_capacity readback audit failed")
+if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_path.read_text():
+    raise SystemExit("runtime HMP migration guard readback audit failed")
 final_sysctl = sysctl_path.read_text()
 if not re.search(r'\.procname\s*=\s*"sched_capacity_margin"', final_sysctl):
     raise SystemExit("sysctl registration audit failed")
@@ -146,8 +165,9 @@ audit.write_text("\n".join([
     "scale=1024",
     "stock_1280=25_percent_headroom",
     "runtime_read=READ_ONCE",
-    f"schedutil_capacity_frequency_reads={schedutil_hits}",
-    "hmp_guard=independent;HMP_CAPACITY_MARGIN=1280",
-    "semantics=live EAS and MTK fits_capacity margin; HMP native migration guard is intentionally not coupled",
+    "hmp_runtime_read=READ_ONCE(capacity_margin)",
+    "hmp_guard=live;HMP_CAPACITY_MARGIN=READ_ONCE(capacity_margin)",
+    "semantics=live EAS, MTK fits_capacity and native HMP migration guard share one runtime margin",
+    "governor_independence=capacity_margin absent from schedutil frequency mapping",
 ]) + "\n")
 print(audit.read_text(), end="")

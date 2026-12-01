@@ -1,29 +1,28 @@
 # Runtime CPU capacity margin
 
-The MEYS V7 MT6781 profile exposes Fleux V12's EAS/MTK capacity margin as:
+The MEYS V7 MT6781 profile exposes one live scheduler margin through:
 
 ```sh
 cat /proc/sys/kernel/sched_capacity_margin
-echo 1280 > /proc/sys/kernel/sched_capacity_margin
+echo 1024 > /proc/sys/kernel/sched_capacity_margin
 cat /proc/sys/kernel/sched_capacity_margin
 ```
 
-- Default: `1280`
+- Default: `1280` (Fleux V12 stock value)
 - Valid range: `0..4096`
 - Scale: `1024`
-- `1280`: 25% capacity headroom (stock Fleux value)
+- `1280`: 25% capacity headroom
 - `1024`: no additional headroom
-- `0`: disables the EAS/MTK capacity headroom comparison for positive capacities
+- `0`: removes the additional headroom multiplier from EAS/MTK and HMP fit checks
 
-Writes take effect immediately; no reboot is required. To apply a value at boot,
-put the same write command in a root boot script (for example a Kernel Manager
-boot script or Magisk `service.d` script) after procfs is mounted.
+The same backing variable is read at runtime by:
+- EAS/MTK `fits_capacity()` in `kernel/sched/fair.c`
+- Native Fleur HMP fast-cluster spare-capacity and oversubscription checks in `kernel/sched/hmp.c`
 
-The exposed value controls the EAS backing variable and MTK `fits_capacity()`
-comparison. The Fleur-native HMP migration guard remains separately fixed at
-`HMP_CAPACITY_MARGIN=1280`. It is intentionally not tied to this sysctl because
-that guard also influences down-migration decisions. The sysctl is bounded at
-4096 to keep utilization multiplication within safe arithmetic limits.
+Capacity Margin is scheduler-only. It is not used to scale schedutil utilization or requested frequency. The build rejects remaining references in CPUFreq frequency-mapping paths. Selecting another CPUFreq governor therefore does not change the margin value or its scheduler-side arithmetic.
 
-Static build audits verify registration and bounds. Actual scheduler behavior
-and boot-script timing still require device-side validation.
+Writes take effect immediately; no reboot is required. To apply a value at boot, put the same write command in a root boot script after procfs is mounted.
+
+The maximum is 4096 to keep utilization multiplication within safe arithmetic limits. Thermal limits and CPUFreq policy limits are unchanged.
+
+Build audits verify that EAS/MTK and HMP read the same live variable and that frequency-mapping paths do not consume it. Device-side tests under multiple governors are still required to confirm actual Little/Big migration response.
