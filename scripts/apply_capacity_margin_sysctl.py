@@ -120,10 +120,10 @@ sysctl_path.write_text(sysctl)
 hmp_path = one_file("kernel/sched/hmp.c")
 hmp = hmp_path.read_text()
 hmp_macro_re = re.compile(
-    r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1[ \t]*$"
+    r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$"
 )
 if len(hmp_macro_re.findall(hmp)) != 1:
-    raise SystemExit("expected exactly one HMP_CAPACITY_MARGIN=1 definition from the MT6781 HMP port")
+    raise SystemExit("expected exactly one stock HMP_CAPACITY_MARGIN=1280 definition after stock-margin restore")
 if "extern unsigned int capacity_margin;" not in hmp:
     include_anchor = "#include <linux/list_sort.h>\n"
     if hmp.count(include_anchor) != 1:
