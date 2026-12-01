@@ -98,7 +98,7 @@ grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 python3 "$WORKSPACE/scripts/apply_modem_pm_compat.py" "$SRC_DIR" > "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Applied MT6781 DPMAIF and CLDMA syscore NULL-safety." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Applied Fleur 4.14 FSM lifecycle guard to DPMAIF and CLDMA resume." "$ARTIFACT_DIR/modem-pm-audit.txt"
-grep -q "DPMAIF syscore suspend skips GATED/WAITING_TO_STOP/INVALID before touching transport." "$ARTIFACT_DIR/modem-pm-audit.txt"
+grep -q "TEST: DPMAIF syscore suspend is bypassed while MD1 is active; inactive FSM states remain skipped." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "GATED/WAITING_TO_STOP/INVALID are skipped; HS1/HS2 and recovery states remain eligible." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Original DPMAIF/CLDMA hardware-state gates and per-HIF syscore ownership are preserved." "$ARTIFACT_DIR/modem-pm-audit.txt"
 # Apply the GED-integrated MT6781 GPU governor/sysfs layer.
