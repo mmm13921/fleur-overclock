@@ -48,7 +48,7 @@ fair_path.write_text(fair)
 # mapping expressions, not incidental comments or unrelated header references.
 cpufreq_header = root / "include/linux/sched/cpufreq.h"
 if cpufreq_header.exists() and re.search(
-    r"util[ \\t]*=[ \\t]*util[ \\t]*\\*[ \\t]*capacity_margin[ \\t]*/[ \\t]*SCHED_CAPACITY_SCALE[ \\t]*;",
+    r"util[ \t]*=[ \t]*util[ \t]*\*[ \t]*capacity_margin[ \t]*/[ \t]*SCHED_CAPACITY_SCALE[ \t]*;",
     cpufreq_header.read_text(),
 ):
     raise SystemExit("nonlinear CPUFreq mapping still scales utilization by capacity_margin")
@@ -56,7 +56,7 @@ if cpufreq_header.exists() and re.search(
 eas_plus_path = root / "kernel/sched/extension/eas_plus.h"
 if eas_plus_path.exists():
     eas_plus = eas_plus_path.read_text()
-    mapper = re.search(r"static inline unsigned long map_util_freq_with_margin\\s*\\(", eas_plus)
+    mapper = re.search(r"static inline unsigned long map_util_freq_with_margin\s*\(", eas_plus)
     if not mapper:
         raise SystemExit("schedutil linear frequency mapper missing")
     mapper_brace = eas_plus.find("{", mapper.end())
