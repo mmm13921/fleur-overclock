@@ -117,15 +117,35 @@ insert_at = comma_pos + 1
 sysctl = sysctl[:insert_at] + capacity_entry + sysctl[insert_at:]
 sysctl_path.write_text(sysctl)
 
-# HMP's native migration guard is intentionally independent.
+# Couple the native HMP migration guard to the same live sysctl value.
 hmp_path = one_file("kernel/sched/hmp.c")
 hmp = hmp_path.read_text()
-if not re.search(r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$", hmp):
-    raise SystemExit("native HMP capacity guard changed; expected independent HMP_CAPACITY_MARGIN=1280")
+hmp_macro_re = re.compile(
+    r"(?m)^[ \\t]*#define[ \\t]+HMP_CAPACITY_MARGIN[ \\t]+1280[ \\t]*$"
+)
+if len(hmp_macro_re.findall(hmp)) != 1:
+    raise SystemExit("expected exactly one stock HMP_CAPACITY_MARGIN=1280 definition")
+if "extern unsigned int capacity_margin;" not in hmp:
+    include_anchor = "#include <linux/list_sort.h>\\n"
+    if hmp.count(include_anchor) != 1:
+        raise SystemExit("HMP include anchor missing or ambiguous; cannot declare live capacity margin")
+    hmp = hmp.replace(
+        include_anchor,
+        include_anchor + "#include <linux/compiler.h>\\n\\nextern unsigned int capacity_margin;\\n",
+        1,
+    )
+hmp, hmp_count = hmp_macro_re.subn(
+    "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)", hmp
+)
+if hmp_count != 1:
+    raise SystemExit("failed to connect HMP migration guard to live capacity_margin")
+hmp_path.write_text(hmp)
 
 # Structural readback checks.
 if "READ_ONCE(capacity_margin)" not in fair_path.read_text():
     raise SystemExit("runtime fits_capacity readback audit failed")
+if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_path.read_text():
+    raise SystemExit("runtime HMP migration guard readback audit failed")
 final_sysctl = sysctl_path.read_text()
 if not re.search(r'\.procname\s*=\s*"sched_capacity_margin"', final_sysctl):
     raise SystemExit("sysctl registration audit failed")
@@ -147,7 +167,8 @@ audit.write_text("\n".join([
     "stock_1280=25_percent_headroom",
     "runtime_read=READ_ONCE",
     f"schedutil_capacity_frequency_reads={schedutil_hits}",
-    "hmp_guard=independent;HMP_CAPACITY_MARGIN=1280",
-    "semantics=live EAS and MTK fits_capacity margin; HMP native migration guard is intentionally not coupled",
+    "hmp_runtime_read=READ_ONCE(capacity_margin)",
+    "hmp_guard=live;HMP_CAPACITY_MARGIN=READ_ONCE(capacity_margin)",
+    "semantics=live EAS, MTK fits_capacity and native HMP migration guard share one runtime margin",
 ]) + "\n")
 print(audit.read_text(), end="")
