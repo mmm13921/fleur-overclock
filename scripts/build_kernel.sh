@@ -165,6 +165,9 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_capacity_margin_sysctl.py"
   python3 "$WORKSPACE/scripts/apply_capacity_margin_sysctl.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-runtime-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-runtime-audit.txt"
+  grep -Fq "READ_ONCE(capacity_margin)" "$SRC_DIR/kernel/sched/fair.c"
+  grep -Fqx "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" "$SRC_DIR/kernel/sched/hmp.c"
+  grep -Fqx "extern unsigned int capacity_margin;" "$SRC_DIR/kernel/sched/hmp.c"
 fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
