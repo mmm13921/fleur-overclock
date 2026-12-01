@@ -125,6 +125,9 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "m
   grep -qx "result=PASS" "$ARTIFACT_DIR/walt-demand-engine-audit.txt"
   python3 "$WORKSPACE/scripts/apply_hmp_mt6781.py" "$SRC_DIR" "$ARTIFACT_DIR/hmp-mt6781-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/hmp-mt6781-audit.txt"
+  python3 -m py_compile "$WORKSPACE/scripts/apply_hmp_governor_isolation.py"
+  python3 "$WORKSPACE/scripts/apply_hmp_governor_isolation.py" "$SRC_DIR" "$ARTIFACT_DIR/hmp-governor-isolation-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/hmp-governor-isolation-audit.txt"
   # Apply bounded WALT sysctl controls to every profile that includes WALT,
   # including HMP-only builds where WALT remains an internal load source.
   python3 "$WORKSPACE/scripts/apply_walt_controls_mt6781.py" "$SRC_DIR" > "$ARTIFACT_DIR/walt-controls-mt6781-audit.txt"
