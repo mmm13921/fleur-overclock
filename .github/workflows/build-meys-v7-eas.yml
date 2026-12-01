@@ -17,6 +17,7 @@ on:
       - 'scripts/apply_fs_414_port.py'
       - 'scripts/apply_scheduler_modes.py'
       - 'scripts/apply_hmp_mt6781.py'
+      - 'scripts/apply_hmp_governor_isolation.py'
       - 'scripts/apply_tunable_limits.py'
       - 'scripts/apply_modem_pm_compat.py'
       - 'scripts/apply_gpu_governors.py'
@@ -80,7 +81,7 @@ jobs:
           cp artifacts/walt_runtime_check.sh artifacts/modem_runtime_check.sh "$AK_DIR/"
           cp README.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md "$AK_DIR/"
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt "$AK_DIR/"
-          cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
+          cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/hmp-governor-isolation-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           if [[ "$BUILD_LABEL" == "MEYS-CPU-CAPACITY-FIX" ]]; then ZIP_NAME="MEYS-CPU-CAPACITY-FIX-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3" ]]; then ZIP_NAME="MEYS-V7.3-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" ]]; then ZIP_NAME="MEYS-V7.2-MDM-TEST-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
           (
             cd "$AK_DIR"
