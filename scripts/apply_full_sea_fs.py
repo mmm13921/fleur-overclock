@@ -50,8 +50,7 @@ def main():
                 "archive contains a path outside fs/")
         tf.extractall(src)
 
-    # Normalize whitespace-only source formatting that would otherwise make
-    # the repository-wide git diff --check gate reject the imported upstream tree.
+    # Strip only whitespace errors reported by git diff --check.
     normalized = 0
     for p in target.rglob("*"):
         if not p.is_file() or p.is_symlink():
@@ -60,8 +59,8 @@ def main():
             original = p.read_text()
         except (UnicodeDecodeError, OSError):
             continue
-        cleaned = re.sub(r"(?m)^ +\\t", "\\t", original)
-        cleaned = re.sub(r"[ \\t]+(?=\\r?$)", "", cleaned, flags=re.M)
+        cleaned = re.sub(r"(?m)^ +\t", "\t", original)
+        cleaned = re.sub(r"[ \t]+(?=\r?$)", "", cleaned, flags=re.M)
         if cleaned != original:
             p.write_text(cleaned)
             normalized += 1
@@ -75,8 +74,6 @@ def main():
     for rel in required:
         require((src / rel).is_file(), "required donor file missing: " + rel)
 
-    # Record hashes for the complete imported tree; compiler/linker validation
-    # is performed by the normal MEYS V7.6 kernel build immediately afterwards.
     digest = hashlib.sha256()
     for p in sorted(copied, key=lambda x: str(x.relative_to(src))):
         rel = str(p.relative_to(src))
@@ -94,7 +91,8 @@ def main():
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
         "files_in_git_tree=" + str(len(files)),
-        "files_on_disk=" + str(len(copied)),\n        "files_whitespace_normalized=" + str(normalized),
+        "files_on_disk=" + str(len(copied)),
+        "files_whitespace_normalized=" + str(normalized),
         "fs_tree_sha256=" + digest.hexdigest(),
         "compatibility=compile and link validation delegated to full MEYS build",
         "device_boot_validation=required",
