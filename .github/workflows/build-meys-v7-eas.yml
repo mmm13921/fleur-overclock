@@ -65,7 +65,7 @@ jobs:
       - name: Install build dependencies
         run: |
           timeout 300s sudo apt-get update -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=1
-          timeout 900s sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 python3-pip dwarves zip unzip
+          timeout 600s sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git libelf-dev libssl-dev lld make python3 python3-pip dwarves zip unzip
       - name: Install checksum-verified Android Clang r563880c
         run: |
           set -Eeuo pipefail
