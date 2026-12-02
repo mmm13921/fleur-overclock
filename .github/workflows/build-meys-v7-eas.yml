@@ -18,6 +18,7 @@ on:
       - 'scripts/apply_scheduler_modes.py'
       - 'scripts/apply_hmp_mt6781.py'
       - 'scripts/apply_hmp_governor_isolation.py'
+      - 'scripts/apply_governor_independent_eas.py'
       - 'scripts/apply_capacity_margin_sysctl.py'
       - 'scripts/apply_capacity_margin_1.py'
       - 'scripts/apply_capacity_margin_stock.py'
