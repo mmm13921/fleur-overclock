@@ -99,6 +99,14 @@ def main():
         super_text = super_text.replace(old, new, 1)
     ext4_super.write_text(super_text)
 
+    # Fleux renamed ext4_sb_info.journal_bdev to s_journal_bdev.
+    ext4_fsmap = target / "ext4/fsmap.c"
+    if ext4_fsmap.exists():
+        fsmap_text = ext4_fsmap.read_text()
+        require "journal_bdev" in fsmap_text
+        fsmap_text = fsmap_text.replace("sbi->journal_bdev", "sbi->s_journal_bdev")
+        ext4_fsmap.write_text(fsmap_text)
+
     normalized = 0
     for p in target.rglob("*"):
         if not p.is_file() or p.is_symlink() or p.name in BUILD_METADATA:
