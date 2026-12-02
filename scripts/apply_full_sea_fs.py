@@ -50,6 +50,22 @@ def main():
                 "archive contains a path outside fs/")
         tf.extractall(src)
 
+    # Normalize whitespace-only source formatting that would otherwise make
+    # the repository-wide git diff --check gate reject the imported upstream tree.
+    normalized = 0
+    for p in target.rglob("*"):
+        if not p.is_file() or p.is_symlink():
+            continue
+        try:
+            original = p.read_text()
+        except (UnicodeDecodeError, OSError):
+            continue
+        cleaned = re.sub(r"(?m)^ +\\t", "\\t", original)
+        cleaned = re.sub(r"[ \\t]+(?=\\r?$)", "", cleaned, flags=re.M)
+        if cleaned != original:
+            p.write_text(cleaned)
+            normalized += 1
+
     copied = [p for p in target.rglob("*") if p.is_file() or p.is_symlink()]
     require(len(copied) >= 100, "copied fs/ tree is unexpectedly small")
     required = [
@@ -78,7 +94,7 @@ def main():
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
         "files_in_git_tree=" + str(len(files)),
-        "files_on_disk=" + str(len(copied)),
+        "files_on_disk=" + str(len(copied)),\n        "files_whitespace_normalized=" + str(normalized),
         "fs_tree_sha256=" + digest.hexdigest(),
         "compatibility=compile and link validation delegated to full MEYS build",
         "device_boot_validation=required",
