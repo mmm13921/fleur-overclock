@@ -1,4 +1,5 @@
 name: MEYS V7.6 CPU Kernel
+# Experimental full SEA 4.19.191 filesystem transplant profile
 run-name: MEYS V7.6 Build #${{ github.run_number }}
 on:
   push:
