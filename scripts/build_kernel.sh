@@ -59,7 +59,7 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     ;;
 esac
 if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" ]]; then
-  [[ "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
+  [[ "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
@@ -226,8 +226,10 @@ grep -qx "result=PASS" "$ARTIFACT_DIR/cgroup-interface-audit.txt"
 cp "$WORKSPACE/scripts/check_cgroup_runtime.sh" "$ARTIFACT_DIR/check-cgroup-runtime.sh"
 cp "$WORKSPACE/scripts/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset_v2.sh"
 cp "$WORKSPACE/docs/cpuset-v2-runtime.md" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
-bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
-python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt"
+SDCARD_FS_MODE=disabled bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
+grep -qx "# CONFIG_SDCARD_FS is not set" "$OUT_DIR/.config" || { echo "SDCardFS must remain disabled in the V7.3 app-data profile." >&2; exit 1; }
+python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" fuse
+grep -qx "result=PASS" "$ARTIFACT_DIR/android-storage-audit.txt"
 grep -qx "CONFIG_QUOTA=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS_XATTR=y" "$OUT_DIR/.config"
@@ -266,6 +268,8 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "gpu_compat=ged_ski ABI gpu_governor(list+write),gpu_min_clock,gpu_max_clock; read-only gpu_model=Mali-G57 MC2,gpu_freq_table(MHz),gpu_busy,gpu_clock; thresholds exposed; MHz interface with native OPP conversion"
   echo "gpu_overclock=MT6781 Mali-G57 MC2 top four OPPs 1003/1002/1001/1000 MHz; 1003 MHz voltage 93125 and VSRAM 103125; Fleux V6+ native DDS/posdiv verified; no legacy DDS patch"
   echo "fuse_passthrough=Android FUSE writeback/cache-coherency backport for Linux 4.19"
+  echo "android_data_private=VFS + fscrypt + EXT4/F2FS ACL/xattr/encryption paths source-audited"
+  echo "android_data_shared=FUSE passthrough retained; SDCardFS disabled; Android/data and Android/obb require device runtime validation"
   echo "eevdf=Linux 6.18 semantic backport layer 1; DELAY_DEQUEUE and DELAY_ZERO not implemented"
   echo "kernel_version=4.19.325${LOCALVERSION}"
   if [[ "$BUILD_PROFILE" == "meys-v12-capacity-margin-0" ]]; then
