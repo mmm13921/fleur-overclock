@@ -1,5 +1,5 @@
-name: MEYS V7.3 CPU Kernel
-run-name: MEYS V7.3 Build #${{ github.run_number }}
+name: MEYS V7.4 CPU Kernel
+run-name: MEYS V7.4 Build #${{ github.run_number }}
 on:
   push:
     branches:
@@ -13,6 +13,7 @@ on:
       - v7.3-fs-appdata
       - fix/capacity-margin-independent
       - fix/capacity-margin-all-paths
+      - release/meys-v7.4
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'
@@ -47,7 +48,7 @@ jobs:
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: ${{ github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS')))))) }}
+      BUILD_LABEL: ${{ github.ref_name == 'release/meys-v7.4' && 'MEYS-V7.4' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))))))) }}
     steps:
       - name: Check out requested EAS / MDM branch
         uses: actions/checkout@v4
@@ -87,24 +88,24 @@ jobs:
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt "$AK_DIR/"
-          if [[ "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" ]]; then ZIP_NAME="MEYS-V7.3-FS-APPDATA-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3" ]]; then ZIP_NAME="MEYS-V7.3-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" ]]; then ZIP_NAME="MEYS-V7.2-MDM-TEST-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
+          if [[ "$BUILD_LABEL" == "MEYS-V7.4" ]]; then ZIP_NAME="MEYS-V7.4-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" ]]; then ZIP_NAME="MEYS-V7.3-FS-APPDATA-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3" ]]; then ZIP_NAME="MEYS-V7.3-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" ]]; then ZIP_NAME="MEYS-V7.2-MDM-TEST-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt 
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
-      - name: Publish MEYS V7.3 GitHub Release
-        if: github.ref_name == 'fs-4.14-port'
+      - name: Publish MEYS V7.4 GitHub Release
+        if: github.ref_name == 'release/meys-v7.4'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          gh release create meys-v7.3 artifacts/MEYS-V7.3-AnyKernel3.zip artifacts/MEYS-V7.3-AnyKernel3.zip.sha256 --title "MEYS V7.3" --notes "FS 4.14 port test build. Source commit: $GITHUB_SHA. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Device validation required."
-      - name: Upload MEYS V7.2 build
+          gh release create meys-v7.4 artifacts/MEYS-V7.4-AnyKernel3.zip artifacts/MEYS-V7.4-AnyKernel3.zip.sha256 --title "MEYS V7.4" --latest --notes "MEYS V7.4 rebuild from build 215 source. Source commit: $GITHUB_SHA. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
+      - name: Upload MEYS V7.4 build
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || 'MEYS-V7-EAS')))))) }}
+          name: ${{ github.ref_name == 'release/meys-v7.4' && 'MEYS-V7.4' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || 'MEYS-V7-EAS')))))) }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
