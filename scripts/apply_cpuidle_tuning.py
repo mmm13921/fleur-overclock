@@ -19,11 +19,11 @@ anchor="/**\n * cpuidle_select - ask the cpuidle framework to choose an idle sta
 if src.count(anchor)!=1: raise SystemExit("cpuidle_select insertion anchor mismatch")
 policy=r'''
 /* MEYS runtime policy: common post-governor enforcement for all governors. */
-static int sched_transmit_latency = -1;
+static int sched_idle_exit_latency_us = -1;
 static int sched_idle_max_state;
 static int sched_idle_min_residency_us;
-static int cpuidle_latency_min = -1, cpuidle_latency_max = INT_MAX;
-static int cpuidle_zero, cpuidle_state_max = 32;
+static int cpuidle_latency_min = -1, cpuidle_latency_max = 1000000;
+static int cpuidle_zero, cpuidle_state_max = 10;
 static struct pm_qos_request cpuidle_latency_request;
 
 static int cpuidle_latency_sysctl_handler(struct ctl_table *table, int write,
@@ -32,15 +32,15 @@ static int cpuidle_latency_sysctl_handler(struct ctl_table *table, int write,
     int ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);
     if (!ret && write)
         pm_qos_update_request(&cpuidle_latency_request,
-            READ_ONCE(sched_transmit_latency) < 0 ? PM_QOS_DEFAULT_VALUE :
-            READ_ONCE(sched_transmit_latency));
+            READ_ONCE(sched_idle_exit_latency_us) < 0 ? PM_QOS_DEFAULT_VALUE :
+            READ_ONCE(sched_idle_exit_latency_us));
     return ret;
 }
 
 static struct ctl_table cpuidle_tuning_sysctls[] = {
     {
-        .procname="sched_transmit_latency", .data=&sched_transmit_latency,
-        .maxlen=sizeof(sched_transmit_latency), .mode=0644,
+        .procname="sched_idle_exit_latency_us", .data=&sched_idle_exit_latency_us,
+        .maxlen=sizeof(sched_idle_exit_latency_us), .mode=0644,
         .proc_handler=cpuidle_latency_sysctl_handler,
         .extra1=&cpuidle_latency_min, .extra2=&cpuidle_latency_max,
     },
@@ -115,7 +115,7 @@ new="""int cpuidle_select(struct cpuidle_driver *drv, struct cpuidle_device *dev
 }"""
 if src.count(old)!=1: raise SystemExit("cpuidle_select function body mismatch")
 src=src.replace(old,new,1)
-for token in ['"sched_transmit_latency"','"sched_idle_max_state"','"sched_idle_min_residency_us"','cpuidle_apply_runtime_policy(drv, dev, index)','PM_QOS_CPU_DMA_LATENCY']:
+for token in ['"sched_idle_exit_latency_us"','"sched_idle_max_state"','"sched_idle_min_residency_us"','cpuidle_apply_runtime_policy(drv, dev, index)','PM_QOS_CPU_DMA_LATENCY']:
     if token not in src: raise SystemExit("audit missing "+token)
 path.write_text(src)
 audit.parent.mkdir(parents=True,exist_ok=True)
@@ -123,7 +123,7 @@ audit.write_text("\n".join([
 "result=PASS",
 "integration=common cpuidle_select post-governor path",
 "governor_coverage=MTK vendor, MTK menu, generic menu, ladder and other registered governors",
-"sched_transmit_latency=global PM_QOS_CPU_DMA_LATENCY exit-latency ceiling in microseconds; -1 default",
+"sched_idle_exit_latency_us=global PM_QOS_CPU_DMA_LATENCY exit-latency ceiling in microseconds; -1 default",
 "sched_idle_max_state=0 unrestricted; positive value caps deepest selected state index",
 "sched_idle_min_residency_us=0 disabled; positive value requires predicted next-timer idle window",
 "state_safety=valid index, PM QoS exit latency, global disable and per-CPU disable respected",
