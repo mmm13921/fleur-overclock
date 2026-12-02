@@ -37,7 +37,7 @@ if storage_mode == "sdcardfs":
     require_config("SDCARD_FS")
     require_text("fs/sdcardfs/Makefile", ("sdcardfs-y",), "sdcardfs build integration")
     require_text("fs/sdcardfs/main.c", ("sdcardfs_fs_type",), "sdcardfs filesystem registration")
-    require_text("fs/sdcardfs/derived_perm.c", ("derive_permissions",), "Android derived-permission path")
+    require_text("fs/sdcardfs/derived_perm.c", ("get_derived_permission_new", "setup_derived_state"), "Android derived-permission path")
 elif "CONFIG_SDCARD_FS=y" in cfg:
     raise SystemExit("Android storage audit: sdcardfs unexpectedly enabled in FUSE profile")
 
@@ -79,7 +79,7 @@ require_text("fs/crypto/policy.c", ("fscrypt_ioctl_set_policy", "fscrypt_inherit
              "fscrypt policy and directory-inheritance path")
 require_text("fs/crypto/keysetup.c", ("fscrypt_get_encryption_info",),
              "fscrypt key setup path")
-require_text("fs/ext4/super.c", ("ext4_encryption_ops",),
+require_text("fs/ext4/super.c", ("ext4_cryptops",),
              "EXT4 fscrypt integration")
 require_text("fs/f2fs/super.c", ("f2fs_cryptops",),
              "F2FS fscrypt integration")
