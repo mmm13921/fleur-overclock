@@ -54,8 +54,7 @@ def main():
                 "archive contains a path outside fs/")
         tf.extractall(src)
 
-    # Preserve Kconfig/help indentation; only remove spaces preceding tabs
-    # and trailing whitespace that trigger the repository's strict diff gate.
+    # Preserve Kconfig/help indentation while fixing malformed upstream tabs.
     normalized = 0
     for p in target.rglob("*"):
         if not p.is_file() or p.is_symlink():
@@ -64,7 +63,10 @@ def main():
             original = p.read_text()
         except (UnicodeDecodeError, OSError):
             continue
-        cleaned = re.sub(r"(?m)^[ \t]+", clean_indent, original)
+        if p.name == "Kconfig":
+            cleaned = re.sub(r"(?m)^\t+", lambda m: "            " * len(m.group(0)), original)
+        else:
+            cleaned = re.sub(r"(?m)^[ \t]+", clean_indent, original)
         cleaned = re.sub(r"[ \t]+(?=\r?$)", "", cleaned, flags=re.M)
         if cleaned != original:
             p.write_text(cleaned)
