@@ -51,6 +51,8 @@ if gate_count != 1:
     raise SystemExit(f"expected one EAS schedutil-only gate, found {gate_count}")
 topology = topology.replace("struct cpufreq_policy *policy;\n", "")
 topology = topology.replace("struct cpufreq_governor *gov;\n", "")
+# Normalize whitespace left behind when removing the EAS governor gate.
+topology = "\n".join(line.rstrip() for line in topology.splitlines()) + "\n"
 topology_path.write_text(topology)
 if "gov != &schedutil_gov" in topology or "Disabling EAS, schedutil is mandatory" in topology:
     raise SystemExit("EAS is still gated by the selected CPUFreq governor")
