@@ -93,11 +93,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-capacity-margin-0" ]]; then
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-audit.txt"
 fi
 python3 "$WORKSPACE/scripts/apply_official_419191_fs_mount.py" "$SRC_DIR" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt"
-if [[ "$BUILD_LABEL" == "MEYS-V7.6-FS-FULL" ]]; then
-  python3 -m py_compile "$WORKSPACE/scripts/apply_full_sea_fs.py"
-  python3 "$WORKSPACE/scripts/apply_full_sea_fs.py" "$SRC_DIR" "$ARTIFACT_DIR/full-sea-fs-audit.txt"
-  grep -qx "result=PASS" "$ARTIFACT_DIR/full-sea-fs-audit.txt"
-fi
+# Keep the matched 4.19.325 VFS/ext4/FUSE tree; apply only the targeted F2FS and FUSE fixes below.
 python3 -m py_compile "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py"
 python3 "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py" "$SRC_DIR" "$ARTIFACT_DIR/projectid-compatibility-audit.txt"
 python3 "$WORKSPACE/scripts/apply_f2fs_projectid_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/storage-projectid-audit.txt"
