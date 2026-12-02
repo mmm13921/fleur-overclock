@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Share the live EAS capacity margin with HMP and fall back to HMP when EAS is inactive."""
+"""Use one live capacity margin and keep EAS placement independent of CPUFreq governor."""
 from pathlib import Path
 import re
 import sys
@@ -35,8 +35,24 @@ def function_region(source, pattern, label):
 
 topology_path = one_file("kernel/sched/topology.c")
 topology = topology_path.read_text()
-if "gov != &schedutil_gov" not in topology or "Disabling EAS, schedutil is mandatory" not in topology:
-    raise SystemExit("EAS schedutil safety gate missing or changed; refusing to alter fallback semantics")
+# EAS placement must remain enabled when a non-schedutil governor is selected.
+# The governor controls frequency only; it must not switch off the scheduler's
+# energy/capacity placement model.
+gate = re.compile(
+    r"(?s)\s*/\* Do not attempt EAS if schedutil is not being used\. \*/"
+    r"\s*policy = cpufreq_cpu_get\(i\);"
+    r"\s*if \(!policy\)\s*goto free;"
+    r"\s*gov = policy->governor;"
+    r"\s*cpufreq_cpu_put\(policy\);"
+    r"\s*if \(gov != &schedutil_gov\) \{.*?\n\s*\}"
+)
+topology, gate_count = gate.subn("", topology, count=1)
+if gate_count != 1:
+    raise SystemExit(f"expected one EAS schedutil-only gate, found {gate_count}")
+topology = topology.replace("struct cpufreq_governor *gov;\n", "")
+topology_path.write_text(topology)
+if "gov != &schedutil_gov" in topology or "Disabling EAS, schedutil is mandatory" in topology:
+    raise SystemExit("EAS is still gated by the selected CPUFreq governor")
 cpufreq = one_file("drivers/cpufreq/cpufreq.c").read_text()
 if "sched_cpufreq_governor_change(policy, old_gov);" not in cpufreq:
     raise SystemExit("existing cpufreq governor-change callback missing")
@@ -123,8 +139,9 @@ if "se_load(se) * READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
     raise SystemExit("HMP LITTLE down-migration margin readback failed")
 if "HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
     raise SystemExit("HMP BIG migration margin readback failed")
-if "gov != &schedutil_gov" not in one_file("kernel/sched/topology.c").read_text():
-    raise SystemExit("EAS governor gate was unexpectedly changed")
+topology_after = one_file("kernel/sched/topology.c").read_text()
+if "gov != &schedutil_gov" in topology_after:
+    raise SystemExit("EAS must stay active independently of CPUFreq governor")
 if "sched_cpufreq_governor_change(policy, old_gov);" not in one_file("drivers/cpufreq/cpufreq.c").read_text():
     raise SystemExit("cpufreq governor-switch callback was unexpectedly changed")
 
@@ -144,7 +161,8 @@ audit.write_text("\n".join([
     "Hybrid_mode=HMP only when EAS is active and root_domain is overutilized",
     "HMP_mode=explicit mode 0 only",
     "non_schedutil_fallback=disabled; governor switch cannot activate HMP in EAS/Hybrid modes",
-    "governor_gate=preserved",
+    "EAS_governor_gate=removed; EAS placement remains active for every CPUFreq governor",
+    "governor_role=frequency_only",
     "governor_switch_rebuild_callback=preserved",
     "frequency_control=selected CPUFreq governor only",
     "thermal_and_OPP_limits=unchanged",
