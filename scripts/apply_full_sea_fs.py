@@ -11,7 +11,7 @@ import tarfile
 
 EXPECTED = "4.19.191"
 BUILD_METADATA = {"Kconfig", "Makefile", "Kbuild"}
-PRESERVE_SOURCE = {Path("exec.c"), Path("open.c"), Path("read_write.c")}
+PRESERVE_SOURCE = {Path("exec.c"), Path("open.c"), Path("read_write.c"), Path("stat.c")}
 
 def run(src, args, check=True):
     p = subprocess.run(["git", "-C", str(src), *args], stdout=subprocess.PIPE,
@@ -85,7 +85,7 @@ def main():
     copied = [p for p in target.rglob("*") if p.is_file() or p.is_symlink()]
     require(len(copied) >= 100, "copied fs/ tree is unexpectedly small")
     for rel in ("namespace.c", "super.c", "f2fs/super.c", "fuse/inode.c",
-                "ext4/super.c", "Kconfig", "Makefile", "exec.c", "open.c", "read_write.c"):
+                "ext4/super.c", "Kconfig", "Makefile", "exec.c", "open.c", "read_write.c", "stat.c"):
         require((target / rel).is_file(), "required imported/compatibility file missing: fs/" + rel)
     diff_check = run(src, ["diff", "HEAD", "--check"], check=False)
     require(diff_check.returncode == 0, "imported fs/ still has whitespace errors:\n" +
@@ -108,7 +108,7 @@ def main():
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
         "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",
-        "kernelSU_integration=Fleux 4.19.325 exec.c/open.c/read_write.c retained",
+        "kernelSU_integration=Fleux 4.19.325 exec.c/open.c/read_write.c/stat.c retained",
         "files_in_git_tree=" + str(len(files)),
         "files_on_disk=" + str(len(copied)),
         "files_whitespace_normalized=" + str(normalized),
