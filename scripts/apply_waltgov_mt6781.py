@@ -348,23 +348,12 @@ kconfig.write_text(k)
 makefile.write_text(mk)
 (sched_dir / "cpufreq_walt.c").write_text(su)
 
-# Preserve EAS domain rebuilds when the dedicated WALT governor is selected.
+# Keep the schedutil WALT utilization path, but do not add governor-change
+# callbacks here. The final governor-independent EAS pass removes scheduler
+# domain rebuilds on all CPUFreq governor transitions.
 base = source.read_text()
 base = add_walt_frequency_path(base, "schedutil WALT frequency utilization")
-extern_anchor = "extern bool sched_energy_update;\n"
-if base.count(extern_anchor) != 1:
-    raise SystemExit("schedutil EAS extern anchor missing or duplicated")
-base = base.replace(extern_anchor,
-                    extern_anchor + "extern struct cpufreq_governor waltgov_gov;\n", 1)
-callback_anchor = "if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov) {"
-callback_replacement = ("if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov ||\n"
-                        "\t    old_gov == &waltgov_gov || policy->governor == &waltgov_gov) {")
-if base.count(callback_anchor) != 1:
-    raise SystemExit("schedutil EAS callback condition missing or duplicated")
-base = base.replace(callback_anchor, callback_replacement, 1)
 source.write_text(base)
-if "old_gov == &waltgov_gov" not in base or "policy->governor == &waltgov_gov" not in base:
-    raise SystemExit("WALT governor EAS callback audit failed")
 print(
     "result=PASS\n"
     "governor=walt\n"
