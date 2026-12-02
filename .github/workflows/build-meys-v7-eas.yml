@@ -108,3 +108,5 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
+
+# Capacity-margin validation covers EAS, MTK fits_capacity, and HMP up/down migration.
