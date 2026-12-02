@@ -129,7 +129,6 @@ SCHED_PROTECTED = {
     "sched_autogroup_enabled",
     "sched_energy_aware",
     "sched_cpu_mode",
-    "sched_cfs_bandwidth_slice_us",
     "sched_rt_period_us",
     "sched_rt_runtime_us",
     "sched_rr_timeslice_ms",
@@ -197,6 +196,14 @@ zero_decls = (
 )
 if "static int sched_minimum_zero = 0;" not in source:
     source = source.replace(anchor, zero_decls + anchor, 1)
+
+# Remove the userspace CFS bandwidth slice knob from the exposed sysctl table.
+# This hides only the tuning interface; it does not disable CFS bandwidth control.
+cfs_slice = re.search(r'(?m)^\\s*\\{(?:(?!^\\s*\\}).)*?\\.procname\\s*=\\s*"sched_cfs_bandwidth_slice_us"(?:(?!^\\s*\\}).)*?^\\s*\\},?\\s*\\n', source, re.S)
+if cfs_slice:
+    source = source[:cfs_slice.start()] + source[cfs_slice.end():]
+if '"sched_cfs_bandwidth_slice_us"' in source:
+    raise SystemExit("CFS bandwidth slice sysctl entry remains exposed")
 
 matches = list(re.finditer(r'\.procname\s*=\s*"([^"]+)"', source))
 edits = []
