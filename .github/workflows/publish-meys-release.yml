@@ -1,6 +1,10 @@
 name: Publish MEYS Release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-meys-release.yml"
   workflow_dispatch:
     inputs:
       run_id:
@@ -36,14 +40,20 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      BUILD_RUN_ID: ${{ inputs.run_id || '46919087469' }}
+      ARTIFACT_NAME: ${{ inputs.artifact_name || 'MEYS-V7.6' }}
+      TAG_NAME: ${{ inputs.tag_name || 'meys-v7.6' }}
+      RELEASE_NAME: ${{ inputs.release_name || 'MEYS V7.6' }}
+      TARGET_REF: ${{ inputs.target_ref || 'feature/meys-v7.6' }}
     steps:
       - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.run_id }}
-          name: ${{ inputs.artifact_name }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+          name: ${{ env.ARTIFACT_NAME }}
           path: release-files
 
       - name: Validate release files
@@ -61,13 +71,10 @@ jobs:
       - name: Create or update latest release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ inputs.tag_name }}
-          RELEASE_NAME: ${{ inputs.release_name }}
-          TARGET_REF: ${{ inputs.target_ref }}
         shell: bash
         run: |
           set -euo pipefail
-          NOTES="MEYS kernel release. Built from workflow run ${{ inputs.run_id }}. Source: ${{ inputs.target_ref }}."
+          NOTES="MEYS kernel release. Built from workflow run $BUILD_RUN_ID. Source: $TARGET_REF."
           if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG_NAME" --title "$RELEASE_NAME" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
