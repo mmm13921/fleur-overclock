@@ -15,7 +15,7 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     ;;
   "v12:meys-v12-android-data-sdcardfs")
     EXPECTED_SOURCE_COMMIT="6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9"
-    LOCALVERSION="-Meys-V12-EEVDF-AndroidData"
+    LOCALVERSION="-Meys-V12-EEVDF-AndroidData-414Compat"
     ;;
   "v12:meys-v12-stability-no-sdcardfs")
     EXPECTED_SOURCE_COMMIT="6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9"
@@ -214,8 +214,15 @@ grep -qx "result=PASS" "$ARTIFACT_DIR/cgroup-interface-audit.txt"
 cp "$WORKSPACE/scripts/check_cgroup_runtime.sh" "$ARTIFACT_DIR/check-cgroup-runtime.sh"
 cp "$WORKSPACE/scripts/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset_v2.sh"
 cp "$WORKSPACE/docs/cpuset-v2-runtime.md" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
+if [[ "$BUILD_PROFILE" == "meys-v12-android-data-sdcardfs" ]]; then
+  export SDCARD_FS_MODE=enabled
+  STORAGE_AUDIT_MODE=sdcardfs
+else
+  export SDCARD_FS_MODE=disabled
+  STORAGE_AUDIT_MODE=fuse
+fi
 bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
-python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt"
+python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" "$STORAGE_AUDIT_MODE"
 grep -qx "CONFIG_QUOTA=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS_XATTR=y" "$OUT_DIR/.config"
@@ -287,7 +294,8 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   fi
   echo "f2fs_projectid=unmodified Xiaomi sea-t-oss 4.19.191 native F2FS project-ID implementation"
   echo "f2fs_project_quota=real quota transfer and inode persistence; requires on-disk EXTRA_ATTR and PRJQUOTA"
-  echo "android13_mediaprovider_bridge=not built or included in this kernel-only stability test"
+  echo "android13_mediaprovider_bridge=userspace component; not part of kernel image"
+  echo "android_data_profile=sdcardfs compatibility layer selected only for mays-v12-android-data-sdcardfs; FUSE passthrough retained"
   echo "toolchain=Android LLVM clang-r563880c"
   echo "compiler=$CLANG_VERSION"
   echo "kernel_image=Image.gz-dtb"
