@@ -47,12 +47,11 @@ def main():
     require(archive, "could not archive donor fs/")
 
     target = src / "fs"
-    # Preserve 4.19.325 Kconfig/Makefile/Kbuild integration so the newer
-    # Fleux configuration continues to describe and select its filesystem objects.
-    metadata = {}
+    # Preserve 4.19.325 build metadata and the Fleux BakaSU execveat call site.
+    preserved = {}
     for p in target.rglob("*"):
         if p.is_file() and (p.name in BUILD_METADATA or p.relative_to(target) == Path("exec.c")):
-            metadata[p.relative_to(target)] = p.read_bytes()
+            preserved[p.relative_to(target)] = p.read_bytes()
 
     if target.exists():
         shutil.rmtree(target)
@@ -63,7 +62,7 @@ def main():
                 "archive contains a path outside fs/")
         tf.extractall(src)
 
-    for rel, data in metadata.items():
+    for rel, data in preserved.items():
         dest = target / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
@@ -87,9 +86,10 @@ def main():
     required = [
         "fs/namespace.c", "fs/super.c", "fs/f2fs/super.c",
         "fs/fuse/inode.c", "fs/ext4/super.c", "fs/Kconfig", "fs/Makefile",
+        "fs/exec.c",
     ]
     for rel in required:
-        require((src / rel).is_file(), "required donor file missing: " + rel)
+        require((src / rel).is_file(), "required donor/compatibility file missing: " + rel)
     diff_check = run(src, ["diff", "HEAD", "--check"], check=False)
     require(diff_check.returncode == 0, "imported fs/ still has whitespace errors:\n" +
             diff_check.stdout.decode(errors="replace") + diff_check.stderr.decode(errors="replace"))
@@ -110,7 +110,8 @@ def main():
         "filesystem_reference_kernel=Linux " + donor_version,
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
-        "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",\n        "exec_integration=Fleux 4.19.325 fs/exec.c retained for BakaSU execveat hook",
+        "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",
+        "exec_integration=Fleux 4.19.325 fs/exec.c retained for BakaSU execveat hook",
         "files_in_git_tree=" + str(len(files)),
         "files_on_disk=" + str(len(copied)),
         "files_whitespace_normalized=" + str(normalized),
