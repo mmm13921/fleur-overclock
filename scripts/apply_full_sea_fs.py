@@ -23,6 +23,10 @@ def require(ok, msg):
     if not ok:
         raise SystemExit("full SEA fs transplant failed: " + msg)
 
+def clean_indent(match):
+    prefix = match.group(0)
+    return prefix.replace(" ", "") if "\t" in prefix else prefix
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit("Usage: apply_full_sea_fs.py SOURCE_DIR REPORT_PATH")
@@ -50,7 +54,8 @@ def main():
                 "archive contains a path outside fs/")
         tf.extractall(src)
 
-    # Normalize upstream indentation and trailing whitespace for the strict diff gate.
+    # Preserve Kconfig/help indentation; only remove spaces preceding tabs
+    # and trailing whitespace that trigger the repository's strict diff gate.
     normalized = 0
     for p in target.rglob("*"):
         if not p.is_file() or p.is_symlink():
@@ -59,7 +64,7 @@ def main():
             original = p.read_text()
         except (UnicodeDecodeError, OSError):
             continue
-        cleaned = re.sub(r"(?m)^[ \t]+", lambda m: m.group(0).replace(" ", ""), original)
+        cleaned = re.sub(r"(?m)^[ \t]+", clean_indent, original)
         cleaned = re.sub(r"[ \t]+(?=\r?$)", "", cleaned, flags=re.M)
         if cleaned != original:
             p.write_text(cleaned)
