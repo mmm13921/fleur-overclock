@@ -55,11 +55,11 @@ def patch_governor(path, cpu_struct, get_func, start_func, label):
         r"unsigned\s+long\s+max\s*=\s*arch_scale_cpu_capacity\s*\(\s*NULL\s*,\s*sg_cpu->cpu\s*\)\s*;",
         get_body,
     )
-    max_assign = re.search(r"sg_cpu->max\s*=\s*max\s*;", get_body)
+    max_assign = re.search(r"(?m)^[ \t]*sg_cpu->max[ \t]*=[ \t]*max[ \t]*;[ \t]*(?:\n|$)", get_body)
     if not max_decl or not max_assign:
         raise SystemExit(f"{label}: dynamic capacity anchors changed; refusing unsafe patch")
     get_body = get_body[:max_decl.start()] + "unsigned long max = READ_ONCE(sg_cpu->max);" + get_body[max_decl.end():]
-    max_assign = re.search(r"sg_cpu->max\s*=\s*max\s*;", get_body)
+    max_assign = re.search(r"(?m)^[ \t]*sg_cpu->max[ \t]*=[ \t]*max[ \t]*;[ \t]*(?:\n|$)", get_body)
     if not max_assign:
         raise SystemExit(f"{label}: runtime max cache assignment anchor changed")
     get_body = get_body[:max_assign.start()] + get_body[max_assign.end():]
