@@ -86,4 +86,4 @@ jobs:
               --latest \
               --repo "$GITHUB_REPOSITORY"
           fi
-          gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json name,tagName,isLatest,url
+          gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json name,tagName,url
