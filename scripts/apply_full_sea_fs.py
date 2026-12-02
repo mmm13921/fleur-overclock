@@ -51,7 +51,7 @@ def main():
     preserved = {}
     for p in target.rglob("*"):
         rel = p.relative_to(target)
-        if p.is_file() and (p.name in BUILD_METADATA or rel in PRESERVE_SOURCE):
+        if p.is_file() and (p.name in BUILD_METADATA or rel in PRESERVE_SOURCE or "susfs" in str(rel).lower()):
             preserved[rel] = p.read_bytes()
 
     if target.exists():
@@ -108,7 +108,7 @@ def main():
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
         "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",
-        "kernelSU_integration=Fleux 4.19.325 exec.c/open.c/read_write.c/stat.c retained",
+        "kernelSU_integration=Fleux 4.19.325 exec.c/open.c/read_write.c/stat.c and SUSFS files retained",
         "files_in_git_tree=" + str(len(files)),
         "files_on_disk=" + str(len(copied)),
         "files_whitespace_normalized=" + str(normalized),
