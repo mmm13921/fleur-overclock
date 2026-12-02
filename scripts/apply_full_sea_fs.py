@@ -51,7 +51,7 @@ def main():
     # Fleux configuration continues to describe and select its filesystem objects.
     metadata = {}
     for p in target.rglob("*"):
-        if p.is_file() and p.name in BUILD_METADATA:
+        if p.is_file() and (p.name in BUILD_METADATA or p.relative_to(target) == Path("exec.c")):
             metadata[p.relative_to(target)] = p.read_bytes()
 
     if target.exists():
@@ -110,7 +110,7 @@ def main():
         "filesystem_reference_kernel=Linux " + donor_version,
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
-        "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",
+        "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",\n        "exec_integration=Fleux 4.19.325 fs/exec.c retained for BakaSU execveat hook",
         "files_in_git_tree=" + str(len(files)),
         "files_on_disk=" + str(len(copied)),
         "files_whitespace_normalized=" + str(normalized),
