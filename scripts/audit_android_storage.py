@@ -1,10 +1,13 @@
 from pathlib import Path
 import sys
 
-if len(sys.argv) != 4:
-    raise SystemExit("Usage: audit_android_storage.py SOURCE_DIR CONFIG_PATH REPORT_PATH")
+if len(sys.argv) not in (4, 5):
+    raise SystemExit("Usage: audit_android_storage.py SOURCE_DIR CONFIG_PATH REPORT_PATH [sdcardfs|fuse]")
 
-src, config_path, report_path = map(lambda p: Path(p).resolve(), sys.argv[1:])
+src, config_path, report_path = map(lambda p: Path(p).resolve(), sys.argv[1:4])
+storage_mode = sys.argv[4] if len(sys.argv) == 5 else "fuse"
+if storage_mode not in ("sdcardfs", "fuse"):
+    raise SystemExit("storage mode must be sdcardfs or fuse")
 cfg = set(config_path.read_text().splitlines())
 
 def require_config(symbol):
@@ -25,12 +28,18 @@ for symbol in (
     "FUSE_FS", "CONFIGFS_FS", "OVERLAY_FS", "F2FS_FS",
     "F2FS_FS_XATTR", "F2FS_FS_POSIX_ACL", "F2FS_FS_ENCRYPTION",
     "FS_ENCRYPTION", "FS_ENCRYPTION_INLINE_CRYPT", "QUOTA",
-    "QUOTA_NETLINK_INTERFACE",
+    "QUOTA_NETLINK_INTERFACE", "EXT4_FS", "EXT4_FS_POSIX_ACL",
+    "EXT4_FS_ENCRYPTION", "FS_POSIX_ACL",
 ):
     require_config(symbol)
 
-if "CONFIG_SDCARD_FS=y" in cfg:
-    raise SystemExit("Android storage audit: sdcardfs must be disabled in this stability build")
+if storage_mode == "sdcardfs":
+    require_config("SDCARD_FS")
+    require_text("fs/sdcardfs/Makefile", ("sdcardfs-y",), "sdcardfs build integration")
+    require_text("fs/sdcardfs/main.c", ("sdcardfs_fs_type",), "sdcardfs filesystem registration")
+    require_text("fs/sdcardfs/derived_perm.c", ("derive_permissions",), "Android derived-permission path")
+elif "CONFIG_SDCARD_FS=y" in cfg:
+    raise SystemExit("Android storage audit: sdcardfs unexpectedly enabled in FUSE profile")
 
 # Keep Fleux's FUSE passthrough implementation for the shared-storage parent
 # mount. The stock 4.19.191 runtime evidence showed sdcardfs stacked over
@@ -64,6 +73,23 @@ require_text(
     ),
     "FUSE passthrough UAPI",
 )
+# Private app data (/data/user/0 and /data/user_de/0) depends on VFS, fscrypt,
+# inode metadata and filesystem ACL/xattr semantics, not on sdcardfs.
+require_text("fs/crypto/policy.c", ("fscrypt_ioctl_set_policy", "fscrypt_inherit_context"),
+             "fscrypt policy and directory-inheritance path")
+require_text("fs/crypto/keysetup.c", ("fscrypt_get_encryption_info",),
+             "fscrypt key setup path")
+require_text("fs/ext4/super.c", ("ext4_encryption_ops",),
+             "EXT4 fscrypt integration")
+require_text("fs/f2fs/super.c", ("f2fs_cryptops",),
+             "F2FS fscrypt integration")
+require_text("fs/namei.c", ("vfs_create", "vfs_unlink", "vfs_rename"),
+             "VFS create/unlink/rename operations")
+require_text("fs/attr.c", ("notify_change",),
+             "VFS ownership/mode metadata update path")
+require_text("fs/xattr.c", ("vfs_setxattr", "vfs_getxattr"),
+             "VFS xattr path")
+
 require_text(
     "fs/f2fs/f2fs.h",
     (
@@ -81,20 +107,22 @@ require_text(
 report_path.parent.mkdir(parents=True, exist_ok=True)
 lines = [
     "result=PASS",
-    "target=Fleux V12 stability isolation (sdcardfs disabled)",
+    "target=Fleux V12 Android app-data compatibility profile",
     "upstream_base=daliboss/fleux v12",
     "upstream_commit=6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9",
     "reference_runtime=official Fleur 4.19.191",
-    "reference_android_data_mount=unchanged; sdcardfs disabled for isolation",
+    "shared_storage_mode=" + storage_mode,
+    "private_app_data=/data/user/0 and /data/user_de/0 via VFS + fscrypt + F2FS/EXT4",
+    "shared_app_data=/storage/emulated/0/Android/data and Android/obb via " + storage_mode,
     "CONFIG_CONFIGFS_FS=y",
-    "CONFIG_SDCARD_FS=n (disabled)",
+    "CONFIG_SDCARD_FS=" + ("y" if storage_mode == "sdcardfs" else "n"),
     "FUSE_FS=y",
     "FUSE_passthrough=retained for shared-storage parent mount",
     "overlayfs=enabled",
     "F2FS_xattr_acl_encryption=enabled",
     "inline_file_encryption=enabled",
     "F2FS_project_id=compatibility path retained",
-    "runtime_expectation=sdcardfs should not appear in /proc/filesystems; Android/data mount behavior is unchanged",
+    "runtime_expectation=verify /proc/filesystems, /proc/mounts, Android/data and Android/obb on device",
     "runtime_limit=CI cannot prove lock-screen stability; validate boot, touch and storage on device",
     "userdata_mutation=none",
     "userdata_reformat=not required or performed",
