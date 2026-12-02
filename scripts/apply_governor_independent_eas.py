@@ -125,6 +125,7 @@ if removed != 1:
     raise SystemExit(
         "schedutil EAS governor-change callback tail missing/duplicated; refusing partial isolation"
     )
+sugov = sugov.rstrip() + "\n"
 if "sched_cpufreq_governor_change" in sugov or "rebuild_sd_work" in sugov:
     raise SystemExit("scheduler-domain rebuild callback remains in schedutil")
 sugov_path.write_text(sugov)
