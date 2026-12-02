@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replace kernel fs/ with Xiaomi SEA 4.19.191 sources, retaining 4.19.325 build metadata."""
+"""Replace kernel fs/ with Xiaomi SEA 4.19.191 sources, retaining 4.19.325 integration."""
 from pathlib import Path
 import hashlib
 import io
@@ -11,6 +11,7 @@ import tarfile
 
 EXPECTED = "4.19.191"
 BUILD_METADATA = {"Kconfig", "Makefile", "Kbuild"}
+PRESERVE_SOURCE = {Path("exec.c"), Path("open.c")}
 
 def run(src, args, check=True):
     p = subprocess.run(["git", "-C", str(src), *args], stdout=subprocess.PIPE,
@@ -47,11 +48,11 @@ def main():
     require(archive, "could not archive donor fs/")
 
     target = src / "fs"
-    # Preserve 4.19.325 build metadata and the Fleux BakaSU execveat call site.
     preserved = {}
     for p in target.rglob("*"):
-        if p.is_file() and (p.name in BUILD_METADATA or p.relative_to(target) == Path("exec.c")):
-            preserved[p.relative_to(target)] = p.read_bytes()
+        rel = p.relative_to(target)
+        if p.is_file() and (p.name in BUILD_METADATA or rel in PRESERVE_SOURCE):
+            preserved[rel] = p.read_bytes()
 
     if target.exists():
         shutil.rmtree(target)
@@ -83,13 +84,9 @@ def main():
 
     copied = [p for p in target.rglob("*") if p.is_file() or p.is_symlink()]
     require(len(copied) >= 100, "copied fs/ tree is unexpectedly small")
-    required = [
-        "fs/namespace.c", "fs/super.c", "fs/f2fs/super.c",
-        "fs/fuse/inode.c", "fs/ext4/super.c", "fs/Kconfig", "fs/Makefile",
-        "fs/exec.c",
-    ]
-    for rel in required:
-        require((src / rel).is_file(), "required donor/compatibility file missing: " + rel)
+    for rel in ("namespace.c", "super.c", "f2fs/super.c", "fuse/inode.c",
+                "ext4/super.c", "Kconfig", "Makefile", "exec.c", "open.c"):
+        require((target / rel).is_file(), "required imported/compatibility file missing: fs/" + rel)
     diff_check = run(src, ["diff", "HEAD", "--check"], check=False)
     require(diff_check.returncode == 0, "imported fs/ still has whitespace errors:\n" +
             diff_check.stdout.decode(errors="replace") + diff_check.stderr.decode(errors="replace"))
@@ -111,7 +108,7 @@ def main():
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
         "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",
-        "exec_integration=Fleux 4.19.325 fs/exec.c retained for BakaSU execveat hook",
+        "kernelSU_integration=Fleux 4.19.325 fs/exec.c and fs/open.c retained",
         "files_in_git_tree=" + str(len(files)),
         "files_on_disk=" + str(len(copied)),
         "files_whitespace_normalized=" + str(normalized),
