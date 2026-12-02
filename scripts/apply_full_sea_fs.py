@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Replace the complete kernel fs/ subtree with Xiaomi SEA 4.19.191 and audit it."""
+from pathlib import Path
+import hashlib
+import io
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+
+EXPECTED = "4.19.191"
+
+def run(src, args, check=True):
+    p = subprocess.run(["git", "-C", str(src), *args], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    if check and p.returncode:
+        raise SystemExit("git " + " ".join(args) + " failed:\n" +
+                         p.stderr.decode(errors="replace"))
+    return p
+
+def require(ok, msg):
+    if not ok:
+        raise SystemExit("full SEA fs transplant failed: " + msg)
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit("Usage: apply_full_sea_fs.py SOURCE_DIR REPORT_PATH")
+    src, report = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    require((src / ".git").is_dir(), "source is not a Git checkout")
+    version = run(src, ["show", "FETCH_HEAD:Makefile"]).stdout.decode(errors="replace")
+    m = re.search(r"(?m)^VERSION\s*=\s*(\d+)\s*\nPATCHLEVEL\s*=\s*(\d+)\s*\nSUBLEVEL\s*=\s*(\d+)", version)
+    require(m is not None, "donor Makefile version is unavailable")
+    donor_version = ".".join(m.groups())
+    require(donor_version == EXPECTED, "donor is " + donor_version + ", expected " + EXPECTED)
+    donor_sha = run(src, ["rev-parse", "FETCH_HEAD"]).stdout.decode().strip()
+
+    listing = run(src, ["ls-tree", "-r", "--name-only", "FETCH_HEAD", "--", "fs/"]).stdout.decode()
+    files = [x for x in listing.splitlines() if x.startswith("fs/")]
+    require(files, "donor fs/ tree is empty")
+    archive = run(src, ["archive", "--format=tar", "FETCH_HEAD", "fs/"]).stdout
+    require(archive, "could not archive donor fs/")
+    target = src / "fs"
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tf:
+        members = tf.getmembers()
+        require(all(m.name == "fs" or m.name.startswith("fs/") for m in members),
+                "archive contains a path outside fs/")
+        tf.extractall(src)
+
+    copied = [p for p in target.rglob("*") if p.is_file() or p.is_symlink()]
+    require(len(copied) >= 100, "copied fs/ tree is unexpectedly small")
+    required = [
+        "fs/namespace.c", "fs/super.c", "fs/f2fs/super.c",
+        "fs/fuse/inode.c", "fs/ext4/super.c", "fs/Kconfig", "fs/Makefile",
+    ]
+    for rel in required:
+        require((src / rel).is_file(), "required donor file missing: " + rel)
+
+    # Record hashes for the complete imported tree; compiler/linker validation
+    # is performed by the normal MEYS V7.6 kernel build immediately afterwards.
+    digest = hashlib.sha256()
+    for p in sorted(copied, key=lambda x: str(x.relative_to(src))):
+        rel = str(p.relative_to(src))
+        digest.update(rel.encode())
+        if p.is_file() and not p.is_symlink():
+            digest.update(p.read_bytes())
+        else:
+            digest.update(str(p.readlink()).encode())
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text("\n".join([
+        "result=PASS",
+        "filesystem_tree=complete fs/ subtree copied from official Xiaomi SEA",
+        "filesystem_reference=MiCode/Xiaomi_Kernel_OpenSource sea-t-oss",
+        "filesystem_reference_kernel=Linux " + donor_version,
+        "filesystem_reference_commit=" + donor_sha,
+        "fleux_base_kernel=Linux 4.19.325",
+        "files_in_git_tree=" + str(len(files)),
+        "files_on_disk=" + str(len(copied)),
+        "fs_tree_sha256=" + digest.hexdigest(),
+        "compatibility=compile and link validation delegated to full MEYS build",
+        "device_boot_validation=required",
+    ]) + "\n")
+    print("FULL SEA 4.19.191 fs/ TRANSPLANT PASSED")
+    print("donor=" + donor_sha)
+    print("files=" + str(len(copied)))
+
+if __name__ == "__main__":
+    main()
