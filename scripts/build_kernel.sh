@@ -1,7 +1,11 @@
 set -Eeuo pipefail
 SOURCE_REF="${1:-v12}"
 BUILD_PROFILE="${2:-meys-v12-android-data-sdcardfs}"
+REQUESTED_BUILD_PROFILE="$BUILD_PROFILE"
 BUILD_LABEL="${3:-}"
+if [[ "$BUILD_PROFILE" == "meys-v12-full-no-sdcardfs" ]]; then
+  BUILD_PROFILE="meys-v12-build62-walt-full-mt6781"
+fi
 SOURCE_URL="https://gitlab.com/daliboss/fleux.git"
 WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
 SRC_DIR="${SRC_DIR:-$WORKSPACE/kernel-src}"
@@ -58,6 +62,9 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     exit 2
     ;;
 esac
+if [[ "$REQUESTED_BUILD_PROFILE" == "meys-v12-full-no-sdcardfs" ]]; then
+  LOCALVERSION="-Meys-Full-NoSDCardFS"
+fi
 if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" ]]; then
   [[ "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
@@ -97,6 +104,11 @@ python3 "$WORKSPACE/scripts/apply_scheduler_modes.py" "$SRC_DIR" "$ARTIFACT_DIR/
 grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 python3 "$WORKSPACE/scripts/apply_modem_pm_compat.py" "$SRC_DIR" > "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Applied MT6781 DPMAIF syscore PM safety patch." "$ARTIFACT_DIR/modem-pm-audit.txt"
+if [[ "$REQUESTED_BUILD_PROFILE" == "meys-v12-full-no-sdcardfs" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_gpu_governors.py"
+  python3 "$WORKSPACE/scripts/apply_gpu_governors.py" "$SRC_DIR" "$ARTIFACT_DIR/gpu-governor-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-governor-audit.txt"
+fi
 python3 -m py_compile "$WORKSPACE/scripts/apply_fuse_passthrough_coherency.py"
 python3 "$WORKSPACE/scripts/apply_fuse_passthrough_coherency.py" "$SRC_DIR" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt"
 grep -q "^result=PASS$" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt"
@@ -221,7 +233,8 @@ else
   export SDCARD_FS_MODE=disabled
   STORAGE_AUDIT_MODE=fuse
 fi
-bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
+SDCARD_FS_MODE=disabled bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
+grep -qx "# CONFIG_SDCARD_FS is not set" "$OUT_DIR/.config" || { echo "SDCardFS must be disabled in the full no-sdcardfs profile." >&2; exit 1; }
 python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" "$STORAGE_AUDIT_MODE"
 grep -qx "CONFIG_QUOTA=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS=y" "$OUT_DIR/.config"
@@ -248,7 +261,13 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "source_commit=$SOURCE_COMMIT"
   echo "device_config=fleur_defconfig"
   echo "arch=arm64"
-  echo "build_profile=$BUILD_PROFILE"
+  echo "build_profile=$REQUESTED_BUILD_PROFILE"
+  echo "expanded_build_profile=$BUILD_PROFILE"
+  if [[ "$REQUESTED_BUILD_PROFILE" == "meys-v12-full-no-sdcardfs" ]]; then
+    echo "gpu_governors=/sys/kernel/gpu; GED default; simple_ondemand,dummy,performance,powersave,userspace,ondemand,conservative,interactive; original MTK thermal OPP clamps retained"
+    echo "gpu_governor_audit=gpu-governor-audit.txt"
+    echo "sdcardfs=disabled; FUSE passthrough retained"
+  fi
   [[ -z "$BUILD_LABEL" ]] || echo "kernel_name=$BUILD_LABEL"
   echo "debug_archive=debug-archive.md; historical and unresolved device issues included; see status labels in archive"
   echo "modem_dpmaif_pm=MT6781 DPMAIF syscore resume only in READY/EXCEPTION; null-safe suspend/resume; no full 4.14 driver port"
@@ -304,7 +323,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
-  sha256sum "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
+  sha256sum "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/gpu-governor-audit.txt" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/conservative-governor-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/conservative-governor-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt"; fi
