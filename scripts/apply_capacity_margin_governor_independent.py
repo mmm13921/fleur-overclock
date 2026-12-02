@@ -56,27 +56,9 @@ if margin_count != 1:
     raise SystemExit(f"expected one stock HMP_CAPACITY_MARGIN=1280, found {margin_count}")
 hmp_c_path.write_text(hmp_c)
 
-# Apply the same live margin to both migration directions. The original
-# Fleur HMP code guarded big-CPU spare capacity, but its little-CPU
-# down-migration affordability check ignored capacity_margin entirely.
-old_slow_afford = (
-    "#define hmp_task_slow_cpu_afford(L, se) " + "\\\n"
-    "\t(L->acap > 0 && L->acap >= se_load(se))"
-)
-new_slow_afford = (
-    "#define hmp_task_slow_cpu_afford(L, se) " + "\\\n"
-    "\t((L->acap > 0) && " + "\\\n"
-    "\t ((L->acap * SCHED_CAPACITY_SCALE) >= " + "\\\n"
-    "\t  (se_load(se) * HMP_CAPACITY_MARGIN)))"
-)
-if hmp_c.count(old_slow_afford) != 1:
-    raise SystemExit(
-        "expected one HMP little-CPU affordability check without margin; "
-        f"found {hmp_c.count(old_slow_afford)}"
-    )
-hmp_c = hmp_c.replace(old_slow_afford, new_slow_afford, 1)
-hmp_c_path.write_text(hmp_c)
-
+# Capacity margin governs only admission to the big cluster. Keep Fleur's
+# native little-cluster affordability check unchanged so a task already on
+# a big CPU can return to LITTLE under every CPUFreq governor.
 hmp_h_path = one_file("kernel/sched/hmp.h")
 hmp_h = hmp_h_path.read_text()
 if "#include <linux/jump_label.h>" not in hmp_h:
@@ -117,8 +99,6 @@ hmp_h_path.write_text(hmp_h)
 
 if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
     raise SystemExit("HMP runtime margin readback failed")
-if "se_load(se) * HMP_CAPACITY_MARGIN" not in hmp_c_path.read_text():
-    raise SystemExit("HMP little-CPU migration margin readback failed")
 if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text():
     raise SystemExit("HMP EAS-inactive fallback readback failed")
 if "return !static_branch_unlikely(&sched_energy_present);" not in hmp_h_path.read_text():
@@ -134,8 +114,8 @@ audit.write_text("\n".join([
     "sysctl=/proc/sys/kernel/sched_capacity_margin",
     "EAS_fits_capacity=READ_ONCE(capacity_margin)",
     "HMP_big_cpu_spare_capacity=READ_ONCE(capacity_margin)",
-    "HMP_little_cpu_down_migration=capacity_margin_scaled",
-    "HMP_both_migration_directions=shared_live_margin",
+    "HMP_little_cpu_down_migration=native_fleur_affordability_unchanged",
+    "HMP_big_cluster_admission=shared_live_margin",
     "shared_margin=PASS",
     "EAS_mode=preserved when sched_energy_present is active",
     "non_schedutil_fallback=HMP when sched_energy_present is inactive",
