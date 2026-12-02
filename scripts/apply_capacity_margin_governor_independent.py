@@ -59,12 +59,16 @@ hmp_c_path.write_text(hmp_c)
 # Apply the same live margin to both migration directions. The original
 # Fleur HMP code guarded big-CPU spare capacity, but its little-CPU
 # down-migration affordability check ignored capacity_margin entirely.
-old_slow_afford = r"""#define hmp_task_slow_cpu_afford(L, se) \\
-	(L->acap > 0 && L->acap >= se_load(se))"""
-new_slow_afford = r"""#define hmp_task_slow_cpu_afford(L, se) \\
-	((L->acap > 0) && \\
-	 ((L->acap * SCHED_CAPACITY_SCALE) >= \\
-	  (se_load(se) * HMP_CAPACITY_MARGIN)))"""
+old_slow_afford = (
+    "#define hmp_task_slow_cpu_afford(L, se) " + "\\\n"
+    "\t(L->acap > 0 && L->acap >= se_load(se))"
+)
+new_slow_afford = (
+    "#define hmp_task_slow_cpu_afford(L, se) " + "\\\n"
+    "\t((L->acap > 0) && " + "\\\n"
+    "\t ((L->acap * SCHED_CAPACITY_SCALE) >= " + "\\\n"
+    "\t  (se_load(se) * HMP_CAPACITY_MARGIN)))"
+)
 if hmp_c.count(old_slow_afford) != 1:
     raise SystemExit(
         "expected one HMP little-CPU affordability check without margin; "
