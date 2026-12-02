@@ -199,7 +199,7 @@ if "static int sched_minimum_zero = 0;" not in source:
 
 # Remove the userspace CFS bandwidth slice knob from the exposed sysctl table.
 # This hides only the tuning interface; it does not disable CFS bandwidth control.
-cfs_slice = re.search(r'(?m)^\\s*\\{(?:(?!^\\s*\\}).)*?\\.procname\\s*=\\s*"sched_cfs_bandwidth_slice_us"(?:(?!^\\s*\\}).)*?^\\s*\\},?\\s*\\n', source, re.S)
+cfs_slice = re.search(r'(?m)^\s*\\{(?:(?!^\s*\\}).)*?\.procname\s*=\s*"sched_cfs_bandwidth_slice_us"(?:(?!^\s*\\}).)*?^\s*\\},?\s*\\n', source, re.S)
 if cfs_slice:
     source = source[:cfs_slice.start()] + source[cfs_slice.end():]
 if '"sched_cfs_bandwidth_slice_us"' in source:
