@@ -48,10 +48,11 @@ def main():
     require(archive, "could not archive donor fs/")
 
     target = src / "fs"
+    donor_paths = {x[3:] for x in files}
     preserved = {}
     for p in target.rglob("*"):
         rel = p.relative_to(target)
-        if p.is_file() and (p.name in BUILD_METADATA or rel in PRESERVE_SOURCE or "susfs" in str(rel).lower()):
+        if p.is_file() and (p.name in BUILD_METADATA or rel in PRESERVE_SOURCE or "susfs" in str(rel).lower() or rel.as_posix() not in donor_paths):
             preserved[rel] = p.read_bytes()
 
     if target.exists():
@@ -102,12 +103,12 @@ def main():
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text("\n".join([
         "result=PASS",
-        "filesystem_tree=complete SEA source subtree imported",
+        "filesystem_tree=SEA files replace matching paths; Fleux-only compatibility files retained",
         "filesystem_reference=MiCode/Xiaomi_Kernel_OpenSource sea-t-oss",
         "filesystem_reference_kernel=Linux " + donor_version,
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
-        "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",
+        "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",\n        "compatibility_files=Fleux-only files retained when absent from SEA donor tree",
         "kernelSU_integration=Fleux 4.19.325 exec.c/open.c/read_write.c/stat.c and SUSFS files retained",
         "files_in_git_tree=" + str(len(files)),
         "files_on_disk=" + str(len(copied)),
