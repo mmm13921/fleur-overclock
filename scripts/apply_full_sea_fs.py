@@ -59,7 +59,7 @@ def main():
             original = p.read_text()
         except (UnicodeDecodeError, OSError):
             continue
-        cleaned = re.sub(r"(?m)^ +\t", "\t", original)
+        cleaned = re.sub(r"(?m)^ +(?=\t)", "", original)
         cleaned = re.sub(r"[ \t]+(?=\r?$)", "", cleaned, flags=re.M)
         if cleaned != original:
             p.write_text(cleaned)
