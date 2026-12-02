@@ -103,7 +103,7 @@ def main():
     ext4_fsmap = target / "ext4/fsmap.c"
     if ext4_fsmap.exists():
         fsmap_text = ext4_fsmap.read_text()
-        require "journal_bdev" in fsmap_text
+        require("journal_bdev" in fsmap_text, "SEA ext4 fsmap journal field missing")
         fsmap_text = fsmap_text.replace("sbi->journal_bdev", "sbi->s_journal_bdev")
         ext4_fsmap.write_text(fsmap_text)
 
