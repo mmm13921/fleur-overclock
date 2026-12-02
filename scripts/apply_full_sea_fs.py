@@ -69,6 +69,23 @@ def main():
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
 
+    # Adapt SEA ext4 fault callbacks to the vm_fault_t ABI used by Fleux 4.19.325.
+    ext4_header = target / "ext4/ext4.h"
+    ext4_inode = target / "ext4/inode.c"
+    header_text = ext4_header.read_text()
+    inode_text = ext4_inode.read_text()
+    for symbol in ("ext4_page_mkwrite", "ext4_filemap_fault"):
+        old = "extern int " + symbol + "(struct vm_fault *vmf);"
+        new = "extern vm_fault_t " + symbol + "(struct vm_fault *vmf);"
+        require(old in header_text, "missing SEA ext4 prototype: " + symbol)
+        header_text = header_text.replace(old, new, 1)
+        old_def = "int " + symbol + "(struct vm_fault *vmf)"
+        new_def = "vm_fault_t " + symbol + "(struct vm_fault *vmf)"
+        require(old_def in inode_text, "missing SEA ext4 definition: " + symbol)
+        inode_text = inode_text.replace(old_def, new_def, 1)
+    ext4_header.write_text(header_text)
+    ext4_inode.write_text(inode_text)
+
     normalized = 0
     for p in target.rglob("*"):
         if not p.is_file() or p.is_symlink() or p.name in BUILD_METADATA:
