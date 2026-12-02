@@ -180,6 +180,13 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" || "$BUILD_PROFILE
   grep -Fqx "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" "$SRC_DIR/kernel/sched/hmp.c"
   grep -Fqx "extern unsigned int capacity_margin;" "$SRC_DIR/kernel/sched/hmp.c"
 fi
+if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_governor_independent_eas.py"
+  python3 "$WORKSPACE/scripts/apply_governor_independent_eas.py" "$SRC_DIR" "$ARTIFACT_DIR/governor-independent-eas-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/governor-independent-eas-audit.txt"
+  grep -qx "governor_runtime_gate=removed from EAS build_perf_domains" "$ARTIFACT_DIR/governor-independent-eas-audit.txt"
+  grep -qx "governor_switch_sched_domain_rebuild=removed" "$ARTIFACT_DIR/governor-independent-eas-audit.txt"
+fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 export ARCH=arm64
