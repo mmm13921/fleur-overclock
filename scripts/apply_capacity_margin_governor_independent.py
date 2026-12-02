@@ -81,18 +81,20 @@ replacement = """static inline bool should_hmp(int cpu)
 	if (!sched_smp_initialized || !sched_feat(SCHED_HMP))
 		return false;
 #ifdef CONFIG_MACH_MT6781
+	/* HMP is an explicit mode, not a governor-dependent EAS fallback. */
+	if (READ_ONCE(sysctl_sched_cpu_mode) == 0)
+		return true;
 	if (READ_ONCE(sysctl_sched_cpu_mode) == 1)
-		return !static_branch_unlikely(&sched_energy_present);
+		return false;
 	if (READ_ONCE(sysctl_sched_cpu_mode) == 2 &&
-	    READ_ONCE(sysctl_sched_energy_aware)) {
+	    READ_ONCE(sysctl_sched_energy_aware) &&
+	    static_branch_unlikely(&sched_energy_present)) {
 		struct rq *rq = cpu_rq(cpu);
 
-		if (!static_branch_unlikely(&sched_energy_present))
-			return true;
 		return rq->rd && READ_ONCE(rq->rd->overutilized);
 	}
 #endif
-	return true;
+	return false;
 }"""
 hmp_h = hmp_h[:start] + replacement + hmp_h[end:]
 hmp_h_path.write_text(hmp_h)
@@ -101,8 +103,12 @@ if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.re
     raise SystemExit("HMP runtime margin readback failed")
 if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text():
     raise SystemExit("HMP EAS-inactive fallback readback failed")
-if "return !static_branch_unlikely(&sched_energy_present);" not in hmp_h_path.read_text():
-    raise SystemExit("EAS-only mode fallback readback failed")
+if "return !static_branch_unlikely(&sched_energy_present);" in hmp_h_path.read_text():
+    raise SystemExit("governor-dependent HMP fallback must be absent")
+if "if (READ_ONCE(sysctl_sched_cpu_mode) == 1)\n\t\treturn false;" not in hmp_h_path.read_text():
+    raise SystemExit("EAS-only mode must not fall back to HMP")
+if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text():
+    raise SystemExit("Hybrid mode must verify EAS is active before HMP overutilization fallback")
 if "gov != &schedutil_gov" not in one_file("kernel/sched/topology.c").read_text():
     raise SystemExit("EAS governor gate was unexpectedly changed")
 if "sched_cpufreq_governor_change(policy, old_gov);" not in one_file("drivers/cpufreq/cpufreq.c").read_text():
@@ -117,8 +123,10 @@ audit.write_text("\n".join([
     "HMP_little_cpu_down_migration=native_fleur_affordability_unchanged",
     "HMP_big_cluster_admission=shared_live_margin",
     "shared_margin=PASS",
-    "EAS_mode=preserved when sched_energy_present is active",
-    "non_schedutil_fallback=HMP when sched_energy_present is inactive",
+    "EAS_mode=preserved; mode 1 never falls back to HMP",
+    "Hybrid_mode=HMP only when EAS is active and root_domain is overutilized",
+    "HMP_mode=explicit mode 0 only",
+    "non_schedutil_fallback=disabled; governor switch cannot activate HMP in EAS/Hybrid modes",
     "governor_gate=preserved",
     "governor_switch_rebuild_callback=preserved",
     "frequency_control=selected CPUFreq governor only",
