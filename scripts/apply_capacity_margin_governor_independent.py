@@ -103,21 +103,13 @@ if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.re
     raise SystemExit("HMP runtime margin readback failed")
 
 # Apply the same live margin to LITTLE-cluster affordability during HMP
-# down-migration. The old raw acap >= task_load check implicitly used 1024,
-# so it diverged from EAS/fits_capacity and the BIG-cluster HMP guard.
-slow_afford = re.compile(
-    r"(?m)^#define hmp_task_slow_cpu_afford\\(L, se\\) \\\\n"
-    r"\\s*\\(L->acap > 0 && L->acap >= se_load\\(se\\)\\)$"
-)
+# down-migration. Match the EAS/MTK and BIG-cluster HMP comparison semantics.
+old_slow = "#define hmp_task_slow_cpu_afford(L, se) \\\n\t(L->acap > 0 && L->acap >= se_load(se))"
+new_slow = "#define hmp_task_slow_cpu_afford(L, se) \\\n\t(L->acap > 0 && (se_load(se) * READ_ONCE(capacity_margin)) <= \\\n\t ((L->acap) * 1024))"
 hmp_c_now = hmp_c_path.read_text()
-hmp_c_now, slow_count = slow_afford.subn(
-    "#define hmp_task_slow_cpu_afford(L, se) \\\\\\n"
-    "\\t(L->acap > 0 && (se_load(se) * READ_ONCE(capacity_margin)) <= \\\\\\n"
-    "\\t ((L->acap) * 1024))",
-    hmp_c_now,
-)
-if slow_count != 1:
-    raise SystemExit(f"expected one HMP LITTLE affordability check, found {slow_count}")
+if hmp_c_now.count(old_slow) != 1:
+    raise SystemExit("expected exactly one native HMP LITTLE affordability check")
+hmp_c_now = hmp_c_now.replace(old_slow, new_slow, 1)
 hmp_c_path.write_text(hmp_c_now)
 if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text():
     raise SystemExit("HMP EAS-inactive fallback readback failed")
@@ -142,7 +134,7 @@ audit.write_text("\n".join([
     "sysctl=/proc/sys/kernel/sched_capacity_margin",
     "EAS_fits_capacity=READ_ONCE(capacity_margin)",
     "HMP_big_cpu_spare_capacity=READ_ONCE(capacity_margin)",
-    "HMP_little_cpu_down_migration=native_fleur_affordability_unchanged",
+    "HMP_little_cpu_down_migration=shared_live_margin",
     "HMP_big_cluster_admission=shared_live_margin",
     "HMP_little_cluster_affordability=shared_live_margin",
     "HMP_up_and_down_migration=shared_live_margin",
