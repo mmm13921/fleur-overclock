@@ -2,7 +2,7 @@ name: Fleux HyperOS app-data compatibility (AnyKernel3)
 
 on:
   push:
-    branches: [fix/fleux-hyperos-compat]
+    branches: [fix/fleux-hyperos-compat, restore/full-patches-no-sdcardfs]
     paths:
       - .github/workflows/build-hyperos-compat.yml
       - scripts/build_kernel.sh
@@ -51,8 +51,8 @@ jobs:
           echo "$RUNNER_TEMP/clang-r563880c/bin" >> "$GITHUB_PATH"
           echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
 
-      - name: Build Android app-data profile (FUSE, no sdcardfs)
-        run: bash scripts/build_kernel.sh v12 meys-v12-stability-no-sdcardfs
+      - name: Build full Meys profile (FUSE, no sdcardfs)
+        run: bash scripts/build_kernel.sh v12 meys-v12-full-no-sdcardfs
 
       - name: Verify reports and package AnyKernel3
         env:
@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           for file in Image.gz-dtb kernel.config build-manifest.txt android-storage-audit.txt \
             official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt \
-            fuse-passthrough-cache-audit.txt hmp-hybrid-source.patch; do
+            fuse-passthrough-cache-audit.txt hmp-hybrid-source.patch gpu-governor-audit.txt; do
             test -s "artifacts/$file"
           done
           grep -qx "result=PASS" artifacts/android-storage-audit.txt
@@ -80,13 +80,14 @@ jobs:
           cp artifacts/official-4.19.191-fs-mount-audit.txt "$AK_DIR/official-4.19.191-fs-mount-audit.txt"
           cp artifacts/storage-projectid-audit.txt "$AK_DIR/storage-projectid-audit.txt"
           cp artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/fuse-passthrough-cache-audit.txt"
+          cp artifacts/gpu-governor-audit.txt "$AK_DIR/gpu-governor-audit.txt"
           cp artifacts/hmp-hybrid-source.patch "$AK_DIR/app-data-source.patch"
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/Fleux-HyperOS-AppData-AnyKernel3.zip" \
               META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt \
               android-storage-audit.txt official-4.19.191-fs-mount-audit.txt \
-              storage-projectid-audit.txt fuse-passthrough-cache-audit.txt app-data-source.patch
+              storage-projectid-audit.txt fuse-passthrough-cache-audit.txt gpu-governor-audit.txt app-data-source.patch
           )
           unzip -t artifacts/Fleux-HyperOS-AppData-AnyKernel3.zip
           sha256sum artifacts/Fleux-HyperOS-AppData-AnyKernel3.zip | tee artifacts/APPDATA-SHA256.txt
@@ -105,7 +106,7 @@ jobs:
             artifacts/Fleux-HyperOS-AppData-AnyKernel3.zip \
             artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt \
             artifacts/android-storage-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt \
-            artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt
+            artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt artifacts/gpu-governor-audit.txt
 
       - name: Upload build outputs
         uses: actions/upload-artifact@v4
