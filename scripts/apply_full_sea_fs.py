@@ -86,6 +86,17 @@ def main():
     ext4_header.write_text(header_text)
     ext4_inode.write_text(inode_text)
 
+    # Fleux carries the two-argument __vmalloc() API.
+    ext4_super = target / "ext4/super.c"
+    super_text = ext4_super.read_text()
+    for old, new in (
+        ("__vmalloc(size, flags, PAGE_KERNEL)", "__vmalloc(size, flags)"),
+        ("__vmalloc(size, flags | __GFP_ZERO, PAGE_KERNEL)", "__vmalloc(size, flags | __GFP_ZERO)"),
+    ):
+        require(old in super_text, "missing SEA ext4 vmalloc call: " + old)
+        super_text = super_text.replace(old, new, 1)
+    ext4_super.write_text(super_text)
+
     normalized = 0
     for p in target.rglob("*"):
         if not p.is_file() or p.is_symlink() or p.name in BUILD_METADATA:
