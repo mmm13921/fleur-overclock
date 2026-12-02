@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replace the complete kernel fs/ subtree with Xiaomi SEA 4.19.191 and audit it."""
+"""Replace kernel fs/ with Xiaomi SEA 4.19.191 sources, retaining 4.19.325 build metadata."""
 from pathlib import Path
 import hashlib
 import io
@@ -10,6 +10,7 @@ import sys
 import tarfile
 
 EXPECTED = "4.19.191"
+BUILD_METADATA = {"Kconfig", "Makefile", "Kbuild"}
 
 def run(src, args, check=True):
     p = subprocess.run(["git", "-C", str(src), *args], stdout=subprocess.PIPE,
@@ -44,7 +45,15 @@ def main():
     require(files, "donor fs/ tree is empty")
     archive = run(src, ["archive", "--format=tar", "FETCH_HEAD", "fs/"]).stdout
     require(archive, "could not archive donor fs/")
+
     target = src / "fs"
+    # Preserve 4.19.325 Kconfig/Makefile/Kbuild integration so the newer
+    # Fleux configuration continues to describe and select its filesystem objects.
+    metadata = {}
+    for p in target.rglob("*"):
+        if p.is_file() and p.name in BUILD_METADATA:
+            metadata[p.relative_to(target)] = p.read_bytes()
+
     if target.exists():
         shutil.rmtree(target)
     target.mkdir(parents=True)
@@ -54,19 +63,20 @@ def main():
                 "archive contains a path outside fs/")
         tf.extractall(src)
 
-    # Preserve Kconfig/help indentation while fixing malformed upstream tabs.
+    for rel, data in metadata.items():
+        dest = target / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+
     normalized = 0
     for p in target.rglob("*"):
-        if not p.is_file() or p.is_symlink():
+        if not p.is_file() or p.is_symlink() or p.name in BUILD_METADATA:
             continue
         try:
             original = p.read_text()
         except (UnicodeDecodeError, OSError):
             continue
-        if p.name == "Kconfig":
-            cleaned = re.sub(r"(?m)^\t+", lambda m: "            " * len(m.group(0)), original)
-        else:
-            cleaned = re.sub(r"(?m)^[ \t]+", clean_indent, original)
+        cleaned = re.sub(r"(?m)^[ \t]+", clean_indent, original)
         cleaned = re.sub(r"[ \t]+(?=\r?$)", "", cleaned, flags=re.M)
         if cleaned != original:
             p.write_text(cleaned)
@@ -95,11 +105,12 @@ def main():
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text("\n".join([
         "result=PASS",
-        "filesystem_tree=complete fs/ subtree copied from official Xiaomi SEA",
+        "filesystem_tree=complete SEA source subtree imported",
         "filesystem_reference=MiCode/Xiaomi_Kernel_OpenSource sea-t-oss",
         "filesystem_reference_kernel=Linux " + donor_version,
         "filesystem_reference_commit=" + donor_sha,
         "fleux_base_kernel=Linux 4.19.325",
+        "build_metadata=Fleux 4.19.325 Kconfig/Makefile/Kbuild retained",
         "files_in_git_tree=" + str(len(files)),
         "files_on_disk=" + str(len(copied)),
         "files_whitespace_normalized=" + str(normalized),
