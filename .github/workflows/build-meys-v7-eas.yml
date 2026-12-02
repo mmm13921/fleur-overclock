@@ -11,6 +11,7 @@ on:
       - mdm-no-dpmaif-suspend
       - fs-4.14-port
       - v7.3-fs-appdata
+      - fix/capacity-margin-independent
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'

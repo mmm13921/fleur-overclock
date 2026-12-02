@@ -50,7 +50,7 @@ if "READ_ONCE(capacity_margin)" not in fair:
 
 hmp_c_path = one_file("kernel/sched/hmp.c")
 hmp_c = hmp_c_path.read_text()
-macro = re.compile(r"(?m)^[ \\t]*#define[ \\t]+HMP_CAPACITY_MARGIN[ \\t]+1280[ \\t]*$")
+macro = re.compile(r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$")
 hmp_c, margin_count = macro.subn("#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)", hmp_c)
 if margin_count != 1:
     raise SystemExit(f"expected one stock HMP_CAPACITY_MARGIN=1280, found {margin_count}")
@@ -59,20 +59,20 @@ hmp_c_path.write_text(hmp_c)
 hmp_h_path = one_file("kernel/sched/hmp.h")
 hmp_h = hmp_h_path.read_text()
 if "#include <linux/jump_label.h>" not in hmp_h:
-    anchor = "#include <linux/cpumask.h>\\n"
+    anchor = "#include <linux/cpumask.h>\n"
     if hmp_h.count(anchor) != 1:
         raise SystemExit("HMP header include anchor missing or ambiguous")
-    hmp_h = hmp_h.replace(anchor, anchor + "#include <linux/jump_label.h>\\n", 1)
+    hmp_h = hmp_h.replace(anchor, anchor + "#include <linux/jump_label.h>\n", 1)
 if "extern struct static_key_false sched_energy_present;" not in hmp_h:
-    anchor = "extern unsigned int sysctl_sched_cpu_mode;\\n"
+    anchor = "extern unsigned int sysctl_sched_cpu_mode;\n"
     if hmp_h.count(anchor) != 1:
         raise SystemExit("MT6781 scheduler mode declaration missing")
-    hmp_h = hmp_h.replace(anchor, anchor + "extern struct static_key_false sched_energy_present;\\nextern unsigned int capacity_margin;\\n", 1)
+    hmp_h = hmp_h.replace(anchor, anchor + "extern struct static_key_false sched_energy_present;\nextern unsigned int capacity_margin;\n", 1)
 elif "extern unsigned int capacity_margin;" not in hmp_h:
-    anchor = "extern struct static_key_false sched_energy_present;\\n"
-    hmp_h = hmp_h.replace(anchor, anchor + "extern unsigned int capacity_margin;\\n", 1)
+    anchor = "extern struct static_key_false sched_energy_present;\n"
+    hmp_h = hmp_h.replace(anchor, anchor + "extern unsigned int capacity_margin;\n", 1)
 
-start, end = function_region(hmp_h, r"static\\s+inline\\s+bool\\s+should_hmp\\s*\\(\\s*int\\s+cpu\\s*\\)", "should_hmp")
+start, end = function_region(hmp_h, r"static\s+inline\s+bool\s+should_hmp\s*\(\s*int\s+cpu\s*\)", "should_hmp")
 replacement = """static inline bool should_hmp(int cpu)
 {
 	if (!sched_smp_initialized || !sched_feat(SCHED_HMP))
@@ -100,13 +100,13 @@ if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text()
     raise SystemExit("HMP EAS-inactive fallback readback failed")
 if "return !static_branch_unlikely(&sched_energy_present);" not in hmp_h_path.read_text():
     raise SystemExit("EAS-only mode fallback readback failed")
-if "gov != &schedutil_gov" not in topology_path.read_text():
+if "gov != &schedutil_gov" not in one_file("kernel/sched/topology.c").read_text():
     raise SystemExit("EAS governor gate was unexpectedly changed")
 if "sched_cpufreq_governor_change(policy, old_gov);" not in one_file("drivers/cpufreq/cpufreq.c").read_text():
     raise SystemExit("cpufreq governor-switch callback was unexpectedly changed")
 
 audit.parent.mkdir(parents=True, exist_ok=True)
-audit.write_text("\\n".join([
+audit.write_text("\n".join([
     "result=PASS",
     "sysctl=/proc/sys/kernel/sched_capacity_margin",
     "EAS_fits_capacity=READ_ONCE(capacity_margin)",
@@ -119,5 +119,5 @@ audit.write_text("\\n".join([
     "frequency_control=selected CPUFreq governor only",
     "thermal_and_OPP_limits=unchanged",
     "no_cpufreq_polling_or_new_notifier=PASS",
-]) + "\\n")
+]) + "\n")
 print(audit.read_text(), end="")
