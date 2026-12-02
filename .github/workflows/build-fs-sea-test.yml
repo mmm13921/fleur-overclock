@@ -1,6 +1,7 @@
 name: MEYS Full SEA FS Test
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
     paths:
@@ -21,6 +22,8 @@ jobs:
     steps:
       - name: Checkout experimental filesystem branch
         uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
       - name: Install build dependencies
         run: |
           set -Eeuo pipefail
