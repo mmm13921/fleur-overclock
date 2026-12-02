@@ -1,0 +1,48 @@
+name: MEYS Full SEA FS Test
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-fs-sea-test.yml'
+      - 'scripts/build_kernel.sh'
+      - 'scripts/apply_full_sea_fs.py'
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build MEYS V7.6 with full SEA 4.19.191 fs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      SOURCE_REF: v12
+      BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
+      BUILD_LABEL: MEYS-V7.6-FS-FULL
+    steps:
+      - name: Checkout experimental filesystem branch
+        uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          set -Eeuo pipefail
+          timeout 300s sudo apt-get update -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=1
+          timeout 900s sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 python3-pip dwarves zip unzip
+      - name: Install checksum-verified Android Clang r563880c
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/clang-r563880c"
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL "https://github.com/SA9990/Toolchain/releases/download/clang-r563880c/clang-r563880c.tar.gz" -o "$RUNNER_TEMP/clang-r563880c.tar.gz"
+          echo "57b456636aa9c3f5e159bc1dd6eddd7c6de654281cad84376e408a5d35f91bab  $RUNNER_TEMP/clang-r563880c.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/clang-r563880c.tar.gz" -C "$RUNNER_TEMP/clang-r563880c"
+          test -x "$RUNNER_TEMP/clang-r563880c/bin/clang"
+          echo "$RUNNER_TEMP/clang-r563880c/bin" >> "$GITHUB_PATH"
+          echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
+      - name: Build kernel
+        run: bash -x scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
+      - name: Upload experimental build and audits
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEYS-V7.6-FS-FULL
+          path: artifacts/**
+          if-no-files-found: error
+          retention-days: 14
