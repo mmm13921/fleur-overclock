@@ -66,6 +66,8 @@ def main():
             normalized += 1
 
     copied = [p for p in target.rglob("*") if p.is_file() or p.is_symlink()]
+    diff_check = run(src, ["diff", "HEAD", "--check"], check=False)
+    require(diff_check.returncode == 0, "imported fs/ still has whitespace errors:\\n" + diff_check.stdout.decode(errors="replace") + diff_check.stderr.decode(errors="replace"))
     require(len(copied) >= 100, "copied fs/ tree is unexpectedly small")
     required = [
         "fs/namespace.c", "fs/super.c", "fs/f2fs/super.c",
