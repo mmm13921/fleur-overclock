@@ -365,6 +365,6 @@ print(
     "tunables_defaults=hispeed_load:90;hispeed_freq:0(disabled);boost:0\n"
     "tunables_effect=hispeed threshold/frequency floor and bounded utilization percentage boost\n"
 
-    "eas_callback=base schedutil callback recognizes WALT governor changes\n"
+    "eas_callback=removed by governor-independent EAS pass before compile\n"
     "fallback=schedutil remains available\n"
 )
