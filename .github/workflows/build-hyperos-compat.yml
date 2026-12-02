@@ -51,8 +51,8 @@ jobs:
           echo "$RUNNER_TEMP/clang-r563880c/bin" >> "$GITHUB_PATH"
           echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
 
-      - name: Build Android app-data profile
-        run: bash scripts/build_kernel.sh v12 meys-v12-android-data-sdcardfs
+      - name: Build Android app-data profile (FUSE, no sdcardfs)
+        run: bash scripts/build_kernel.sh v12 meys-v12-stability-no-sdcardfs
 
       - name: Verify reports and package AnyKernel3
         env:
@@ -99,7 +99,7 @@ jobs:
           set -euo pipefail
           gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Fleux HyperOS App-Data Candidate — 4.19.325" \
+            --title "Fleux HyperOS App-Data FUSE Candidate — 4.19.325" \
             --notes-file docs/hyperos-compat-changelog.md \
             --prerelease \
             artifacts/Fleux-HyperOS-AppData-AnyKernel3.zip \
