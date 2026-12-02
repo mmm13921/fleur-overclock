@@ -20,6 +20,7 @@ on:
       - feature/sched-transmit-latency
       - feature/meys-v7.6
       - test/fs-sea-419191-full
+      - test/fs-targeted-v76
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'
