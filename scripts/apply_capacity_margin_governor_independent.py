@@ -101,6 +101,24 @@ hmp_h_path.write_text(hmp_h)
 
 if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
     raise SystemExit("HMP runtime margin readback failed")
+
+# Apply the same live margin to LITTLE-cluster affordability during HMP
+# down-migration. The old raw acap >= task_load check implicitly used 1024,
+# so it diverged from EAS/fits_capacity and the BIG-cluster HMP guard.
+slow_afford = re.compile(
+    r"(?m)^#define hmp_task_slow_cpu_afford\\(L, se\\) \\\\n"
+    r"\\s*\\(L->acap > 0 && L->acap >= se_load\\(se\\)\\)$"
+)
+hmp_c_now = hmp_c_path.read_text()
+hmp_c_now, slow_count = slow_afford.subn(
+    "#define hmp_task_slow_cpu_afford(L, se) \\\\\\n"
+    "\\t(L->acap > 0 && (se_load(se) * READ_ONCE(capacity_margin)) <= \\\\\\n"
+    "\\t ((L->acap) * 1024))",
+    hmp_c_now,
+)
+if slow_count != 1:
+    raise SystemExit(f"expected one HMP LITTLE affordability check, found {slow_count}")
+hmp_c_path.write_text(hmp_c_now)
 if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text():
     raise SystemExit("HMP EAS-inactive fallback readback failed")
 if "return !static_branch_unlikely(&sched_energy_present);" in hmp_h_path.read_text():
@@ -109,6 +127,10 @@ if "if (READ_ONCE(sysctl_sched_cpu_mode) == 1)\n\t\treturn false;" not in hmp_h_
     raise SystemExit("EAS-only mode must not fall back to HMP")
 if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text():
     raise SystemExit("Hybrid mode must verify EAS is active before HMP overutilization fallback")
+if "se_load(se) * READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
+    raise SystemExit("HMP LITTLE down-migration margin readback failed")
+if "HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
+    raise SystemExit("HMP BIG migration margin readback failed")
 if "gov != &schedutil_gov" not in one_file("kernel/sched/topology.c").read_text():
     raise SystemExit("EAS governor gate was unexpectedly changed")
 if "sched_cpufreq_governor_change(policy, old_gov);" not in one_file("drivers/cpufreq/cpufreq.c").read_text():
@@ -122,6 +144,9 @@ audit.write_text("\n".join([
     "HMP_big_cpu_spare_capacity=READ_ONCE(capacity_margin)",
     "HMP_little_cpu_down_migration=native_fleur_affordability_unchanged",
     "HMP_big_cluster_admission=shared_live_margin",
+    "HMP_little_cluster_affordability=shared_live_margin",
+    "HMP_up_and_down_migration=shared_live_margin",
+    "capacity_margin_scope=EAS+MTK_fits_capacity+HMP_big_and_little_capacity_checks",
     "shared_margin=PASS",
     "EAS_mode=preserved; mode 1 never falls back to HMP",
     "Hybrid_mode=HMP only when EAS is active and root_domain is overutilized",
