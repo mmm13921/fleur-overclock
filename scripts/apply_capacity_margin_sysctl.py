@@ -147,7 +147,7 @@ audit.write_text("\n".join([
     "stock_1280=25_percent_headroom",
     "runtime_read=READ_ONCE",
     f"schedutil_capacity_frequency_reads={schedutil_hits}",
-    "hmp_guard=independent;HMP_CAPACITY_MARGIN=1280",
-    "semantics=live EAS and MTK fits_capacity margin; HMP native migration guard is intentionally not coupled",
+    "hmp_guard=stock_precondition=1280; unified by governor-independent capacity pass",
+    "semantics=live EAS fits_capacity margin; the subsequent governor-independent pass binds native HMP migration guard to the same runtime value",
 ]) + "\n")
 print(audit.read_text(), end="")

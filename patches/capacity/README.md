@@ -10,10 +10,18 @@ Only the variant explicitly selected by a build workflow is active in that build
 
 Active build scripts remain under `scripts/`; synchronize archive copies after any change.
 
-## Runtime EAS capacity margin
+## Runtime governor-independent capacity margin
 
-The MT6781 WALT/HMP/EEVDF profile exposes Fleux's EAS/MTK capacity margin at
+The MT6781 WALT/HMP/EEVDF profile exposes one live margin at
 `/proc/sys/kernel/sched_capacity_margin`. It defaults to 1280 (25% headroom on
-a 1024 scale), accepts 0..4096, and takes effect immediately. The native HMP
-migration guard remains an independent 1280 constant; do not couple it to this
-sysctl because that guard also participates in down-migration decisions.
+a 1024 scale), accepts 0..4096, and takes effect immediately. Both EAS
+`fits_capacity()` and the native HMP spare-capacity migration guard read this
+same value with `READ_ONCE()`.
+
+EAS remains enabled only with schedutil, as required by its utilization-based
+Energy Model. The existing cpufreq governor-change work rebuilds scheduler
+domains when entering or leaving schedutil. In EAS-only mode, HMP is used as
+the fallback only while the EAS static key is inactive; when EAS is active,
+the original EAS placement path is preserved. No governor gate or governor
+switch callback is removed, and CPU frequency selection remains the selected
+governor's responsibility.
