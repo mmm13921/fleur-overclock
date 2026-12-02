@@ -1,0 +1,82 @@
+name: Publish MEYS Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Successful build workflow run ID"
+        required: true
+        default: "46919087469"
+        type: string
+      tag_name:
+        description: "Release tag"
+        required: true
+        default: "meys-v7.6"
+        type: string
+      release_name:
+        description: "Release title"
+        required: true
+        default: "MEYS V7.6"
+        type: string
+      target_ref:
+        description: "Branch or commit to tag"
+        required: true
+        default: "feature/meys-v7.6"
+        type: string
+      artifact_name:
+        description: "GitHub Actions artifact name"
+        required: true
+        default: "MEYS-V7.6"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact_name }}
+          path: release-files
+
+      - name: Validate release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="$(find release-files -type f -name '*AnyKernel3.zip' -print -quit)"
+          SHA="$(find release-files -type f -name '*AnyKernel3.zip.sha256' -print -quit)"
+          test -n "$ZIP"
+          test -n "$SHA"
+          echo "ZIP_PATH=$ZIP" >> "$GITHUB_ENV"
+          echo "SHA_PATH=$SHA" >> "$GITHUB_ENV"
+          cat "$SHA"
+
+      - name: Create or update latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag_name }}
+          RELEASE_NAME: ${{ inputs.release_name }}
+          TARGET_REF: ${{ inputs.target_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          NOTES="MEYS kernel release. Built from workflow run ${{ inputs.run_id }}. Source: ${{ inputs.target_ref }}."
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG_NAME" --title "$RELEASE_NAME" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" \
+              --target "$TARGET_REF" \
+              --title "$RELEASE_NAME" \
+              --notes "$NOTES" \
+              --latest \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json name,tagName,isLatest,url
