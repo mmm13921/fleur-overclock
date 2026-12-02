@@ -97,7 +97,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          gh release create meys-v7.3 artifacts/MEYS-V7.3-AnyKernel3.zip artifacts/MEYS-V7.3-AnyKernel3.zip.sha256 --title "MEYS V7.3" --notes "FS 4.14 port test build. Source commit: $GITHUB_SHA. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Device validation required."
+          RELEASE_NOTES="FS 4.14 port test build. Source commit: $GITHUB_SHA. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Device validation required."
+          if gh release view meys-v7.3 >/dev/null 2>&1; then
+            gh release upload meys-v7.3 artifacts/MEYS-V7.3-AnyKernel3.zip artifacts/MEYS-V7.3-AnyKernel3.zip.sha256 --clobber
+            gh release edit meys-v7.3 --title "MEYS V7.3" --notes "$RELEASE_NOTES"
+          else
+            gh release create meys-v7.3 artifacts/MEYS-V7.3-AnyKernel3.zip artifacts/MEYS-V7.3-AnyKernel3.zip.sha256 --title "MEYS V7.3" --notes "$RELEASE_NOTES"
+          fi
       - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
