@@ -53,7 +53,7 @@ jobs:
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: ${{ github.ref_name == 'test/fs-sea-419191-full' && 'MEYS-V7.6-FS-FULL' || (github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS')))))))) ) }}
+      BUILD_LABEL: ${{ github.ref_name == 'test/fs-sea-419191-full' && 'MEYS-V7.6-FS-FULL' || github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || github.ref_name == 'sched-minus-one' && 'MEYS-V7' || github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS' }}
     steps:
       - name: Check out requested EAS / MDM branch
         uses: actions/checkout@v4
@@ -94,6 +94,7 @@ jobs:
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt "$AK_DIR/"
           cp artifacts/cpuidle-tuning-audit.txt "$AK_DIR/"
+          if [[ -f artifacts/full-sea-fs-audit.txt ]]; then cp artifacts/full-sea-fs-audit.txt "$AK_DIR/"; fi
           if [[ "$BUILD_LABEL" == "MEYS-V7.6-FS-FULL" ]]; then ZIP_NAME="MEYS-V7.6-FS-FULL-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6" ]]; then ZIP_NAME="MEYS-V7.6-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-IDLE" ]]; then ZIP_NAME="MEYS-V7-IDLE-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" ]]; then ZIP_NAME="MEYS-V7.3-FS-APPDATA-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3" ]]; then ZIP_NAME="MEYS-V7.3-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" ]]; then ZIP_NAME="MEYS-V7.2-MDM-TEST-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
           (
             cd "$AK_DIR"
@@ -111,7 +112,7 @@ jobs:
       - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref_name == 'test/fs-sea-419191-full' && 'MEYS-V7.6-FS-FULL' || (github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || 'MEYS-V7-EAS'))))))) ) }}
+          name: ${{ github.ref_name == 'test/fs-sea-419191-full' && 'MEYS-V7.6-FS-FULL' || github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || github.ref_name == 'no-core-gating' && 'MEYS-V7' || github.ref_name == 'sched-minus-one' && 'MEYS-V7' || github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || 'MEYS-V7-EAS' }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
