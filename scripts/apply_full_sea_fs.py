@@ -77,8 +77,10 @@ def main():
     for symbol in ("ext4_page_mkwrite", "ext4_filemap_fault"):
         old = "extern int " + symbol + "(struct vm_fault *vmf);"
         new = "extern vm_fault_t " + symbol + "(struct vm_fault *vmf);"
-        require(old in header_text, "missing SEA ext4 prototype: " + symbol)
-        header_text = header_text.replace(old, new, 1)
+        if old in header_text:
+            header_text = header_text.replace(old, new, 1)
+        else:
+            require(new in header_text, "Fleux ext4 header has no compatible prototype: " + symbol)
         old_def = "int " + symbol + "(struct vm_fault *vmf)"
         new_def = "vm_fault_t " + symbol + "(struct vm_fault *vmf)"
         require(old_def in inode_text, "missing SEA ext4 definition: " + symbol)
