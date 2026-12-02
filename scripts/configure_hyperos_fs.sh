@@ -59,6 +59,22 @@ bash "$CONFIG_TOOL" --file "$CONFIG" \
   --disable KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
   --disable KSU_SUSFS_OPEN_REDIRECT \
   --disable KSU_SUSFS_SUS_MAP
+case "$SDCARD_FS_MODE" in
+  enabled)
+    [[ -s "$SRC_DIR/fs/sdcardfs/Makefile" && -s "$SRC_DIR/fs/sdcardfs/Kconfig" ]] || {
+      echo "sdcardfs source is missing; refusing Android/data compatibility profile." >&2
+      exit 2
+    }
+    bash "$CONFIG_TOOL" --file "$CONFIG" --enable SDCARD_FS
+    ;;
+  disabled)
+    bash "$CONFIG_TOOL" --file "$CONFIG" --disable SDCARD_FS
+    ;;
+  *)
+    echo "Invalid SDCARD_FS_MODE: $SDCARD_FS_MODE (expected enabled or disabled)" >&2
+    exit 2
+    ;;
+esac
 make -C "$SRC_DIR" O="$OUT_DIR" olddefconfig \
   CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
 required=(
