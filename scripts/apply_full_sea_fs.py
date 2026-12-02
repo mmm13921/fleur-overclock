@@ -11,7 +11,7 @@ import tarfile
 
 EXPECTED = "4.19.191"
 BUILD_METADATA = {"Kconfig", "Makefile", "Kbuild"}
-PRESERVE_SOURCE = {Path("exec.c"), Path("open.c"), Path("read_write.c"), Path("stat.c"), Path("ext4/xattr.c")}
+PRESERVE_SOURCE = {Path("exec.c"), Path("open.c"), Path("read_write.c"), Path("stat.c"), Path("ext4/xattr.c"), Path("ext4/ext4.h")}
 
 def run(src, args, check=True):
     p = subprocess.run(["git", "-C", str(src), *args], stdout=subprocess.PIPE,
