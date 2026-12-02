@@ -182,6 +182,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" || "$BUILD_PROFILE
 fi
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_governor_independent_eas.py"
+  grep -Fq 'eas_callback=removed by governor-independent EAS pass before compile' "$WORKSPACE/scripts/apply_waltgov_mt6781.py" || { echo "WALT audit must describe the governor-independent EAS pass." >&2; exit 1; }
   if grep -Fq "old_gov == &waltgov_gov" "$WORKSPACE/scripts/apply_waltgov_mt6781.py"; then
     echo "WALT governor generator must not reintroduce governor-change scheduler rebuilds." >&2
     exit 1
