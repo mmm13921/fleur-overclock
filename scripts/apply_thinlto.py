@@ -12,6 +12,10 @@ ifneq ($(CC),clang)
 $(error MEYS_LTO=thin requires Clang)
 endif
 KBUILD_CFLAGS += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
+# Keep early generated-assembly and modpost probe objects as native ELF/assembly.
+CFLAGS_REMOVE_scripts/mod/empty.o += -flto=thin
+CFLAGS_REMOVE_kernel/bounds.o += -flto=thin
+CFLAGS_REMOVE_arch/arm64/kernel/asm-offsets.o += -flto=thin
 KBUILD_LDFLAGS += --thinlto-cache-dir=$(objtree)/.thinlto-cache -mllvm -import-instr-limit=5
 KBUILD_LDFLAGS_MODULE += -mllvm -import-instr-limit=5
 endif
