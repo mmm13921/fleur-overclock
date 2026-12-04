@@ -47,7 +47,7 @@ def main():
             "kernel_kconfig_symbol": "config LTO_CLANG" in kconfig_text or "config LTO" in kconfig_text,
             "thinlto_linker_support": "thinlto" in lld_help.lower(),
             "enabled_in_kernel_config": "CONFIG_LTO_CLANG=y" in config or "CONFIG_LTO=y" in config,
-            "status": "available-for-controlled-test" if (("config LTO_CLANG" in kconfig_text or "config LTO" in kconfig_text) and ("thinlto" in lld_help.lower())) else "blocked-no-kernel-kbuild-support-detected"
+            "status": "enabled-thinlto-kbuild-hook" if ("MEYS experimental ThinLTO" in (source / "Makefile").read_text(errors="ignore") and "thinlto" in lld_help.lower()) else ("available-for-controlled-test" if (("config LTO_CLANG" in kconfig_text or "config LTO" in kconfig_text) and ("thinlto" in lld_help.lower())) else "blocked-no-kernel-kbuild-support-detected")
         },
         "PGO": {
             "llvm_profdata": profdata or "missing",
@@ -66,7 +66,7 @@ def main():
             "model_input": mlgo_model if mlgo_model and Path(mlgo_model).is_file() else "missing",
             "status": "model-present-needs-compiler-compatibility-validation" if mlgo_model and Path(mlgo_model).is_file() else "blocked-no-compatible-mlgo-model"
         },
-        "policy": "No unsupported flags injected; baseline compiler and kernel configuration preserved."
+        "policy": "ThinLTO is enabled through a guarded Kbuild hook; PGO, BOLT and MLGO remain gated until real device profiles or a compatible MLGO model are supplied."
     }
     # The audit itself must succeed; optimization availability is reported independently.
     artifact.write_text(json.dumps(records, indent=2) + "\n")
