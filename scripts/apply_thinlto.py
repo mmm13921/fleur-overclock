@@ -8,7 +8,7 @@ import tempfile
 
 BLOCK = """# MEYS experimental ThinLTO (Android Clang + LLD only).
 ifeq ($(MEYS_LTO),thin)
-ifneq ($(cc-name),clang)
+ifneq ($(CC),clang)
 $(error MEYS_LTO=thin requires Clang)
 endif
 KBUILD_CFLAGS += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
