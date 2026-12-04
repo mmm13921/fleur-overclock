@@ -14,9 +14,6 @@ endif
 # Put ThinLTO in KBUILD_CFLAGS so Linux 4.19 per-file CFLAGS_REMOVE
 # exclusions are applied before modkern_cflags are appended.
 KBUILD_CFLAGS += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
-# Linux 4.19 compiles C-generated .s files through cmd_cc_s_c, which appends
-# DISABLE_LTO after c_flags. Keep generated offsets/bounds as real assembly.
-DISABLE_LTO = -fno-lto
 KBUILD_LDFLAGS += --thinlto-cache-dir=$(objtree)/.thinlto-cache -mllvm -import-instr-limit=5
 KBUILD_LDFLAGS_MODULE += -mllvm -import-instr-limit=5
 endif
@@ -34,6 +31,9 @@ CFLAGS_REMOVE_asm-offsets.o += -flto=thin
 CFLAGS_REMOVE_empty.o += -flto=thin
 """,
 }
+
+CC_S_C_OLD = "cmd_cc_s_c = $(CC) $(c_flags) $(DISABLE_LTO) -fverbose-asm -S -o $@ $<"
+CC_S_C_NEW = "cmd_cc_s_c = $(CC) $(c_flags) -fno-lto -fverbose-asm -S -o $@ $<"
 
 
 def check_toolchain():
@@ -64,6 +64,20 @@ def ensure_block(path, block, marker):
         raise SystemExit("Kbuild exclusion verification failed: " + str(path))
 
 
+def patch_generated_assembly(source):
+    path = source / "scripts/Makefile.build"
+    if not path.is_file():
+        raise SystemExit("Required Kbuild rule file missing: " + str(path))
+    data = path.read_text()
+    if CC_S_C_OLD in data:
+        data = data.replace(CC_S_C_OLD, CC_S_C_NEW, 1)
+        path.write_text(data)
+    elif CC_S_C_NEW not in data:
+        raise SystemExit("Linux 4.19 C-to-assembly rule not found; refusing unsafe ThinLTO build")
+    if CC_S_C_NEW not in path.read_text():
+        raise SystemExit("Generated assembly no-LTO rule verification failed")
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit("usage: apply_thinlto.py SOURCE AUDIT")
@@ -79,6 +93,7 @@ def main():
     for rel, block in EXCLUSIONS.items():
         marker = block.splitlines()[0]
         ensure_block(source / rel, block, marker)
+    patch_generated_assembly(source)
     check_toolchain()
     if "MEYS_LTO=thin" not in makefile.read_text():
         raise SystemExit("ThinLTO Kbuild hook verification failed")
@@ -89,7 +104,7 @@ def main():
         "compiler=clang\n"
         "linker=ld.lld\n"
         "compile_flag=KBUILD_CFLAGS:-flto=thin\n"
-        "generated_assembly=DISABLE_LTO:-fno-lto\n"
+        "generated_assembly=scripts/Makefile.build:-fno-lto\n"
         "link_flag=--thinlto-cache-dir\n"
         "bootstrap_exclusions=kernel/bounds.o,arch/arm64/kernel/asm-offsets.o,scripts/mod/empty.o\n"
         "profile_guided_optimizations=not_enabled_requires_device_profile\n"
