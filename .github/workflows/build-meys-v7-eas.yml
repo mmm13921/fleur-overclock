@@ -20,6 +20,7 @@ on:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'
       - 'scripts/audit_compiler_optimizations.py'
+      - 'scripts/apply_thinlto.py'
       - 'scripts/apply_fs_414_port.py'
       - 'scripts/configure_hyperos_fs.sh'
       - 'scripts/audit_android_storage.py'
