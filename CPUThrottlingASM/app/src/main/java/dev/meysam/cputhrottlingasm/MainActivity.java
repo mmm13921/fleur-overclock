@@ -39,15 +39,15 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(12,10,12,8);
+        root.setPadding(16,14,16,12);
         root.setBackgroundColor(bg);
 
         LinearLayout top=new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         startButton=button("START TEST");
         timer=label("00:00:0",22,Color.LTGRAY);
-        top.addView(startButton,new LinearLayout.LayoutParams(0,58,1.15f));
-        top.addView(timer,new LinearLayout.LayoutParams(0,58,0.85f));
+        top.addView(startButton,new LinearLayout.LayoutParams(0,76,1.15f));
+        top.addView(timer,new LinearLayout.LayoutParams(0,76,0.85f));
         root.addView(top);
 
         TextView graphTitle=label("performance over time graph",17,Color.LTGRAY);
@@ -83,12 +83,12 @@ public class MainActivity extends Activity {
         LinearLayout actions=new LinearLayout(this);
         javaButton=button("TEST JAVA/C");
         optionsButton=button("OPTIONS");
-        actions.addView(javaButton,new LinearLayout.LayoutParams(0,58,1));
+        actions.addView(javaButton,new LinearLayout.LayoutParams(0,76,1));
         actions.addView(optionsButton,new LinearLayout.LayoutParams(0,58,1));
         root.addView(actions);
         Button help=button("HELP/INSTRUCTIONS");
-        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,58);
-        hp.setMargins(90,18,90,0);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,72);
+        hp.setMargins(24,18,24,0);
         root.addView(help,hp);
 
         status=label("Ready",13,Color.LTGRAY);
@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); return t;
     }
     private Button button(String s){
-        Button b=new Button(this); b.setText(s); b.setTextSize(15); return b;
+        Button b=new Button(this); b.setText(s); b.setTextSize(19); b.setMinHeight(72); b.setMinimumHeight(72); b.setPadding(18,12,18,12); b.setAllCaps(false); b.setGravity(Gravity.CENTER); return b;
     }
     private void showOptions(){
         LinearLayout box=new LinearLayout(this); box.setPadding(24,8,24,0); box.setOrientation(LinearLayout.VERTICAL);
