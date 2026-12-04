@@ -17,7 +17,8 @@ on:
       - feature/meys-v7.6
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
-      - 'scripts/build_kernel.sh'\n      - 'scripts/audit_compiler_optimizations.py'
+      - 'scripts/build_kernel.sh'
+      - 'scripts/audit_compiler_optimizations.py'
       - 'scripts/apply_fs_414_port.py'
       - 'scripts/configure_hyperos_fs.sh'
       - 'scripts/audit_android_storage.py'
@@ -71,7 +72,11 @@ jobs:
           echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
       - name: Build MEYS V7
         run: bash -x scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
-      - name: Audit LTO, PGO, BOLT and MLGO readiness\n        run: |\n          python3 -m py_compile scripts/audit_compiler_optimizations.py\n          python3 scripts/audit_compiler_optimizations.py "$GITHUB_WORKSPACE/kernel-src" "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/artifacts/compiler-optimizations-audit.json"\n      - name: Package MEYS V7 AnyKernel3 ZIP
+      - name: Audit LTO, PGO, BOLT and MLGO readiness
+        run: |
+          python3 -m py_compile scripts/audit_compiler_optimizations.py
+          python3 scripts/audit_compiler_optimizations.py "$GITHUB_WORKSPACE/kernel-src" "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/artifacts/compiler-optimizations-audit.json"
+      - name: Package MEYS V7 AnyKernel3 ZIP
         env:
           AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
         run: |
