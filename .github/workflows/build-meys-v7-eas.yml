@@ -115,7 +115,7 @@ jobs:
       - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref_name == 'feature/meys-v7.6-pgo-bolt-lto-mlgo' && 'MEYS-V7.6-OPT' || (github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || 'MEYS-V7-EAS')))))))) }}
+          name: ${{ github.ref_name == 'feature/meys-v7.6-pgo-bolt-lto-mlgo' && 'MEYS-V7.6-OPT' || (github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || 'MEYS-V7-EAS'))))))))) }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
