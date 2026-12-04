@@ -14,6 +14,9 @@ endif
 # Put ThinLTO in KBUILD_CFLAGS so Linux 4.19 per-file CFLAGS_REMOVE
 # exclusions are applied before modkern_cflags are appended.
 KBUILD_CFLAGS += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
+# Linux 4.19 compiles C-generated .s files through cmd_cc_s_c, which appends
+# DISABLE_LTO after c_flags. Keep generated offsets/bounds as real assembly.
+DISABLE_LTO = -fno-lto
 KBUILD_LDFLAGS += --thinlto-cache-dir=$(objtree)/.thinlto-cache -mllvm -import-instr-limit=5
 KBUILD_LDFLAGS_MODULE += -mllvm -import-instr-limit=5
 endif
@@ -86,6 +89,7 @@ def main():
         "compiler=clang\n"
         "linker=ld.lld\n"
         "compile_flag=KBUILD_CFLAGS:-flto=thin\n"
+        "generated_assembly=DISABLE_LTO:-fno-lto\n"
         "link_flag=--thinlto-cache-dir\n"
         "bootstrap_exclusions=kernel/bounds.o,arch/arm64/kernel/asm-offsets.o,scripts/mod/empty.o\n"
         "profile_guided_optimizations=not_enabled_requires_device_profile\n"
