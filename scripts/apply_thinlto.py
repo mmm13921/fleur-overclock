@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Enable a guarded ThinLTO Kbuild path for the pinned Android Clang toolchain."""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+BLOCK = """# MEYS experimental ThinLTO (Android Clang + LLD only).
+ifeq ($(MEYS_LTO),thin)
+ifneq ($(cc-name),clang)
+$(error MEYS_LTO=thin requires Clang)
+endif
+KBUILD_CFLAGS += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
+KBUILD_LDFLAGS += --thinlto-cache-dir=$(objtree)/.thinlto-cache -mllvm -import-instr-limit=5
+KBUILD_LDFLAGS_MODULE += -mllvm -import-instr-limit=5
+endif
+
+"""
+
+def check_toolchain():
+    clang = shutil.which("clang")
+    lld = shutil.which("ld.lld")
+    if not clang or not lld:
+        raise SystemExit("ThinLTO requires clang and ld.lld in PATH")
+    with tempfile.TemporaryDirectory(prefix="meys-lto-") as td:
+        src = Path(td) / "probe.c"
+        obj = Path(td) / "probe.o"
+        src.write_text("int meys_lto_probe(int x) { return x * 3; }\\n")
+        p = subprocess.run([clang, "-flto=thin", "-fvisibility=default", "-c", str(src), "-o", str(obj)],
+                           text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if p.returncode:
+            raise SystemExit("Clang ThinLTO compile probe failed:\\n" + p.stdout)
+        p = subprocess.run([lld, "--help"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if p.returncode or "thinlto-cache-dir" not in p.stdout:
+            raise SystemExit("LLD lacks ThinLTO cache support")
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit("usage: apply_thinlto.py SOURCE AUDIT")
+    source, audit = Path(sys.argv[1]), Path(sys.argv[2])
+    makefile = source / "Makefile"
+    text = makefile.read_text()
+    if "MEYS experimental ThinLTO (Android Clang + LLD only)." not in text:
+        anchor = "ifdef CONFIG_LD_DEAD_CODE_DATA_ELIMINATION"
+        if anchor not in text:
+            raise SystemExit("Kbuild insertion anchor missing; refusing partial LTO patch")
+        text = text.replace(anchor, BLOCK + anchor, 1)
+        makefile.write_text(text)
+    check_toolchain()
+    if "MEYS_LTO=thin" not in makefile.read_text():
+        raise SystemExit("ThinLTO Kbuild hook verification failed")
+    audit.parent.mkdir(parents=True, exist_ok=True)
+    audit.write_text(
+        "result=PASS\\n"
+        "mode=ThinLTO\\n"
+        "compiler=clang\\n"
+        "linker=ld.lld\\n"
+        "compile_flag=-flto=thin\\n"
+        "link_flag=--thinlto-cache-dir\\n"
+        "profile_guided_optimizations=not_enabled_requires_device_profile\\n"
+        "bolt=not_enabled_requires_perf2bolt_fdata\\n"
+        "mlgo=not_enabled_requires_compatible_model\\n"
+    )
+    print(audit.read_text(), end="")
+
+if __name__ == "__main__":
+    main()
