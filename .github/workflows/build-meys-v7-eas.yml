@@ -17,7 +17,7 @@ on:
       - feature/meys-v7.6
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
-      - 'scripts/build_kernel.sh'
+      - 'scripts/build_kernel.sh'\n      - 'scripts/audit_compiler_optimizations.py'
       - 'scripts/apply_fs_414_port.py'
       - 'scripts/configure_hyperos_fs.sh'
       - 'scripts/audit_android_storage.py'
@@ -71,7 +71,7 @@ jobs:
           echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
       - name: Build MEYS V7
         run: bash -x scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
-      - name: Package MEYS V7 AnyKernel3 ZIP
+      - name: Audit LTO, PGO, BOLT and MLGO readiness\n        run: |\n          python3 -m py_compile scripts/audit_compiler_optimizations.py\n          python3 scripts/audit_compiler_optimizations.py "$GITHUB_WORKSPACE/kernel-src" "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/artifacts/compiler-optimizations-audit.json"\n      - name: Package MEYS V7 AnyKernel3 ZIP
         env:
           AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
         run: |
@@ -91,7 +91,7 @@ jobs:
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt "$AK_DIR/"
-          cp artifacts/cpuidle-tuning-audit.txt "$AK_DIR/"
+          cp artifacts/cpuidle-tuning-audit.txt artifacts/compiler-optimizations-audit.json "$AK_DIR/"
           if [[ "$BUILD_LABEL" == "MEYS-V7.6" ]]; then ZIP_NAME="MEYS-V7.6-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-IDLE" ]]; then ZIP_NAME="MEYS-V7-IDLE-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" ]]; then ZIP_NAME="MEYS-V7.3-FS-APPDATA-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3" ]]; then ZIP_NAME="MEYS-V7.3-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" ]]; then ZIP_NAME="MEYS-V7.2-MDM-TEST-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
           (
             cd "$AK_DIR"
