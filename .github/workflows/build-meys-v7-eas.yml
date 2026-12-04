@@ -53,7 +53,7 @@ jobs:
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: ${{ github.ref_name == 'feature/meys-v7.6-pgo-bolt-lto-mlgo' && 'MEYS-V7.6-OPT' || (github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))))))))) }}
+      BUILD_LABEL: ${{ github.ref_name == 'feature/meys-v7.6-pgo-bolt-lto-mlgo' && 'MEYS-V7.6-OPT' || 'MEYS-V7-EAS' }}
     steps:
       - name: Check out requested EAS / MDM branch
         uses: actions/checkout@v4
