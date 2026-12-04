@@ -13,19 +13,28 @@ $(error MEYS_LTO=thin requires Clang)
 endif
 CFLAGS_KERNEL += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
 CFLAGS_MODULE += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
-# Linux 4.19 bootstrap outputs must remain native ELF/assembler text.
-CFLAGS_REMOVE_kernel/bounds.o += -flto=thin
-CFLAGS_kernel/bounds.o += -fno-lto
-CFLAGS_REMOVE_arch/arm64/kernel/asm-offsets.o += -flto=thin
-CFLAGS_arch/arm64/kernel/asm-offsets.o += -fno-lto
-CFLAGS_REMOVE_scripts/mod/empty.o += -flto=thin
-CFLAGS_scripts/mod/empty.o += -fno-lto
-# Keep Kbuild bootstrap generators and modpost ELF probes outside LTO.
+# Linux 4.19 Kbuild applies per-file flags by target stem in each local Makefile.
 KBUILD_LDFLAGS += --thinlto-cache-dir=$(objtree)/.thinlto-cache -mllvm -import-instr-limit=5
 KBUILD_LDFLAGS_MODULE += -mllvm -import-instr-limit=5
 endif
 
 """
+
+EXCLUSIONS = {
+    "kernel/Makefile": """# MEYS ThinLTO: generated bounds.s must remain native assembler text.
+CFLAGS_REMOVE_bounds.o += -flto=thin
+CFLAGS_bounds.o += -fno-lto
+""",
+    "arch/arm64/kernel/Makefile": """# MEYS ThinLTO: asm-offsets.s is a generated native-assembly interface.
+CFLAGS_REMOVE_asm-offsets.o += -flto=thin
+CFLAGS_asm-offsets.o += -fno-lto
+""",
+    "scripts/mod/Makefile": """# MEYS ThinLTO: empty.o is inspected by llvm-objdump as a native ELF probe.
+CFLAGS_REMOVE_empty.o += -flto=thin
+CFLAGS_empty.o += -fno-lto
+""",
+}
+
 
 def check_toolchain():
     clang = shutil.which("clang")
@@ -35,14 +44,25 @@ def check_toolchain():
     with tempfile.TemporaryDirectory(prefix="meys-lto-") as td:
         src = Path(td) / "probe.c"
         obj = Path(td) / "probe.o"
-        src.write_text("int meys_lto_probe(int x) { return x * 3; }\n")
+        src.write_text("int meys_lto_probe(int x) { return x * 3; }\\n")
         p = subprocess.run([clang, "-flto=thin", "-fvisibility=default", "-c", str(src), "-o", str(obj)],
                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if p.returncode:
-            raise SystemExit("Clang ThinLTO compile probe failed:\n" + p.stdout)
+            raise SystemExit("Clang ThinLTO compile probe failed:\\n" + p.stdout)
         p = subprocess.run([lld, "--help"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if p.returncode or "thinlto-cache-dir" not in p.stdout:
             raise SystemExit("LLD lacks ThinLTO cache support")
+
+
+def ensure_block(path, block, marker):
+    if not path.is_file():
+        raise SystemExit("Required Kbuild file missing: " + str(path))
+    data = path.read_text()
+    if marker not in data:
+        path.write_text(data.rstrip() + "\\n\\n" + block)
+    if marker not in path.read_text():
+        raise SystemExit("Kbuild exclusion verification failed: " + str(path))
+
 
 def main():
     if len(sys.argv) != 3:
@@ -56,22 +76,27 @@ def main():
             raise SystemExit("Kbuild insertion anchor missing; refusing partial LTO patch")
         text = text.replace(anchor, BLOCK + anchor, 1)
         makefile.write_text(text)
+    for rel, block in EXCLUSIONS.items():
+        marker = block.splitlines()[1]
+        ensure_block(source / rel, block, marker)
     check_toolchain()
     if "MEYS_LTO=thin" not in makefile.read_text():
         raise SystemExit("ThinLTO Kbuild hook verification failed")
     audit.parent.mkdir(parents=True, exist_ok=True)
     audit.write_text(
-        "result=PASS\n"
-        "mode=ThinLTO\n"
-        "compiler=clang\n"
-        "linker=ld.lld\n"
-        "compile_flag=-flto=thin\n"
-        "link_flag=--thinlto-cache-dir\n"
-        "profile_guided_optimizations=not_enabled_requires_device_profile\n"
-        "bolt=not_enabled_requires_perf2bolt_fdata\n"
-        "mlgo=not_enabled_requires_compatible_model\n"
+        "result=PASS\\n"
+        "mode=ThinLTO\\n"
+        "compiler=clang\\n"
+        "linker=ld.lld\\n"
+        "compile_flag=-flto=thin\\n"
+        "link_flag=--thinlto-cache-dir\\n"
+        "bootstrap_exclusions=kernel/bounds.o,arch/arm64/kernel/asm-offsets.o,scripts/mod/empty.o\\n"
+        "profile_guided_optimizations=not_enabled_requires_device_profile\\n"
+        "bolt=not_enabled_requires_perf2bolt_fdata\\n"
+        "mlgo=not_enabled_requires_compatible_model\\n"
     )
     print(audit.read_text(), end="")
+
 
 if __name__ == "__main__":
     main()
