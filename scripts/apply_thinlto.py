@@ -13,6 +13,13 @@ $(error MEYS_LTO=thin requires Clang)
 endif
 CFLAGS_KERNEL += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
 CFLAGS_MODULE += -flto=thin -fvisibility=default $(call cc-option,-fsplit-lto-unit)
+# Linux 4.19 bootstrap outputs must remain native ELF/assembler text.
+CFLAGS_REMOVE_kernel/bounds.o += -flto=thin
+CFLAGS_kernel/bounds.o += -fno-lto
+CFLAGS_REMOVE_arch/arm64/kernel/asm-offsets.o += -flto=thin
+CFLAGS_arch/arm64/kernel/asm-offsets.o += -fno-lto
+CFLAGS_REMOVE_scripts/mod/empty.o += -flto=thin
+CFLAGS_scripts/mod/empty.o += -fno-lto
 # Keep Kbuild bootstrap generators and modpost ELF probes outside LTO.
 KBUILD_LDFLAGS += --thinlto-cache-dir=$(objtree)/.thinlto-cache -mllvm -import-instr-limit=5
 KBUILD_LDFLAGS_MODULE += -mllvm -import-instr-limit=5
