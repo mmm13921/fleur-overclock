@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
         actions.addView(cButton,cLp);
         root.addView(actions,lpTop(8));
 
-        status=text("READY  •  PRESS START TO BEGIN",11,muted,true);
+        status=text("READY  •  LIVE GIPS",11,muted,true);
         status.setGravity(Gravity.CENTER);
         root.addView(status,lpTop(12));
 
