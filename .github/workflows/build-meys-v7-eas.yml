@@ -122,3 +122,5 @@ jobs:
 # Capacity-margin validation covers EAS, MTK fits_capacity, and HMP up/down migration.
 
 # Rebuild after the all-governor capacity-margin correction.
+
+# Experimental compiler optimization readiness audit; baseline flags remain unchanged until validated.
