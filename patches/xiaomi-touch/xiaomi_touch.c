@@ -100,10 +100,14 @@ static long xiaomi_touch_dev_ioctl(struct file *file, unsigned int cmd,
 		break;
 	}
 
-	if (ret >= 0)
-		ret = copy_to_user((int __user *)argp, &buf, sizeof(buf));
-	else
+	if (ret >= 0) {
+		if (copy_to_user((int __user *)argp, &buf, sizeof(buf)))
+			ret = -EFAULT;
+		else
+			ret = 0;
+	} else {
 		pr_err("%s can't get data from touch driver\n", __func__);
+	}
 
 	mutex_unlock(&dev->mutex);
 
@@ -347,7 +351,7 @@ sys_group_err:
 	kfree(pdata->touch_data);
 	pdata->touch_data = NULL;
 data_mem_err:
-	device_destroy(xiaomi_touch_dev.class, 0);
+	device_destroy(xiaomi_touch_dev.class, 'T');
 device_create_err:
 	class_destroy(xiaomi_touch_dev.class);
 class_create_err:
@@ -359,7 +363,7 @@ parse_dt_err:
 
 static int xiaomi_touch_remove(struct platform_device *pdev)
 {
-	device_destroy(xiaomi_touch_dev.class, 0);
+	device_destroy(xiaomi_touch_dev.class, 'T');
 	class_destroy(xiaomi_touch_dev.class);
 	misc_deregister(&xiaomi_touch_dev.misc_dev);
 	kfree(touch_pdata->touch_data);
