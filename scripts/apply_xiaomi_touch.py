@@ -54,6 +54,54 @@ def main():
     if err_old in text: text = text.replace(err_old, err_new, 1)
     elif err_new not in text: fail('Focaltech error cleanup anchor missing')
     core.write_text(text)
+    core_h = SRC_DIR / "ft3418_i2c" / "focaltech_core.h"
+    if not core_h.is_file(): fail('Focaltech core header missing')
+    htext = core_h.read_text()
+    h_anchor = '#include "focaltech_common.h"'
+    h_block = h_anchor + '\\n#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE\\n#include "../xiaomi/xiaomi_touch.h"\\n#endif'
+    if '../xiaomi/xiaomi_touch.h' not in htext:
+        if h_anchor not in htext: fail('Focaltech core header include anchor missing')
+        htext = htext.replace(h_anchor, h_block, 1)
+    field_anchor = '\\tstruct mutex reg_lock;'
+    field_block = '#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE\\n    u8 palm_sensor_switch;\\n    bool palm_sensor_changed;\\n    bool gamemode_enabled;\\n#endif\\n' + field_anchor
+    if 'palm_sensor_switch' not in htext:
+        if field_anchor not in htext: fail('Focaltech core state insertion anchor missing')
+        htext = htext.replace(field_anchor, field_block, 1)
+    core_h.write_text(htext)
+    config_h = SRC_DIR / "ft3418_i2c" / "focaltech_config.h"
+    if not config_h.is_file(): fail('Focaltech config header missing')
+    cfg = config_h.read_text()
+    import re
+    cfg, count = re.subn(r'(?m)^\\s*#define\\s+LCT_TP_PALM_EN\\s+\\d+.*
+    mt6781 = dts / "mt6781.dts"
+    touchscreen = dts / "touchscreen.dtsi"
+    if not mt6781.is_file() or not touchscreen.is_file(): fail('MT6781 device-tree files missing')
+    if 'xiaomi_touch:' not in mt6781.read_text(): fail('MT6781 device tree has no xiaomi_touch label')
+    ts = touchscreen.read_text()
+    if '&xiaomi_touch' not in ts:
+        ts = ts.rstrip() + '\n\n&xiaomi_touch {\n\tstatus = "okay";\n\tcompatible = "xiaomi-touch";\n\ttouch,name = "xiaomi-touch";\n};\n'
+        touchscreen.write_text(ts)
+    report = ["result=PASS", "source=Fleur Xiaomi Touch Feature framework", "implementation_commit=e5422a5ca3bfd008be15eaad80226ba5d92456ef", "official_reference=MiCode/Xiaomi_Kernel_OpenSource:fleur-s-oss@32022887f842ec64e317fc22745fedf35e982837", "framework_files=4", "focaltech_callbacks=ported", "focaltech_core_header=ported", "lct_palm=enabled", "lct_grip_area_callback=connected", "focaltech_cleanup=registered", "kconfig=registered", "makefile=registered", "device_tree=PASS", "config_required=CONFIG_TOUCHSCREEN_MTK=y CONFIG_TOUCHSCREEN_FTS=y CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE=y", "panel_binding=Focaltech ft3418_i2c callback bridge installed; device runtime validation required"]
+    if AUDIT:
+        AUDIT.parent.mkdir(parents=True, exist_ok=True)
+        AUDIT.write_text("\n".join(report) + "\n")
+    print("\n".join(report))
+if __name__ == "__main__": main()
+,
+                         '#define LCT_TP_PALM_EN                          1 /* official fleur 4.14 palm support */',
+                         cfg, count=1)
+    if count != 1: fail('LCT_TP_PALM_EN definition missing or ambiguous')
+    config_h.write_text(cfg)
+    ex_fun = SRC_DIR / "ft3418_i2c" / "focaltech_ex_fun.c"
+    if not ex_fun.is_file(): fail('Focaltech extended-functions source missing')
+    ex_text = ex_fun.read_text()
+    old_grip = 'init_lct_tp_grip_area(lct_fts_tp_set_screen_angle_callback, NULL)'
+    new_grip = 'init_lct_tp_grip_area(lct_fts_tp_set_screen_angle_callback, lct_fts_tp_get_screen_angle_callback)'
+    if old_grip in ex_text:
+        ex_text = ex_text.replace(old_grip, new_grip, 1)
+    elif new_grip not in ex_text:
+        fail('LCT grip-area callback insertion anchor missing')
+    ex_fun.write_text(ex_text)
     dts = SRC / "arch/arm64/boot/dts/mediatek"
     mt6781 = dts / "mt6781.dts"
     touchscreen = dts / "touchscreen.dtsi"
