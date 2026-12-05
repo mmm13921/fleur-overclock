@@ -68,22 +68,14 @@ static int fts_set_cur_value(int fts_mode, int fts_value)
 	uint8_t temp_value = 0;
 	int ret = 0;
 	uint8_t reg_value = 0;
-	if (fts_mode >= Touch_Mode_NUM || fts_mode < 0) {
+	if (fts_mode < 0 || fts_mode >= Touch_Mode_NUM) {
 		FTS_ERROR("fts mode is error:%d", fts_mode);
 		return -EINVAL;
-	} else if (xiaomi_touch_interfaces.touch_mode[fts_mode][SET_CUR_VALUE] >
-			xiaomi_touch_interfaces.touch_mode[fts_mode][GET_MAX_VALUE]) {
-
-		xiaomi_touch_interfaces.touch_mode[fts_mode][SET_CUR_VALUE] =
-			xiaomi_touch_interfaces.touch_mode[fts_mode][GET_MAX_VALUE];
-
-	} else if (xiaomi_touch_interfaces.touch_mode[fts_mode][SET_CUR_VALUE] <
-			xiaomi_touch_interfaces.touch_mode[fts_mode][GET_MIN_VALUE]) {
-
-		xiaomi_touch_interfaces.touch_mode[fts_mode][SET_CUR_VALUE] =
-			xiaomi_touch_interfaces.touch_mode[fts_mode][GET_MIN_VALUE];
 	}
-
+	if (fts_value > xiaomi_touch_interfaces.touch_mode[fts_mode][GET_MAX_VALUE])
+		fts_value = xiaomi_touch_interfaces.touch_mode[fts_mode][GET_MAX_VALUE];
+	if (fts_value < xiaomi_touch_interfaces.touch_mode[fts_mode][GET_MIN_VALUE])
+		fts_value = xiaomi_touch_interfaces.touch_mode[fts_mode][GET_MIN_VALUE];
 	xiaomi_touch_interfaces.touch_mode[fts_mode][SET_CUR_VALUE] = fts_value;
 
 	FTS_INFO("fts_mode:%d,fts_vlue:%d", fts_mode, fts_value);
@@ -190,24 +182,22 @@ static int fts_set_cur_value(int fts_mode, int fts_value)
 static int fts_get_mode_value(int mode, int value_type)
 {
 	int value = -1;
-	if (mode < Touch_Mode_NUM && mode >= 0)
-		value = xiaomi_touch_interfaces.touch_mode[mode][value_type];
-	else
-		FTS_ERROR("don't support\n");
+	if (mode < 0 || mode >= Touch_Mode_NUM ||
+	    value_type < 0 || value_type >= VALUE_TYPE_SIZE)
+		return -EINVAL;
+	value = xiaomi_touch_interfaces.touch_mode[mode][value_type];
 
 	return value;
 }
 
 static int fts_get_mode_all(int mode, int *value)
 {
-	if (mode < Touch_Mode_NUM && mode >= 0) {
-		value[0] = xiaomi_touch_interfaces.touch_mode[mode][GET_CUR_VALUE];
-		value[1] = xiaomi_touch_interfaces.touch_mode[mode][GET_DEF_VALUE];
-		value[2] = xiaomi_touch_interfaces.touch_mode[mode][GET_MIN_VALUE];
-		value[3] = xiaomi_touch_interfaces.touch_mode[mode][GET_MAX_VALUE];
-	} else {
-		FTS_ERROR("don't support\n");
-	}
+	if (!value || mode < 0 || mode >= Touch_Mode_NUM)
+		return -EINVAL;
+	value[0] = xiaomi_touch_interfaces.touch_mode[mode][GET_CUR_VALUE];
+	value[1] = xiaomi_touch_interfaces.touch_mode[mode][GET_DEF_VALUE];
+	value[2] = xiaomi_touch_interfaces.touch_mode[mode][GET_MIN_VALUE];
+	value[3] = xiaomi_touch_interfaces.touch_mode[mode][GET_MAX_VALUE];
 	FTS_INFO("mode:%d, value:%d:%d:%d:%d", mode, value[0], value[1], value[2], value[3]);
 
 	return 0;
