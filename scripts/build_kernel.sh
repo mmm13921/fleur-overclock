@@ -293,6 +293,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "android_data_private=VFS + fscrypt + EXT4/F2FS ACL/xattr/encryption paths source-audited"
   echo "android_data_shared=FUSE passthrough retained; SDCardFS disabled; Android/data and Android/obb require device runtime validation"
   echo "eevdf=Linux 6.18 semantic backport layer 1; DELAY_DEQUEUE and DELAY_ZERO not implemented"
+  if [[ -f "$ARTIFACT_DIR/xiaomi-touch-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/xiaomi-touch-audit.txt"; fi
   echo "kernel_version=4.19.325${LOCALVERSION}"
   if [[ "$BUILD_PROFILE" == "meys-v12-capacity-margin-0" ]]; then
     echo "capacity_margin=0 in scheduler variable and MTK fits_capacity helper; capacity-based misfit/overutilized thresholds disabled"
