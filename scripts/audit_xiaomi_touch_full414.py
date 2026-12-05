@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the complete Fleur-specific touch feature port against Xiaomi's official 4.14 tree."""
+"""Verify the Fleur touch stack against Xiaomi's official 4.14 source."""
 from pathlib import Path
 import sys
 
@@ -17,8 +17,8 @@ def read(rel):
         fail("missing file: " + rel)
     return path.read_text(errors="strict")
 
-def require(text, token, where):
-    if token not in text:
+def require(content, token, where):
+    if token not in content:
         fail("missing " + repr(token) + " in " + where)
 
 def main():
@@ -28,9 +28,9 @@ def main():
     fts_dir = base + "/ft3418_i2c"
     fts_make = read(fts_dir + "/Makefile")
     fts_config = read(fts_dir + "/focaltech_config.h")
+    core = read(fts_dir + "/focaltech_core.c")
     core_h = read(fts_dir + "/focaltech_core.h")
     ex_fun = read(fts_dir + "/focaltech_ex_fun.c")
-    core = read(fts_dir + "/focaltech_core.c")
     common = read(base + "/xiaomi/xiaomi_touch.c")
     header = read(base + "/xiaomi/xiaomi_touch.h")
     xkconfig = read(base + "/xiaomi/Kconfig")
@@ -39,8 +39,8 @@ def main():
     mt6781 = read("arch/arm64/boot/dts/mediatek/mt6781.dts")
     touchscreen = read("arch/arm64/boot/dts/mediatek/touchscreen.dtsi")
 
-    # The official Fleur tree selects ft3418_i2c; the separate legacy FT3518
-    # directory is not linked by the official Mediatek touchscreen Makefile.
+    # Official Fleur selects ft3418_i2c. The separate legacy FT3518 folder
+    # is not linked by the official Mediatek touchscreen Makefile.
     require(makefile, "obj-$(CONFIG_TOUCHSCREEN_FTS)", base + "/Makefile")
     for obj in ("focaltech_core.o", "focaltech_ex_fun.o", "focaltech_ex_mode.o",
                 "focaltech_gesture.o", "focaltech_esdcheck.o",
@@ -67,7 +67,7 @@ def main():
             base + "/Makefile")
     require(xkconfig, "config TOUCHSCREEN_XIAOMI_TOUCHFEATURE", base + "/xiaomi/Kconfig")
     require(xmake, "xiaomi_touch.o", base + "/xiaomi/Makefile")
-    for token in ("xiaomitouch_register_modedata", "Touch_Mode_NUM = 15",
+    for token in ("xiaomitouch_register_modedata", "Touch_Mode_NUM         = 15",
                   "Touch_Game_Mode", "Touch_Edge_Filter", "Touch_Report_Rate",
                   "palm_sensor"):
         require(header + common, token, "Xiaomi Touch framework")
@@ -78,13 +78,17 @@ def main():
                   "device_destroy(ts_data->fts_tp_class, 0x38)"):
         require(core, token, fts_dir + "/focaltech_core.c")
 
-    require(fts_config, "#define LCT_TP_PALM_EN                          1", fts_dir + "/focaltech_config.h")
-    for token in ("../xiaomi/xiaomi_touch.h", "palm_sensor_switch", "palm_sensor_changed", "gamemode_enabled"):
+    for token in ("../xiaomi/xiaomi_touch.h", "palm_sensor_switch",
+                  "palm_sensor_changed", "gamemode_enabled"):
         require(core_h, token, fts_dir + "/focaltech_core.h")
-    require(ex_fun, "init_lct_tp_grip_area(lct_fts_tp_set_screen_angle_callback, lct_fts_tp_get_screen_angle_callback)", fts_dir + "/focaltech_ex_fun.c")
-    for token in ('touch@0 {', 'compatible = "focaltech,fts"',
-                  "reg = <0x38>", 'status = "okay"',
-                  "focaltech,reset-gpio = <&pio 16",
+    require(fts_config, "#define LCT_TP_PALM_EN                          1",
+            fts_dir + "/focaltech_config.h")
+    require(ex_fun,
+            "init_lct_tp_grip_area(lct_fts_tp_set_screen_angle_callback, lct_fts_tp_get_screen_angle_callback)",
+            fts_dir + "/focaltech_ex_fun.c")
+
+    for token in ('touch@0 {', 'compatible = "focaltech,fts"', "reg = <0x38>",
+                  'status = "okay"', "focaltech,reset-gpio = <&pio 16",
                   "focaltech,irq-gpio = <&pio 15",
                   "focaltech,max-touch-number = <10>",
                   "focaltech,display-coords =  <0 0 1079 2399>",
