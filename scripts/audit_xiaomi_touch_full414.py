@@ -28,6 +28,8 @@ def main():
     fts_dir = base + "/ft3418_i2c"
     fts_make = read(fts_dir + "/Makefile")
     fts_config = read(fts_dir + "/focaltech_config.h")
+    core_h = read(fts_dir + "/focaltech_core.h")
+    ex_fun = read(fts_dir + "/focaltech_ex_fun.c")
     core = read(fts_dir + "/focaltech_core.c")
     common = read(base + "/xiaomi/xiaomi_touch.c")
     header = read(base + "/xiaomi/xiaomi_touch.h")
@@ -76,7 +78,10 @@ def main():
                   "device_destroy(ts_data->fts_tp_class, 0x38)"):
         require(core, token, fts_dir + "/focaltech_core.c")
 
-    require(fts_config, "LCT_TP_", fts_dir + "/focaltech_config.h")
+    require(fts_config, "#define LCT_TP_PALM_EN                          1", fts_dir + "/focaltech_config.h")
+    for token in ("../xiaomi/xiaomi_touch.h", "palm_sensor_switch", "palm_sensor_changed", "gamemode_enabled"):
+        require(core_h, token, fts_dir + "/focaltech_core.h")
+    require(ex_fun, "init_lct_tp_grip_area(lct_fts_tp_set_screen_angle_callback, lct_fts_tp_get_screen_angle_callback)", fts_dir + "/focaltech_ex_fun.c")
     for token in ('touch@0 {', 'compatible = "focaltech,fts"',
                   "reg = <0x38>", 'status = "okay"',
                   "focaltech,reset-gpio = <&pio 16",
@@ -96,6 +101,7 @@ def main():
         "controller_path=mediatek/ft3418_i2c (selected by official Makefile)",
         "focaltech_i2c_irq_report_gesture_esd_flash=PASS",
         "lct_modules=6/6 built through CONFIG_TOUCHSCREEN_COMMON",
+        "lct_palm_and_grip_area=enabled_and_connected",
         "xiaomi_touch_framework=PASS",
         "xiaomi_touch_mode_bridge=PASS",
         "mt6781_focaltech_device_tree=PASS",
