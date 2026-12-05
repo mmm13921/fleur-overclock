@@ -1,0 +1,26 @@
+name: Align MEYS V7.7 release tag
+on:
+  push:
+    branches:
+      - feature/meys-v7.7
+    paths:
+      - '.github/workflows/fix-v7.7-tag.yml'
+permissions:
+  contents: write
+jobs:
+  align-release-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out V7.7 build history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Point release tag at the exact successful build commit
+        env:
+          BUILD_COMMIT: 64809a276e936a89ead0280c642e5bc8ff74fc0b
+        run: |
+          set -Eeuo pipefail
+          git cat-file -e "${BUILD_COMMIT}^{commit}"
+          git push --force origin "${BUILD_COMMIT}:refs/tags/meys-v7.7"
+          ACTUAL="$(git ls-remote origin refs/tags/meys-v7.7 | awk '{print $1}')"
+          test "$ACTUAL" = "$BUILD_COMMIT"
