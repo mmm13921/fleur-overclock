@@ -48,6 +48,13 @@ static void fts_init_touchmode_data(void)
 	xiaomi_touch_interfaces.touch_mode[Touch_Edge_Filter][SET_CUR_VALUE] = 2;
 	xiaomi_touch_interfaces.touch_mode[Touch_Edge_Filter][GET_CUR_VALUE] = 2;
 
+	/* AOD enable */
+	xiaomi_touch_interfaces.touch_mode[Touch_Aod_Enable][GET_MAX_VALUE] = 1;
+	xiaomi_touch_interfaces.touch_mode[Touch_Aod_Enable][GET_MIN_VALUE] = 0;
+	xiaomi_touch_interfaces.touch_mode[Touch_Aod_Enable][GET_DEF_VALUE] = 0;
+	xiaomi_touch_interfaces.touch_mode[Touch_Aod_Enable][SET_CUR_VALUE] = 0;
+	xiaomi_touch_interfaces.touch_mode[Touch_Aod_Enable][GET_CUR_VALUE] = 0;
+
 	for (i = 0; i < Touch_Mode_NUM; i++) {
 		FTS_INFO("mode:%d, set cur:%d, get cur:%d, def:%d min:%d max:%d",
 				i,
@@ -173,6 +180,7 @@ static int fts_set_cur_value(int fts_mode, int fts_value)
 		FTS_INFO("fts_game_value[0]:%d,fts_game_value[1]:%d", fts_game_value[0], fts_game_value[1]);
 		if (ret < 0) {
 			FTS_ERROR("change game mode fail");
+			return ret;
 		}
 	}
 
