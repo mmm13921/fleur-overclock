@@ -59,7 +59,7 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     ;;
 esac
 if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" ]]; then
-  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
+  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
@@ -172,10 +172,15 @@ fi
 python3 -m py_compile "$WORKSPACE/scripts/apply_cpuidle_tuning.py"
 python3 "$WORKSPACE/scripts/apply_cpuidle_tuning.py" "$SRC_DIR" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt"
-if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_xiaomi_touch.py"
   python3 "$WORKSPACE/scripts/apply_xiaomi_touch.py" "$SRC_DIR" "$ARTIFACT_DIR/xiaomi-touch-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/xiaomi-touch-audit.txt"
+  if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" ]]; then
+    python3 -m py_compile "$WORKSPACE/scripts/audit_xiaomi_touch_full414.py"
+    python3 "$WORKSPACE/scripts/audit_xiaomi_touch_full414.py" "$SRC_DIR" "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt"
+    grep -qx "result=PASS" "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt"
+  fi
 fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
@@ -184,7 +189,7 @@ export SUBARCH=arm64
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Meys}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-reproducible-runner}"
 make -C "$SRC_DIR" O="$OUT_DIR" fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
-if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable INPUT_TOUCHSCREEN
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable TOUCHSCREEN_MTK
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable TOUCHSCREEN_XIAOMI_TOUCHFEATURE
@@ -212,7 +217,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimi
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_ONDEMAND
 fi
 make -C "$SRC_DIR" O="$OUT_DIR" olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
-if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" ]]; then
   grep -qx "CONFIG_INPUT_TOUCHSCREEN=y" "$OUT_DIR/.config" || { echo "INPUT_TOUCHSCREEN did not survive olddefconfig." >&2; exit 1; }
   grep -qx "CONFIG_TOUCHSCREEN_MTK=y" "$OUT_DIR/.config" || { echo "MediaTek touchscreen support did not survive olddefconfig." >&2; exit 1; }
   grep -qx "CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE=y" "$OUT_DIR/.config" || { echo "Xiaomi Touch Feature did not survive olddefconfig." >&2; exit 1; }
@@ -333,6 +338,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
     echo "dbs_sampling_rate_audit=dbs-sampling-rate-audit.txt"
   fi
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-audit.txt" ]]; then echo "xiaomi_touch=Fleur Xiaomi Touch Feature framework imported; see xiaomi-touch-audit.txt"; fi
+  if [[ -f "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt" ]]; then echo "xiaomi_touch_full414=official Fleur 4.14 touch stack integration audit passed; see xiaomi-touch-full414-audit.txt"; fi
   echo "fs_414_port=Fleur Xiaomi 4.14.186 reference; additive import of missing filesystem files only; existing 4.19 VFS/F2FS/ext4 files preserved"
   echo "fs_414_audit=fs-414-port-audit.txt"
   echo "fs_414_reference=MiCode fleur-s-oss 4.14.186"
@@ -349,6 +355,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
   sha256sum "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/fs-414-port-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/capacity-margin-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
+  if [[ -f "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/conservative-governor-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/conservative-governor-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/walt-demand-engine-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/walt-demand-engine-audit.txt" "$ARTIFACT_DIR/walt-controls-mt6781-audit.txt"; fi
