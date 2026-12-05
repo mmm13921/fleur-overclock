@@ -30,7 +30,7 @@ def main():
     if 'xiaomi_touch:' not in mt6781.read_text(): fail('MT6781 device tree has no xiaomi_touch label')
     ts = touchscreen.read_text()
     if '&xiaomi_touch' not in ts:
-        ts = ts.rstrip() + "\n\n&xiaomi_touch {\n\tstatus = "okay";\n\tcompatible = "xiaomi-touch";\n\ttouch,name = "xiaomi-touch";\n};\n"
+        ts = ts.rstrip() + '\n\n&xiaomi_touch {\n\tstatus = "okay";\n\tcompatible = "xiaomi-touch";\n\ttouch,name = "xiaomi-touch";\n};\n'
         touchscreen.write_text(ts)
     report = ["result=PASS", "source=Fleur Xiaomi Touch Feature framework", "source_commit=e5422a5ca3bfd008be15eaad80226ba5d92456ef", "framework_files=4", "kconfig=registered", "makefile=registered", "device_tree=PASS", "config_required=CONFIG_TOUCHSCREEN_MTK=y CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE=y", "panel_binding=framework only; controller callback integration requires separate validation"]
     if AUDIT:
