@@ -82,7 +82,7 @@ def main():
                   "focaltech,reset-gpio = <&pio 16",
                   "focaltech,irq-gpio = <&pio 15",
                   "focaltech,max-touch-number = <10>",
-                  "focaltech,display-coords =  <0 0 1079 2399>',
+                  "focaltech,display-coords =  <0 0 1079 2399>",
                   "&xiaomi_touch", 'compatible = "xiaomi-touch"',
                   'touch,name = "xiaomi-touch"'):
         require(touchscreen, token, "arch/arm64/boot/dts/mediatek/touchscreen.dtsi")
