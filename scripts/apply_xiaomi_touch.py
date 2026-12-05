@@ -63,7 +63,7 @@ def main():
     if '&xiaomi_touch' not in ts:
         ts = ts.rstrip() + '\n\n&xiaomi_touch {\n\tstatus = "okay";\n\tcompatible = "xiaomi-touch";\n\ttouch,name = "xiaomi-touch";\n};\n'
         touchscreen.write_text(ts)
-    report = ["result=PASS", "source=Fleur Xiaomi Touch Feature framework", "source_commit=e5422a5ca3bfd008be15eaad80226ba5d92456ef", "framework_files=4", "focaltech_callbacks=ported", "focaltech_cleanup=registered", "kconfig=registered", "makefile=registered", "device_tree=PASS", "config_required=CONFIG_TOUCHSCREEN_MTK=y CONFIG_TOUCHSCREEN_FTS=y CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE=y", "panel_binding=Focaltech ft3418_i2c callback bridge installed; device runtime validation required"]
+    report = ["result=PASS", "source=Fleur Xiaomi Touch Feature framework", "implementation_commit=e5422a5ca3bfd008be15eaad80226ba5d92456ef", "official_reference=MiCode/Xiaomi_Kernel_OpenSource:fleur-s-oss@32022887f842ec64e317fc22745fedf35e982837", "framework_files=4", "focaltech_callbacks=ported", "focaltech_cleanup=registered", "kconfig=registered", "makefile=registered", "device_tree=PASS", "config_required=CONFIG_TOUCHSCREEN_MTK=y CONFIG_TOUCHSCREEN_FTS=y CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE=y", "panel_binding=Focaltech ft3418_i2c callback bridge installed; device runtime validation required"]
     if AUDIT:
         AUDIT.parent.mkdir(parents=True, exist_ok=True)
         AUDIT.write_text("\n".join(report) + "\n")
