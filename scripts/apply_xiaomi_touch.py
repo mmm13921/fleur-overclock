@@ -58,12 +58,12 @@ def main():
     if not core_h.is_file(): fail('Focaltech core header missing')
     htext = core_h.read_text()
     h_anchor = '#include "focaltech_common.h"'
-    h_block = h_anchor + '\\n#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE\\n#include "../xiaomi/xiaomi_touch.h"\\n#endif'
+    h_block = h_anchor + '\n#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE\n#include "../xiaomi/xiaomi_touch.h"\n#endif'
     if '../xiaomi/xiaomi_touch.h' not in htext:
         if h_anchor not in htext: fail('Focaltech core header include anchor missing')
         htext = htext.replace(h_anchor, h_block, 1)
-    field_anchor = '\\tstruct mutex reg_lock;'
-    field_block = '#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE\\n    u8 palm_sensor_switch;\\n    bool palm_sensor_changed;\\n    bool gamemode_enabled;\\n#endif\\n' + field_anchor
+    field_anchor = '\tstruct mutex reg_lock;'
+    field_block = '#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE\n    u8 palm_sensor_switch;\n    bool palm_sensor_changed;\n    bool gamemode_enabled;\n#endif\n' + field_anchor
     if 'palm_sensor_switch' not in htext:
         if field_anchor not in htext: fail('Focaltech core state insertion anchor missing')
         htext = htext.replace(field_anchor, field_block, 1)
@@ -72,7 +72,7 @@ def main():
     if not config_h.is_file(): fail('Focaltech config header missing')
     cfg = config_h.read_text()
     import re
-    cfg, count = re.subn(r'(?m)^\\s*#define\\s+LCT_TP_PALM_EN\\s+\\d+.*
+    cfg, count = re.subn(r'(?m)^\s*#define\s+LCT_TP_PALM_EN\s+\d+.*
     mt6781 = dts / "mt6781.dts"
     touchscreen = dts / "touchscreen.dtsi"
     if not mt6781.is_file() or not touchscreen.is_file(): fail('MT6781 device-tree files missing')
