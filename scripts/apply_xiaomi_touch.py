@@ -40,7 +40,7 @@ def main():
     probe = (PATCH / "focaltech_xiaomi_probe.inc").read_text().strip()
     text = text[:a] + probe + text[b:]
     if 'static void fts_init_touchmode_data(void)\n{' not in text:
-        pm_anchor = "#if defined(CONFIG_PM) && FTS_PATCH_COMERR_PM"
+        pm_anchor = "#if defined(CONFIG_PM) && FTS_PATCH_COMERR_PM\nstatic int fts_ts_suspend(struct device *dev)"
         if pm_anchor not in text: fail('Focaltech callback insertion anchor missing')
         callbacks = (PATCH / "focaltech_xiaomi_callbacks.inc").read_text()
         text = text.replace(pm_anchor, callbacks + "\n" + pm_anchor, 1)
