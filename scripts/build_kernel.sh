@@ -172,6 +172,11 @@ fi
 python3 -m py_compile "$WORKSPACE/scripts/apply_cpuidle_tuning.py"
 python3 "$WORKSPACE/scripts/apply_cpuidle_tuning.py" "$SRC_DIR" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt"
+if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_xiaomi_touch.py"
+  python3 "$WORKSPACE/scripts/apply_xiaomi_touch.py" "$SRC_DIR" "$ARTIFACT_DIR/xiaomi-touch-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/xiaomi-touch-audit.txt"
+fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 export ARCH=arm64
@@ -179,6 +184,11 @@ export SUBARCH=arm64
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Meys}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-reproducible-runner}"
 make -C "$SRC_DIR" O="$OUT_DIR" fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable INPUT_TOUCHSCREEN
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable TOUCHSCREEN_MTK
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable TOUCHSCREEN_XIAOMI_TOUCHFEATURE
+fi
 "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --set-str LOCALVERSION "$LOCALVERSION"
 "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable SCHED_DEBUG
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
@@ -202,6 +212,11 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimi
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_ONDEMAND
 fi
 make -C "$SRC_DIR" O="$OUT_DIR" olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then
+  grep -qx "CONFIG_INPUT_TOUCHSCREEN=y" "$OUT_DIR/.config" || { echo "INPUT_TOUCHSCREEN did not survive olddefconfig." >&2; exit 1; }
+  grep -qx "CONFIG_TOUCHSCREEN_MTK=y" "$OUT_DIR/.config" || { echo "MediaTek touchscreen support did not survive olddefconfig." >&2; exit 1; }
+  grep -qx "CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE=y" "$OUT_DIR/.config" || { echo "Xiaomi Touch Feature did not survive olddefconfig." >&2; exit 1; }
+fi
 grep -qx "CONFIG_SCHED_DEBUG=y" "$OUT_DIR/.config" || { echo "CONFIG_SCHED_DEBUG is unavailable; scheduler sysctl bounds cannot be patched safely." >&2; exit 1; }
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   grep -qx "CONFIG_SCHED_WALT=y" "$OUT_DIR/.config" || { echo "Native Fleur WALT demand accounting is required by HMP and did not survive olddefconfig." >&2; exit 1; }
@@ -316,6 +331,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
     echo "dbs_sampling_rate=conservative and ondemand accept 0..UINT_MAX; no userspace minimum or artificial maximum"
     echo "dbs_sampling_rate_audit=dbs-sampling-rate-audit.txt"
   fi
+  if [[ -f "$ARTIFACT_DIR/xiaomi-touch-audit.txt" ]]; then echo "xiaomi_touch=Fleur Xiaomi Touch Feature framework imported; see xiaomi-touch-audit.txt"; fi
   echo "fs_414_port=Fleur Xiaomi 4.14.186 reference; additive import of missing filesystem files only; existing 4.19 VFS/F2FS/ext4 files preserved"
   echo "fs_414_audit=fs-414-port-audit.txt"
   echo "fs_414_reference=MiCode fleur-s-oss 4.14.186"
