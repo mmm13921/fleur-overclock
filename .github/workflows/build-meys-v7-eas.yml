@@ -15,9 +15,13 @@ on:
       - fix/capacity-margin-all-paths
       - feature/sched-transmit-latency
       - feature/meys-v7.6
+      - feature/xiaomi-touch-v7.6
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'
+      - 'scripts/apply_xiaomi_touch.py'
+      - 'patches/xiaomi-touch/**'
+      - 'docs/xiaomi-touch-feature.md'
       - 'scripts/apply_fs_414_port.py'
       - 'scripts/configure_hyperos_fs.sh'
       - 'scripts/audit_android_storage.py'
@@ -51,7 +55,7 @@ jobs:
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: ${{ github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS'))))))) ) }}
+      BUILD_LABEL: ${{ github.ref_name == 'feature/xiaomi-touch-v7.6' && 'MEYS-V7.6-XIAOMI-TOUCH' || (github.ref_name == 'feature/xiaomi-touch-v7.6' && 'MEYS-V7.6-XIAOMI-TOUCH' || (github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7.2' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || 'MEYS-V7-EAS')))))))) ) }}
     steps:
       - name: Check out requested EAS / MDM branch
         uses: actions/checkout@v4
@@ -109,7 +113,7 @@ jobs:
       - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || 'MEYS-V7-EAS'))))))) ) }}
+          name: ${{ github.ref_name == 'feature/meys-v7.6' && 'MEYS-V7.6' || (github.ref_name == 'feature/sched-transmit-latency' && 'MEYS-V7-IDLE' || (github.ref_name == 'v7.3-fs-appdata' && 'MEYS-V7.3-FS-APPDATA' || (github.ref_name == 'fs-4.14-port' && 'MEYS-V7.3' || (github.ref_name == 'no-core-gating' && 'MEYS-V7' || (github.ref_name == 'sched-minus-one' && 'MEYS-V7' || (github.ref_name == 'mdm' && 'MEYS-V7-EAS-MDM' || (github.ref_name == 'E6.18' && 'MEYS-V7-EAS-EEVDF-618' || (github.ref_name == 'mdm-no-dpmaif-suspend' && 'MEYS-V7.2-MDM-TEST' || 'MEYS-V7-EAS')))))))) ) }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
