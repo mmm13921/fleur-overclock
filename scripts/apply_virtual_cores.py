@@ -225,6 +225,33 @@ replace_once(
     "virtual-core sysctl entry",
 )
 
+# Duplicate each physical CPU's /proc/cpuinfo record as two virtual IDs.
+# This changes userspace reporting only; Linux CPU masks and sysfs stay physical.
+replace_once(
+    "arch/arm64/kernel/cpuinfo.c",
+    "\tint i, j;",
+    "\tint i, j, replica;",
+    "virtual cpuinfo replica iterator",
+)
+replace_once(
+    "arch/arm64/kernel/cpuinfo.c",
+    "\tfor_each_online_cpu(i) {\n\t\tstruct cpuinfo_arm64 *cpuinfo = &per_cpu(cpu_data, i);",
+    "\tfor_each_online_cpu(i) {\n\t\tstruct cpuinfo_arm64 *cpuinfo = &per_cpu(cpu_data, i);\n\t\tfor (replica = 0; replica < 2; replica++) {",
+    "virtual cpuinfo duplicate loop",
+)
+replace_once(
+    "arch/arm64/kernel/cpuinfo.c",
+    '\t\tseq_printf(m, "processor\\t: %d\\n", i);',
+    '\t\tseq_printf(m, "processor\\t: %d\\n", i * 2 + replica);',
+    "virtual cpuinfo processor numbering",
+)
+replace_once(
+    "arch/arm64/kernel/cpuinfo.c",
+    '\t\tseq_printf(m, "CPU revision\\t: %d\\n\\n", MIDR_REVISION(midr));\n\t}',
+    '\t\tseq_printf(m, "CPU revision\\t: %d\\n\\n", MIDR_REVISION(midr));\n\t\t}\n\t}',
+    "virtual cpuinfo duplicate loop closure",
+)
+
 # Structural checks ensure the patch did not silently land on the wrong source.
 fair = (root / "kernel/sched/fair.c").read_text()
 sysctl = (root / "kernel/sysctl.c").read_text()
@@ -240,6 +267,8 @@ for token, source, label in [
     ("extern unsigned int sysctl_meys_vcore_enable;", header, "sysctl declaration"),
     ("big_lanes", fair, "dynamic BIG lane accounting"),
     ("little_lanes", fair, "dynamic LITTLE lane accounting"),
+    ("virtual cpuinfo duplicate loop", (root / "arch/arm64/kernel/cpuinfo.c").read_text(), "cpuinfo replica loop"),
+    ("i * 2 + replica", (root / "arch/arm64/kernel/cpuinfo.c").read_text(), "virtual processor numbering"),
 ]:
     if token not in source:
         raise SystemExit(f"virtual-core audit: missing {label}")
@@ -262,6 +291,9 @@ default_lane_count=16
 effective_lane_count_range=8..256
 default=0 (opt-in; no behavior change until enabled)
 parallelism=unchanged; no synthetic CPUs, no kthreads, no cpu hotplug
+proc_cpuinfo=each online physical CPU reported twice with sequential virtual IDs
+sysfs_cpu_topology=unchanged physical 8-CPU topology
+reporting_scope=/proc/cpuinfo readers only; sysfs-based apps may still report 8
 result=PASS
 device_runtime_validation=required
 gaming_benchmark=not performed by CI

@@ -10,11 +10,15 @@ Target: Redmi Note 11S 4G / fleur / MT6781, Fleux V12 / Linux 4.19.325.
 
 The 16 lanes are a scheduler accounting and placement model. They do not create 16 hardware CPUs, 16 simultaneously executing threads, SMT, or extra compute capacity. All tasks still execute on the original eight physical CPUs.
 
+## Userspace CPU reporting
+
+The build also duplicates each online physical CPU's record in `/proc/cpuinfo`: physical CPU 0 is reported as virtual processors 0 and 1, physical CPU 1 as 2 and 3, continuing through physical CPU 7 as 14 and 15. Each pair carries the same MIDR/features/BogoMIPS data from its physical CPU. This is display-only reporting; Linux still has eight real CPU devices, and `/sys/devices/system/cpu/` plus CPU affinity masks remain unchanged. Apps that parse `/proc/cpuinfo` can therefore show 16 entries, while apps that count sysfs CPU devices may continue to show 8. No claim is made that every app will show 16.
+
 ## Placement policy
 
 When enabled, the fair scheduler estimates normalized utilization on the allowed online CPUs, compares the projected load per logical lane in the BIG and LITTLE clusters, and chooses a CPU in the less-loaded cluster. It respects task CPU affinity, excludes offline and isolated CPUs, avoids a cluster when the task does not fit its current capacity, and falls back to the existing scheduler decision when the topology is homogeneous or neither cluster has a fitting CPU.
 
-The existing EAS/HMP decision remains the fallback. The policy does not alter CPU frequencies, voltage tables, thermal limits, CPU online state, or the number of CPUs reported by the kernel.
+The existing EAS/HMP decision remains the fallback. The policy does not alter CPU frequencies, voltage tables, thermal limits, CPU online state, or the number of real CPUs available to the scheduler.
 
 ## Runtime controls
 
