@@ -19,11 +19,10 @@ def replace_once(relative_path, old, new, label):
 
 fair_source = (root / "kernel/sched/fair.c").read_text()
 if "#include <linux/math64.h>" not in fair_source:
-    fair_include = '#include "sched.h"\n#include <linux/rbtree_augmented.h>'
     replace_once(
         "kernel/sched/fair.c",
-        fair_include,
-        '#include "sched.h"\n#include <linux/math64.h>\n#include <linux/rbtree_augmented.h>',
+        '#include "sched.h"',
+        '#include "sched.h"\n#include <linux/math64.h>',
         "math64 include",
     )
 
