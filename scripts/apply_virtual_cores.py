@@ -67,37 +67,37 @@ cpu_sysfs_block = r'''/*
  * changing cpu_online_mask, or creating scheduler-visible logical CPUs.
  */
 static ssize_t nr_cpu_show(struct device *dev,
-\t\t\t\tstruct device_attribute *attr, char *buf)
+				struct device_attribute *attr, char *buf)
 {
-\treturn scnprintf(buf, PAGE_SIZE, "16\n");
+	return scnprintf(buf, PAGE_SIZE, "16\n");
 }
 static DEVICE_ATTR_RO(nr_cpu);
 
 static void __init meys_register_virtual_cpu_sysfs(void)
 {
-\tint id;
-\tint ret;
+	int id;
+	int ret;
 
-\tret = sysfs_create_file(&cpu_subsys.dev_root->kobj,
-\t\t\t\t&dev_attr_nr_cpu.attr);
-\tif (ret)
-\t\tpr_err("MEYS: failed to create nr_cpu display attribute: %d\n", ret);
+	ret = sysfs_create_file(&cpu_subsys.dev_root->kobj,
+				&dev_attr_nr_cpu.attr);
+	if (ret)
+		pr_err("MEYS: failed to create nr_cpu display attribute: %d\n", ret);
 
-\tfor (id = 8; id < 16; id++) {
-\t\tstruct device *physical = get_cpu_device(id - 8);
-\t\tchar name[16];
+	for (id = 8; id < 16; id++) {
+		struct device *physical = get_cpu_device(id - 8);
+		char name[16];
 
-\t\tif (!physical) {
-\t\t\tpr_err("MEYS: physical CPU %d unavailable for alias %d\n",
-\t\t\t       id / 2, id);
-\t\t\tcontinue;
-\t\t}
-\t\tsnprintf(name, sizeof(name), "cpu%d", id);
-\t\tret = sysfs_create_link(&cpu_subsys.dev_root->kobj,
-\t\t\t\t\t&physical->kobj, name);
-\t\tif (ret)
-\t\t\tpr_err("MEYS: failed to create %s alias: %d\n", name, ret);
-\t}
+		if (!physical) {
+			pr_err("MEYS: physical CPU %d unavailable for alias %d\n",
+			       id / 2, id);
+			continue;
+		}
+		snprintf(name, sizeof(name), "cpu%d", id);
+		ret = sysfs_create_link(&cpu_subsys.dev_root->kobj,
+					&physical->kobj, name);
+		if (ret)
+			pr_err("MEYS: failed to create %s alias: %d\n", name, ret);
+	}
 }
 '''
 
