@@ -301,3 +301,48 @@ gaming_benchmark=not performed by CI
 audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text(audit_text)
 print(audit_text, end="")
+
+
+# Duplicate per-CPU accounting rows in /proc/stat. Each virtual pair reports
+# the same physical CPU counters, so monitor apps parsing /proc/stat can show
+# 16 rows while total CPU accounting remains the real 8-CPU aggregate.
+stat_path = root / "fs/proc/stat.c"
+stat_source = stat_path.read_text()
+if "MEYS virtual cpu stat replicas" not in stat_source:
+    if "\tint i, j;" in stat_source:
+        stat_source = stat_source.replace("\tint i, j;", "\tint i, j, replica;", 1)
+    elif "\tint i;" in stat_source:
+        stat_source = stat_source.replace("\tint i;", "\tint i, replica;", 1)
+    else:
+        raise SystemExit("virtual cpu stat: could not locate iterator declaration")
+    old_loop = "\tfor_each_online_cpu(i) {"
+    if stat_source.count(old_loop) != 1:
+        raise SystemExit("virtual cpu stat: expected exactly one per-CPU loop")
+    stat_source = stat_source.replace(
+        old_loop,
+        old_loop + "\n\t\t/* MEYS virtual cpu stat replicas: two IDs share one physical CPU. */\n\t\tfor (replica = 0; replica < 2; replica++) {",
+        1,
+    )
+    old_name = '\t\tseq_printf(p, "cpu%d", i);'
+    if stat_source.count(old_name) != 1:
+        raise SystemExit("virtual cpu stat: expected exactly one cpu row formatter")
+    stat_source = stat_source.replace(
+        old_name,
+        '\t\tseq_printf(p, "cpu%d", i * 2 + replica);',
+        1,
+    )
+    # Close the replica loop immediately before the online-CPU loop closes.
+    marker = "\t\tseq_putc(p, '\\n');\n\t}"
+    if stat_source.count(marker) != 1:
+        raise SystemExit("virtual cpu stat: could not locate per-CPU row closure")
+    stat_source = stat_source.replace(
+        marker,
+        "\t\tseq_putc(p, '\\n');\n\t\t} /* end virtual stat replica */\n\t}",
+        1,
+    )
+    stat_path.write_text(stat_source)
+
+stat_check = stat_path.read_text()
+if "MEYS virtual cpu stat replicas" not in stat_check or "i * 2 + replica" not in stat_check:
+    raise SystemExit("virtual cpu stat audit failed")
+

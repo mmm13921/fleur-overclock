@@ -12,7 +12,7 @@ The 16 lanes are a scheduler accounting and placement model. They do not create 
 
 ## Userspace CPU reporting
 
-The build also duplicates each online physical CPU's record in `/proc/cpuinfo`: physical CPU 0 is reported as virtual processors 0 and 1, physical CPU 1 as 2 and 3, continuing through physical CPU 7 as 14 and 15. Each pair carries the same MIDR/features/BogoMIPS data from its physical CPU. This is display-only reporting; Linux still has eight real CPU devices, and `/sys/devices/system/cpu/` plus CPU affinity masks remain unchanged. Apps that parse `/proc/cpuinfo` can therefore show 16 entries, while apps that count sysfs CPU devices may continue to show 8. No claim is made that every app will show 16.
+The build also duplicates each online physical CPU's record in `/proc/cpuinfo`: physical CPU 0 is reported as virtual processors 0 and 1, physical CPU 1 as 2 and 3, continuing through physical CPU 7 as 14 and 15. Each pair carries the same MIDR/features/BogoMIPS data from its physical CPU. This is display-only reporting; Linux still has eight real CPU devices, and `/sys/devices/system/cpu/` plus CPU affinity masks remain unchanged. Apps that parse `/proc/cpuinfo` can therefore show 16 entries. Per-CPU accounting rows in `/proc/stat` are also duplicated as pairs with identical counters, allowing monitor apps that parse `/proc/stat` to show 16 load rows. The aggregate CPU line remains the real 8-CPU total. The real cpufreq and CPU topology sysfs directories remain 8 physical CPUs; frequency readers using those standard paths still see 8 devices. No claim is made that every app will show 16.
 
 ## Placement policy
 
