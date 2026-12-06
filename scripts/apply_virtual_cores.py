@@ -65,12 +65,12 @@ cpu_sysfs_block = r'''/*
  * MEYS virtual CPU entries are read-only kobject aliases, not CPU devices.
  * They have no writable online/hotplug or cpufreq controls.
  */
-static ssize_t meys_nr_cpu_show(struct device *dev,
+static ssize_t nr_cpu_show(struct device *dev,
 				struct device_attribute *attr, char *buf)
 {
 	return scnprintf(buf, PAGE_SIZE, "16\n");
 }
-static DEVICE_ATTR_RO(meys_nr_cpu);
+static DEVICE_ATTR_RO(nr_cpu);
 
 static ssize_t meys_vcpu_online_show(struct kobject *kobj,
 				     struct kobj_attribute *attr, char *buf)
@@ -154,7 +154,7 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 		return;
 	}
 	if (sysfs_create_file(&cpu_subsys.dev_root->kobj,
-			      &dev_attr_meys_nr_cpu.attr))
+			      &dev_attr_nr_cpu.attr))
 		pr_err("MEYS: failed to create nr_cpu display attribute\n");
 
 	for (id = 8; id < 16; id++) {
@@ -343,7 +343,7 @@ for token, source, label in [
         raise SystemExit(f"virtual proc audit: missing {label}")
 
 cpu_bus = (root / "drivers/base/cpu.c").read_text()
-for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", "dev_attr_meys_nr_cpu"]:
+for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", "dev_attr_nr_cpu"]:
     if token not in cpu_bus:
         raise SystemExit(f"virtual sysfs audit: missing {token}")
 
