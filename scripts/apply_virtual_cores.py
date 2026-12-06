@@ -474,10 +474,9 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
     transform = (
         "\t\t/* MEYS: virtual CPU load doubled, capped at 100%. */\n"
         "\t\t{\n"
-        "\t\t\tu64 meys_busy, meys_total, meys_virtual_busy;\n"
+        "\t\t\tu64 meys_busy, meys_total, meys_virtual_busy, meys_virtual_idle;\n"
         "\t\t\tmeys_original_idle = idle;\n"
         "\t\t\tmeys_original_iowait = iowait;\n"
-        "\t\t\tu64 meys_virtual_idle;\n"
         "\t\t\tmeys_busy = user + nice + system + irq + softirq + steal;\n"
         "\t\t\tmeys_total = meys_busy + meys_original_idle + meys_original_iowait;\n"
         "\t\t\tmeys_virtual_busy = min_t(u64, meys_total, meys_busy * 2);\n"
