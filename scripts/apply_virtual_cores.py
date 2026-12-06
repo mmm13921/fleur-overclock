@@ -553,3 +553,163 @@ print(audit_text, end="")
 
 
 
+
+
+# Experimental follow-up fixes. All edits below are applied only to the temporary
+# source tree supplied to this patcher by the GitHub Actions build; repository
+# kernel source files and the stable main branch are never modified.
+import re as _meys_re
+
+# sched_nr_cpu now controls the fair-class load-balance scan budget when enabled.
+_fair_path = root / "kernel/sched/fair.c"
+_fair_src = _fair_path.read_text()
+_lb_old = "\t\tenv.loop_max = min(sysctl_sched_nr_migrate, busiest->nr_running);"
+_lb_new = (
+    "\t\tenv.loop_max = min(READ_ONCE(sysctl_sched_vcore_enable) ?\n"
+    "\t\t\tREAD_ONCE(sysctl_sched_nr_cpu) :\n"
+    "\t\t\tsysctl_sched_nr_migrate, busiest->nr_running);"
+)
+if _fair_src.count(_lb_old) != 1:
+    raise SystemExit("sched_nr_cpu integration: fair load-balance loop_max anchor mismatch")
+_fair_path.write_text(_fair_src.replace(_lb_old, _lb_new, 1))
+
+# Bound sched_nr_cpu to 8..1024, keep the two sysctls adjacent.
+_sysctl_path = root / "kernel/sysctl.c"
+_sysctl_src = _sysctl_path.read_text()
+_bounds_old = "static int meys_sched_vcore_min = 0;\nstatic int meys_sched_vcore_max = 1;"
+_bounds_new = (
+    "static int meys_sched_nr_cpu_min = 8;\n"
+    "static int meys_sched_nr_cpu_max = 1024;\n"
+    "static int meys_sched_vcore_min = 0;\n"
+    "static int meys_sched_vcore_max = 1;"
+)
+if _sysctl_src.count(_bounds_old) != 1:
+    raise SystemExit("sched_nr_cpu bounds: sysctl bounds anchor mismatch")
+_sysctl_src = _sysctl_src.replace(_bounds_old, _bounds_new, 1)
+_nr_entry = _meys_re.search(
+    r'(\.procname\s*=\s*"sched_nr_cpu",.*?\.proc_handler\s*=\s*)proc_dointvec,',
+    _sysctl_src, _meys_re.S
+)
+if not _nr_entry:
+    raise SystemExit("sched_nr_cpu bounds: sysctl entry not found")
+_sysctl_src = _sysctl_src[:_nr_entry.start()] + _nr_entry.group(1) + (
+    "proc_dointvec_minmax,\n"
+    "\t\t.extra1\t\t= &meys_sched_nr_cpu_min,\n"
+    "\t\t.extra2\t\t= &meys_sched_nr_cpu_max,"
+) + _sysctl_src[_nr_entry.end():]
+_sysctl_path.write_text(_sysctl_src)
+
+# Pair mapping: virtual IDs 2*n and 2*n+1 both represent physical CPU n.
+for _rel, _old, _new, _label in [
+    ("arch/arm64/kernel/cpuinfo.c", "i + replica * 8", "i * 2 + replica", "cpuinfo"),
+    ("fs/proc/stat.c", "i + replica * 8", "i * 2 + replica", "proc stat"),
+    ("kernel/irq/proc.c", "j + replica * 8", "j * 2 + replica", "interrupt header"),
+    ("fs/proc/softirqs.c", "i + replica * 8", "i * 2 + replica", "softirq header"),
+]:
+    _p = root / _rel
+    _src = _p.read_text()
+    if _old not in _src:
+        raise SystemExit("CPU16 paired numbering: anchor missing in " + _label)
+    _p.write_text(_src.replace(_old, _new))
+
+# Correct topology metadata for virtual aliases cpu8..cpu15.
+_cpu_path = root / "drivers/base/cpu.c"
+_cpu_src = _cpu_path.read_text()
+for _old, _new, _label in [
+    ("meys_vcpu_id(kobj) - 8);", "meys_vcpu_id(kobj) / 2);", "physical ID"),
+    ("meys_vcpu_id(kobj) - 8 >= 6 ? 1 : 0);", "meys_vcpu_id(kobj) >= 12 ? 1 : 0);", "cluster ID"),
+    ('"%d,%d\\n", id - 8, id', '"%d,%d\\n", id & ~1, id | 1', "thread siblings"),
+    ('meys_vcpu_id(kobj) - 8 >= 6 ?', 'meys_vcpu_id(kobj) >= 12 ?', "cluster siblings"),
+    ('"6-7,14-15\\n"', '"12-15\\n"', "BIG sibling mask"),
+    ('"0-5,8-13\\n"', '"0-11\\n"', "LITTLE sibling mask"),
+]:
+    if _old not in _cpu_src:
+        raise SystemExit("CPU16 topology: missing " + _label)
+    _cpu_src = _cpu_src.replace(_old, _new, 1)
+
+# Never report virtual IDs as real online/possible/present CPUs to kernel clients.
+_false_mask = '\tif (ca->map == &__cpu_online_mask ||\n\t    ca->map == &__cpu_possible_mask ||\n\t    ca->map == &__cpu_present_mask)\n\t\treturn scnprintf(buf, PAGE_SIZE, "0-15\\n");\n\n'
+if _false_mask not in _cpu_src:
+    raise SystemExit("CPU16 topology: false root CPU mask override not found")
+_cpu_src = _cpu_src.replace(_false_mask, "", 1)
+
+# CPU8..15 are aliases of physical CPUs4..7 in the requested paired topology.
+_add_old = """void meys_add_virtual_cpufreq_link(unsigned int cpu, struct kobject *policy_kobj)
+{
+	if (cpu >= 8 || !meys_vcpu_kobjects[cpu] || !policy_kobj)
+		return;
+	if (sysfs_create_link(meys_vcpu_kobjects[cpu], policy_kobj, "cpufreq"))
+		pr_err("MEYS: failed to link cpu%u/cpufreq to physical cpu%u policy\\n",
+		       cpu + 8, cpu);
+}"""
+_add_new = """void meys_add_virtual_cpufreq_link(unsigned int cpu, struct kobject *policy_kobj)
+{
+	unsigned int first;
+	int replica;
+
+	if (cpu < 4 || cpu >= 8 || !policy_kobj)
+		return;
+	first = cpu * 2 - 8;
+	for (replica = 0; replica < 2; replica++) {
+		unsigned int index = first + replica;
+
+		if (!meys_vcpu_kobjects[index])
+			continue;
+		if (sysfs_create_link(meys_vcpu_kobjects[index], policy_kobj, "cpufreq"))
+			pr_err("MEYS: failed to link virtual cpu%u to physical cpu%u policy\\n",
+			       index + 8, cpu);
+	}
+}"""
+if _cpu_src.count(_add_old) != 1:
+    raise SystemExit("CPU16 cpufreq: add-link function anchor mismatch")
+_cpu_src = _cpu_src.replace(_add_old, _add_new, 1)
+_remove_old = """void meys_remove_virtual_cpufreq_link(unsigned int cpu)
+{
+	if (cpu >= 8 || !meys_vcpu_kobjects[cpu])
+		return;
+	sysfs_remove_link(meys_vcpu_kobjects[cpu], "cpufreq");
+}"""
+_remove_new = """void meys_remove_virtual_cpufreq_link(unsigned int cpu)
+{
+	unsigned int first;
+	int replica;
+
+	if (cpu < 4 || cpu >= 8)
+		return;
+	first = cpu * 2 - 8;
+	for (replica = 0; replica < 2; replica++) {
+		unsigned int index = first + replica;
+
+		if (meys_vcpu_kobjects[index])
+			sysfs_remove_link(meys_vcpu_kobjects[index], "cpufreq");
+	}
+}"""
+if _cpu_src.count(_remove_old) != 1:
+    raise SystemExit("CPU16 cpufreq: remove-link function anchor mismatch")
+_cpu_src = _cpu_src.replace(_remove_old, _remove_new, 1)
+_cpu_path.write_text(_cpu_src)
+
+# Keep the audit truthful about the real scheduler hook and physical CPU masks.
+_audit = audit.read_text()
+_audit = _audit.replace(
+    "effective_lane_count_range=8..256\nsched_nr_cpu=virtual reporting/accounting only; it does not change physical scheduler topology",
+    "effective_lane_count_range=8..1024\nsched_nr_cpu=when sched_vcore_enable=1, controls fair load-balance env.loop_max; when disabled, native sysctl_sched_nr_migrate is used"
+)
+_audit = _audit.replace(
+    "proc_cpuinfo=each online physical CPU reported as ID i and alias ID i+8",
+    "proc_cpuinfo=each physical CPU n is reported as virtual IDs 2*n and 2*n+1"
+)
+_audit = _audit.replace(
+    "proc_stat=each physical CPU row duplicated as cpuN and cpuN+8",
+    "proc_stat=each physical CPU row duplicated as cpu(2*n) and cpu(2*n+1)"
+)
+_audit = _audit.replace(
+    "sysfs=cpu0..cpu7 are real devices; cpu8..cpu15 are read-only virtual kobject entries; root online/possible/present masks report 0-15; nr_cpu=16",
+    "sysfs=cpu0..cpu7 are real devices; cpu8..cpu15 are read-only aliases; kernel CPU masks remain physical 0-7; nr_cpu=16"
+)
+_audit = _audit.replace(
+    "cpufreq=cpu8..cpu15/cpufreq links to native policy kobjects for physical cpu0..cpu7",
+    "cpufreq=virtual cpu8..cpu15 links map physical cpu4..cpu7 to paired virtual IDs"
+)
+audit.write_text(_audit)
+print("CPU16 follow-up: scheduler migration budget, 8..1024 bounds, paired CPU mapping and truthful physical masks: PASS")
