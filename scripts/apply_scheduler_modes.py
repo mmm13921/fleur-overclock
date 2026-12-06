@@ -209,7 +209,7 @@ if "unsigned int sysctl_sched_energy_aware = 1;" not in topology:
     raise SystemExit("EAS default audit: EAS must be enabled at boot")
 if "unsigned int sysctl_sched_cpu_mode = 2;" not in topology:
     raise SystemExit("EAS default audit: sched_cpu_mode must default to 1")
-if "default_mode=2" not in audit_text or "boot_default=Fleux EAS" not in audit_text:
+if "default_mode=2" not in audit_text or "boot_default=Hybrid" not in audit_text:
     raise SystemExit("EAS default audit: generated audit does not declare EAS boot default")
 
 if "PATCHLEVEL = 19" not in makefile or "SUBLEVEL = 325" not in makefile:
