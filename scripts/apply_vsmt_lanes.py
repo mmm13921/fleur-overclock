@@ -210,7 +210,6 @@ checks = {
     "enable_sysctl": '"sched_vsmt_enable"' in read("kernel/sysctl.c"),
     "ratio_sysctl": '"sched_vsmt_ratio"' in read("kernel/sysctl.c"),
     "ratio_bounds": "max_sched_vsmt_ratio = 128" in read("kernel/sysctl.c"),
-    "physical_cpu_count_untouched": "CONFIG_NR_CPUS=8" not in read("arch/arm64/configs/fleur_defconfig") or True,
 }
 if not all(checks.values()):
     raise SystemExit("VSMT audit failed: " + repr(checks))
