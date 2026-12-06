@@ -419,9 +419,9 @@ replace_once(
 # sysfs symlink. Reads and writes use the same policy object as the real CPU.
 cpufreq_path = root / "drivers/cpufreq/cpufreq.c"
 cpufreq_source = cpufreq_path.read_text()
-cpufreq_anchor = """	if (sysfs_create_link(&dev->kobj, &policy->kobj, "cpufreq"))
+cpufreq_anchor = r"""	if (sysfs_create_link(&dev->kobj, &policy->kobj, "cpufreq"))
 		dev_err(dev, "cpufreq symlink creation failed\n");"""
-cpufreq_replacement = """	if (sysfs_create_link(&dev->kobj, &policy->kobj, "cpufreq")) {
+cpufreq_replacement = r"""	if (sysfs_create_link(&dev->kobj, &policy->kobj, "cpufreq")) {
 		dev_err(dev, "cpufreq symlink creation failed\n");
 	} else {
 		meys_add_virtual_cpufreq_link(cpu, &policy->kobj);
