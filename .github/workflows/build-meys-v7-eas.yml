@@ -18,9 +18,12 @@ on:
       - feature/xiaomi-touch-v7.6
       - feature/xiaomi-touch-full-414
       - feature/meys-v7.7
+      - feature/meys-virtual-16core
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'
+      - 'scripts/apply_virtual_cores.py'
+      - 'docs/meys-virtual-16core.md'
       - 'scripts/apply_xiaomi_touch.py'
       - 'scripts/audit_xiaomi_touch_full414.py'
       - 'docs/xiaomi-touch-full-414.md'
@@ -95,15 +98,15 @@ jobs:
           cp scripts/walt_runtime_check.sh artifacts/walt_runtime_check.sh
           cp scripts/modem_runtime_check.sh artifacts/modem_runtime_check.sh
           cp artifacts/walt_runtime_check.sh artifacts/modem_runtime_check.sh "$AK_DIR/"
-          cp README.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
+          cp README.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md docs/meys-virtual-16core.md "$AK_DIR/"
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt "$AK_DIR/"
-          cp artifacts/cpuidle-tuning-audit.txt "$AK_DIR/"
+          cp artifacts/cpuidle-tuning-audit.txt artifacts/virtual-core-audit.txt "$AK_DIR/"
           if [[ "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" ]]; then ZIP_NAME="MEYS-V7.7-XIAOMI-TOUCH-FULL414-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" ]]; then ZIP_NAME="MEYS-V7.6-XIAOMI-TOUCH-FULL414-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then ZIP_NAME="MEYS-V7.6-XIAOMI-TOUCH-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6" ]]; then ZIP_NAME="MEYS-V7.6-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-IDLE" ]]; then ZIP_NAME="MEYS-V7-IDLE-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" ]]; then ZIP_NAME="MEYS-V7.3-FS-APPDATA-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3" ]]; then ZIP_NAME="MEYS-V7.3-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" ]]; then ZIP_NAME="MEYS-V7.2-MDM-TEST-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt 
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt virtual-core-audit.txt meys-virtual-16core.md 
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
