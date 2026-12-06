@@ -220,3 +220,14 @@ Historical verified checkpoint:
 - Recheck scheduler controls with safe values first; never leave `UINT_MAX` on a tunable whose downstream arithmetic has not been validated.
 - Run controlled COD Mobile frame-time/touch tests before claiming a performance improvement.
 - Keep RAM 4300 experimentation separate and unmerged until validated.
+
+
+## 16. MEYS V7.7 Virtual Core — experimental track (2026-12-06)
+
+- The user requested 16 virtual IDs for the MT6781 8-CPU topology, with two aliases per physical CPU: virtual 0/1 → physical 0, 2/3 → 1, ... 14/15 → 7. IDs 0–11 represent the six LITTLE cores; IDs 12–15 represent the two BIG cores.
+- The current patcher snapshot is archived at [virtual-core/patches/apply_virtual_cores.py](../virtual-core/patches/apply_virtual_cores.py). Full design, interface coverage, build history and validation plan are in [virtual-core/README.md](../virtual-core/README.md).
+- Implemented in the experimental patcher: `CONFIG_NR_CPUS=16` compile-time ceiling; two records per online CPU in `/proc/cpuinfo`; duplicated per-CPU `/proc/stat` rows; virtual busy accounting intended as `min(total, 2 × physical_busy)`, leaving the aggregate CPU row unchanged; configurable scheduler lane count `sched_nr_cpu` (default 16); opt-in placement switch `meys_vcore_enable` (default 0).
+- These are aliases/accounting lanes, not 16 actual CPUs. Physical execution, Linux online/possible/present/active masks, sysfs cpu devices, cpufreq policies, topology and cpuset/affinity remain based on 8 physical CPUs. Do not set CPU8–CPU15 bits in real kernel CPU masks as a shortcut.
+- Build #335, [run 47677300372](https://github.com/mmm13921/fleur-overclock/actions/runs/47677300372), completed successfully and the user reported successful boot for that revision.
+- Latest checked source commit: `f0c9229f13928a1877fd18a039e48df2594af15d`. Build #339, [run 47679645654](https://github.com/mmm13921/fleur-overclock/actions/runs/47679645654), was still `in_progress` at kernel compilation when checked; AnyKernel packaging and artifact upload were pending. Do not report the latest patch set as built successfully until the run completes and the artifact is verified.
+- This virtual-core track is experimental and does not supersede the user's explicitly confirmed stable kernel baseline until the latest build is booted and runtime-tested.
