@@ -50,7 +50,7 @@ static int meys_vcore_select_cpu(struct task_struct *p, int fallback_cpu)
 {
 	unsigned long min_capacity = ULONG_MAX, max_capacity = 0;
 	unsigned long big_load = 0, little_load = 0;
-	unsigned long big_task_load = 0, little_task_load = 0;
+	unsigned long best_big_task_load = 0, best_little_task_load = 0;
 	unsigned long best_big_score = ULONG_MAX;
 	unsigned long best_little_score = ULONG_MAX;
 	unsigned long task_util;
