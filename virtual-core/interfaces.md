@@ -1,28 +1,31 @@
 # Virtual CPU Interface Coverage
 
-| Interface | Current behavior | Status |
+| Interface | Intended behavior | Current evidence / limitation |
 |---|---|---|
-| `/proc/cpuinfo` | Each online physical CPU record is emitted twice; processor IDs become 0–15. | Implemented in patcher; build/runtime must be verified per revision. |
-| `/proc/stat` per-CPU rows | Each physical row is emitted twice using virtual IDs. Busy time is doubled and capped at total time; idle is reduced to preserve row total. | Implemented in patcher; latest load-doubling change awaits Build #339 result. |
-| `/proc/stat` aggregate row | Left unchanged; remains aggregate accounting for 8 physical CPUs. | Intentional. Do not double aggregate totals. |
-| `CONFIG_NR_CPUS` | Compile-time ceiling raised to 16. | Implemented in build patcher; not CPU enumeration. |
-| `/sys/devices/system/cpu/cpuN` | Real CPU device directories remain cpu0–cpu7. | Not virtualized. |
-| `online`, `possible`, `present`, `active` | Real kernel masks remain physical. | Not virtualized; do not forge actual mask bits. |
-| cpufreq / policy | Physical policies and frequency readers remain attached to real CPUs. | Not virtualized; CPU14/15 frequency alias is not yet provided through standard sysfs. |
-| cpuset / affinity | Kernel task masks remain physical CPU masks. | Not virtualized; any future interface needs explicit virtual-to-physical translation. |
-| topology / capacity | Physical topology and capacity data remain based on 8 CPUs. | Not virtualized. |
-| Android apps | Apps can choose procfs, sysfs, cpuset, cpufreq or vendor interfaces. | No universal 16-core display guarantee. |
+| /proc/cpuinfo | Two virtual processor labels per physical CPU. | Experimental patch; runtime mapping needs device verification. |
+| /proc/stat rows | Paired rows; virtual busy accounting doubled and capped at 100%. | Reporting only; verify row IDs and counters on device. |
+| /proc/stat aggregate | Preserve native aggregate accounting. | Must remain the real eight-CPU aggregate. |
+| /proc/interrupts and /proc/softirqs | Duplicate physical counter columns. | Experimental; verify exact pairing. |
+| CONFIG_NR_CPUS | Compile-time ceiling 16. | Does not enumerate or online extra CPUs. |
+| /sys/devices/system/cpu/cpuN | Optional read-only aliases. | Never imply aliases are independent online CPUs. |
+| online/possible/present/active | Keep physical masks 0–7. | Do not forge bits 8–15. |
+| cpufreq | Alias frequency data to mapped physical policy. | Must map virtual 12–15 to physical BIG CPUs 6–7. |
+| cpuset/affinity | Continue using physical masks. | No virtual write translation verified. |
+| topology/capacity | Keep physical topology and capacity. | Native eight-CPU model. |
+| Android applications | May read procfs, sysfs, cpufreq or vendor interfaces. | No universal 16-core display guarantee. |
 
-## Load presentation
+## Virtual load formula
 
-For each duplicated virtual row:
-`virtual_busy = min(total, 2 × physical_busy)`
-`virtual_idle = total - virtual_busy`
+virtual_busy = min(total, 2 × physical_busy)
+virtual_idle = total - virtual_busy
 
-The two virtual aliases each show the transformed physical load. A physical 40% busy value is therefore presented as approximately 80% for both aliases; values saturate at 100%. This is display/accounting manipulation only and does not mean twice the real CPU work occurred.
+A physical busy value of 40% may be shown as approximately 80% on each alias. This is accounting manipulation for display only.
+
+## Scheduler controls
+
+- /proc/sys/kernel/sched_nr_cpu: default 16; accepted range 8–1024 in the experimental patch. It is not a physical CPU count and currently has no verified load-balancing effect.
+- /proc/sys/kernel/sched_vcore_enable: reserved toggle; no verified scheduler effect currently.
 
 ## Safety boundary
 
-Do not set CPU8–CPU15 bits in `cpu_possible_mask`, `cpu_present_mask`, `cpu_online_mask` or `cpu_active_mask` as a shortcut. Those masks drive scheduler and CPU-hotplug invariants. Compile-time `CONFIG_NR_CPUS=16` does not initialize per-CPU data, register CPU devices, or bring CPUs online.
-
-A future read-only sysfs alias layer may expose cpu8–cpu15 as synthetic kobjects, but writes must be translated safely and must never pretend those aliases are independent online CPUs. Frequency aliases must resolve to the mapped physical CPU's current policy/frequency. The alias design needs kernel-source review and device tests before implementation.
+Do not set virtual IDs in cpu_possible_mask, cpu_present_mask, cpu_online_mask or cpu_active_mask. These masks drive per-CPU initialization, scheduling and hotplug invariants. A compile-time maximum does not initialize or register independent hardware CPUs.
