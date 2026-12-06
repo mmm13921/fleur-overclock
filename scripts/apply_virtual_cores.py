@@ -481,6 +481,7 @@ for token, source, label in [
     ("little_lanes", fair, "dynamic LITTLE lane accounting"),
     ("for (replica = 0; replica < 2; replica++) {", (root / "arch/arm64/kernel/cpuinfo.c").read_text(), "cpuinfo replica loop"),
     ("i * 2 + replica", (root / "arch/arm64/kernel/cpuinfo.c").read_text(), "virtual processor numbering"),
+    ('"0-15\\\\n"', (root / "drivers/base/cpu.c").read_text(), "reported root CPU masks"),
 ]:
     if token not in source:
         raise SystemExit(f"virtual-core audit: missing {label}")
@@ -504,10 +505,10 @@ lane_count_control=/proc/sys/kernel/sched_nr_cpu
 default_lane_count=16
 effective_lane_count_range=8..256
 default=0 (opt-in; no behavior change until enabled)
-parallelism=unchanged; no synthetic CPUs, no kthreads, no cpu hotplug
+parallelism=unchanged; no synthetic runnable CPUs, no kthreads, no cpu hotplug
 proc_cpuinfo=each online physical CPU reported twice with sequential virtual IDs
 sysfs_cpu_topology=physical topology remains 8 CPUs; synthetic cpu8..cpu15 aliases expose read-only topology
-reporting_scope=/proc/cpuinfo,/proc/stat,/proc/interrupts,/proc/softirqs plus read-only /sys/devices/system/cpu/cpu8..cpu15 aliases; real CPU masks remain 0-7
+reporting_scope=/proc/cpuinfo,/proc/stat,/proc/interrupts,/proc/softirqs plus /sys/devices/system/cpu root online/possible/present masks and cpu8..cpu15 read-only aliases report 0-15; kernel execution masks, sched domains, cpuset and affinity remain physical 0-7
 result=PASS
 device_runtime_validation=required
 gaming_benchmark=not performed by CI
@@ -552,10 +553,13 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
         "\t\t/* MEYS: virtual CPU load doubled, capped at 100%. */\n"
         "\t\t{\n"
         "\t\t\tu64 meys_busy, meys_total, meys_virtual_busy;\n"
+        "\t\t\tu64 meys_original_idle = idle, meys_original_iowait = iowait;\n"
+        "\t\t\tu64 meys_virtual_idle;\n"
         "\t\t\tmeys_busy = user + nice + system + irq + softirq + steal;\n"
-        "\t\t\tmeys_total = meys_busy + idle + iowait;\n"
+        "\t\t\tmeys_total = meys_busy + meys_original_idle + meys_original_iowait;\n"
         "\t\t\tmeys_virtual_busy = min_t(u64, meys_total, meys_busy * 2);\n"
-        "\t\t\tidle = meys_total - meys_virtual_busy;\n"
+        "\t\t\tmeys_virtual_idle = meys_total - meys_virtual_busy;\n"
+        "\t\t\tidle = meys_virtual_idle;\n"
         "\t\t\tiowait = 0;\n"
         "\t\t}\n"
     )
