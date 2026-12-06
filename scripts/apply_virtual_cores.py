@@ -374,6 +374,45 @@ replace_once(
     "virtual CPU sysfs registration",
 )
 
+# Mirror per-CPU interrupt and softirq columns in their proc interfaces.
+replace_once(
+    "kernel/irq/proc.c",
+    "int i = *(loff_t *) v, j;",
+    "int i = *(loff_t *) v, j, replica;",
+    "interrupt virtual column iterator",
+)
+replace_once(
+    "kernel/irq/proc.c",
+    '\t\tfor_each_online_cpu(j)\n\t\t\tseq_printf(p, "CPU%-8d", j);',
+    '\t\tfor_each_online_cpu(j) {\n\t\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\t\tseq_printf(p, "CPU%-8d", j * 2 + replica);\n\t\t}',
+    "interrupt virtual header",
+)
+replace_once(
+    "kernel/irq/proc.c",
+    '\tfor_each_online_cpu(j)\n\t\tseq_printf(p, "%10u ", desc->kstat_irqs ?\n\t\t\t\t\t\t*per_cpu_ptr(desc->kstat_irqs, j) : 0);',
+    '\tfor_each_online_cpu(j) {\n\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\tseq_printf(p, "%10u ", desc->kstat_irqs ?\n\t\t\t\t\t*per_cpu_ptr(desc->kstat_irqs, j) : 0);\n\t}',
+    "interrupt virtual counters",
+)
+
+replace_once(
+    "fs/proc/softirqs.c",
+    "int i, j;",
+    "int i, j, replica;",
+    "softirq virtual column iterator",
+)
+replace_once(
+    "fs/proc/softirqs.c",
+    '\tfor_each_possible_cpu(i)\n\t\tseq_printf(p, "CPU%-8d", i);',
+    '\tfor_each_possible_cpu(i) {\n\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\tseq_printf(p, "CPU%-8d", i * 2 + replica);\n\t}',
+    "softirq virtual header",
+)
+replace_once(
+    "fs/proc/softirqs.c",
+    '\t\tfor_each_possible_cpu(j)\n\t\t\tseq_printf(p, " %10u", kstat_softirqs_cpu(i, j));',
+    '\t\tfor_each_possible_cpu(j) {\n\t\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\t\tseq_printf(p, " %10u", kstat_softirqs_cpu(i, j));\n\t\t}',
+    "softirq virtual counters",
+)
+
 # Duplicate each physical CPU's /proc/cpuinfo record as two virtual IDs.
 # This changes userspace reporting only; Linux CPU masks and sysfs stay physical.
 replace_once(
@@ -518,6 +557,17 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
 stat_check = stat_path.read_text()
 if "MEYS virtual cpu stat replicas" not in stat_check or "i * 2 + replica" not in stat_check or "meys_virtual_busy" not in stat_check:
     raise SystemExit("virtual cpu stat audit failed")
+
+irq_proc = (root / "kernel/irq/proc.c").read_text()
+softirq_proc = (root / "fs/proc/softirqs.c").read_text()
+for token, source, label in [
+    ("j * 2 + replica", irq_proc, "interrupt virtual header"),
+    ("for (replica = 0; replica < 2; replica++)", irq_proc, "interrupt virtual counters"),
+    ("i * 2 + replica", softirq_proc, "softirq virtual header"),
+    ("for (replica = 0; replica < 2; replica++)", softirq_proc, "softirq virtual counters"),
+]:
+    if token not in source:
+        raise SystemExit(f"virtual proc audit: missing {label}")
 
 cpu_bus = (root / "drivers/base/cpu.c").read_text()
 for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", '"physical_cpu_id"', '"thread_siblings_list"', '"core_siblings_list"']:
