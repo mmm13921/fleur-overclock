@@ -1,5 +1,5 @@
 set -Eeuo pipefail
-# Optional MEYS-V7.7-VIRTUAL-16CORE label enables the experimental virtual-core patcher.
+# Optional MEYS V7.7 label enables the experimental virtual-core patcher.
 SOURCE_REF="${1:-v12}"
 BUILD_PROFILE="${2:-meys-v12-android-data-sdcardfs}"
 BUILD_LABEL="${3:-}"
@@ -59,13 +59,13 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     exit 2
     ;;
 esac
-if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" && "$BUILD_LABEL" != "MEYS-V7.7-VIRTUAL-16CORE" ]]; then
+if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" && "$BUILD_LABEL" != "MEYS V7.7" ]]; then
   [[ "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V7.7-VIRTUAL-16CORE" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V7.7" ]]; then
   [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]] || { echo "Virtual Core requires the pinned Build62 WALT profile." >&2; exit 2; }
-  LOCALVERSION="-Meys-V7.7-Virtual16Core"
+  LOCALVERSION="-MEYS-V7.7"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
   echo "Set TOOLCHAIN_DIR to the extracted Android Clang r563880c directory." >&2
@@ -159,7 +159,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 "$WORKSPACE/scripts/apply_capacity_margin_sysctl.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-runtime-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-runtime-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V7.7-VIRTUAL-16CORE" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V7.7" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_virtual_cores.py"
   python3 "$WORKSPACE/scripts/apply_virtual_cores.py" "$SRC_DIR" "$ARTIFACT_DIR/virtual-core-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/virtual-core-audit.txt"
@@ -194,7 +194,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimi
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_ONDEMAND
 fi
 make -C "$SRC_DIR" O="$OUT_DIR" olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
-if [[ "$BUILD_LABEL" == "MEYS-V7.7-VIRTUAL-16CORE" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V7.7" ]]; then
   grep -qx "CONFIG_NR_CPUS=16" "$OUT_DIR/.config" || { echo "CONFIG_NR_CPUS=16 did not survive olddefconfig." >&2; exit 1; }
 fi
 grep -qx "CONFIG_SCHED_DEBUG=y" "$OUT_DIR/.config" || { echo "CONFIG_SCHED_DEBUG is unavailable; scheduler sysctl bounds cannot be patched safely." >&2; exit 1; }
