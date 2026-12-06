@@ -77,3 +77,13 @@
 - Last checked: compile in progress; packaging/release/artifact pending. No boot/runtime claim.
 - Capacity monitor requested; exact path/behavior and ZIP inclusion await artifact inspection.
 - Keep V7.3 FS/modem work separate from core-pair experiments; do not promote without explicit device confirmation.
+
+
+## 2026-12-06 — MEYS V7.7 Virtual Core experiment
+
+- شاخهٔ آزمایشی: `feature/meys-virtual-16core`; مستندات و snapshot patcher در پوشهٔ [virtual-core](../virtual-core/README.md) روی `main` آرشیو شده‌اند.
+- نگاشت موردنظر: هر هستهٔ فیزیکی دو alias دارد؛ CPU0/1 ← physical CPU0، CPU2/3 ← physical CPU1، ...، CPU14/15 ← physical CPU7. در این دستگاه virtual IDs 0–11 به خوشهٔ LITTLE و 12–15 به BIG تعلق دارند.
+- Build #335، run [47677300372](https://github.com/mmm13921/fleur-overclock/actions/runs/47677300372)، موفق شد و کاربر بوت موفق را گزارش کرد؛ این تأیید فقط مربوط به کد همان run است.
+- Commitهای بعدی بار نمایشی `/proc/stat` را دوبرابر و سقف `CONFIG_NR_CPUS` را ۱۶ کردند. آخرین commit بررسی‌شده `f0c9229f13928a1877fd18a039e48df2594af15d` است.
+- Build #339، run [47679645654](https://github.com/mmm13921/fleur-overclock/actions/runs/47679645654)، در آخرین بررسی در مرحلهٔ کامپایل بود؛ package/artifact هنوز آماده نبود. وضعیت جدید باید پیش از هر ادعای موفقیت دوباره بررسی شود.
+- این مدل ۱۶ CPU واقعی نمی‌سازد. sysfs topology، online masks، cpufreq و cpuset هنوز بر پایهٔ ۸ CPU واقعی هستند؛ بیت‌های CPU8–15 نباید مستقیماً در maskهای واقعی کرنل فعال شوند.
