@@ -87,7 +87,7 @@ jobs:
           zipinfo -1 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip" | grep -qx 'anykernel.sh'
           zipinfo -1 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip" | grep -qx 'Image.gz-dtb'
           zipinfo -1 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip" | grep -qx 'tools/ak3-core.sh'
-          sha256sum artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip | tee artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip.sha256
+          (cd artifacts && sha256sum MEYS-V7.7-CPU16-AnyKernel3.zip > MEYS-V7.7-CPU16-AnyKernel3.zip.sha256)
 
       - name: Upload kernel, AnyKernel3 ZIP and audits
         uses: actions/upload-artifact@v4
