@@ -27,7 +27,7 @@ replace_once(
 
 replace_once(
     "kernel/sched/fair.c",
-    "unsigned int capacity_margin\\t\\t\\t\\t= 1280;",
+    "unsigned int capacity_margin\t\t\t\t= 1280;",
     "unsigned int capacity_margin\\t\\t\\t\\t= 1280;\n"
     "#ifdef CONFIG_SMP\n"
     "/* Disabled until explicitly enabled by the user at runtime. */\n"
