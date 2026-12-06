@@ -555,23 +555,9 @@ print(audit_text, end="")
 
 
 
-# Experimental follow-up fixes. All edits below are applied only to the temporary
-# source tree supplied to this patcher by the GitHub Actions build; repository
-# kernel source files and the stable main branch are never modified.
+# Experimental follow-up: sched_nr_cpu remains a bounded virtual-lane reporting control.
+# Do not hook it into fair.c until the exact Fleux V12 migration loop is verified.
 import re as _meys_re
-
-# sched_nr_cpu now controls the fair-class load-balance scan budget when enabled.
-_fair_path = root / "kernel/sched/fair.c"
-_fair_src = _fair_path.read_text()
-_lb_old = "\t\tenv.loop_max = min(sysctl_sched_nr_migrate, busiest->nr_running);"
-_lb_new = (
-    "\t\tenv.loop_max = min(READ_ONCE(sysctl_sched_vcore_enable) ?\n"
-    "\t\t\tREAD_ONCE(sysctl_sched_nr_cpu) :\n"
-    "\t\t\tsysctl_sched_nr_migrate, busiest->nr_running);"
-)
-if _fair_src.count(_lb_old) != 1:
-    raise SystemExit("sched_nr_cpu integration: fair load-balance loop_max anchor mismatch")
-_fair_path.write_text(_fair_src.replace(_lb_old, _lb_new, 1))
 
 # Bound sched_nr_cpu to 8..1024, keep the two sysctls adjacent.
 _sysctl_path = root / "kernel/sysctl.c"
@@ -693,7 +679,7 @@ _cpu_path.write_text(_cpu_src)
 _audit = audit.read_text()
 _audit = _audit.replace(
     "effective_lane_count_range=8..256\nsched_nr_cpu=virtual reporting/accounting only; it does not change physical scheduler topology",
-    "effective_lane_count_range=8..1024\nsched_nr_cpu=when sched_vcore_enable=1, controls fair load-balance env.loop_max; when disabled, native sysctl_sched_nr_migrate is used"
+    "effective_lane_count_range=8..1024\nsched_nr_cpu=bounded virtual reporting control only; it does not change physical scheduler topology or migration budget"
 )
 _audit = _audit.replace(
     "proc_cpuinfo=each online physical CPU reported as ID i and alias ID i+8",
