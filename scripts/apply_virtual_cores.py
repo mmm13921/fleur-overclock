@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Add the opt-in MEYS 16-lane virtual-core placement policy to Fleux V12."""
+from pathlib import Path
+import sys
+
+if len(sys.argv) != 3:
+    raise SystemExit("usage: apply_virtual_cores.py SOURCE_DIR AUDIT_FILE")
+
+root = Path(sys.argv[1])
+audit = Path(sys.argv[2])
+
+def replace_once(relative_path, old, new, label):
+    path = root / relative_path
+    source = path.read_text()
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor in {relative_path}, found {count}")
+    path.write_text(source.replace(old, new, 1))
+
+fair_include = '#include "sched.h"\n#include <linux/rbtree_augmented.h>'
+replace_once(
+    "kernel/sched/fair.c",
+    fair_include,
+    '#include "sched.h"\n#include <linux/math64.h>\n#include <linux/rbtree_augmented.h>',
+    "math64 include",
+)
+
+replace_once(
+    "kernel/sched/fair.c",
+    "unsigned int capacity_margin\\t\\t\\t\\t= 1280;",
+    "unsigned int capacity_margin\\t\\t\\t\\t= 1280;\n"
+    "#ifdef CONFIG_SMP\n"
+    "/* Disabled until explicitly enabled by the user at runtime. */\n"
+    "unsigned int sysctl_meys_vcore_enable;\n"
+    "#endif",
+    "virtual-core runtime switch",
+)
+
+helper = r"""/*
+ * MEYS virtual-core placement:
+ * - 4 BIG lanes are mapped over the two fastest physical CPUs.
+ * - 12 LITTLE lanes are mapped over the six slower physical CPUs.
+ * - Two logical lanes account for each physical CPU.
+ *
+ * These are scheduler accounting lanes, NOT additional CPUs or kthreads.
+ * All execution still happens on the eight real MT6781 CPUs.
+ */
+static int meys_vcore_select_cpu(struct task_struct *p, int fallback_cpu)
+{
+	unsigned long min_capacity = ULONG_MAX, max_capacity = 0;
+	unsigned long big_load = 0, little_load = 0;
+	unsigned long big_task_load = 0, little_task_load = 0;
+	unsigned long best_big_score = ULONG_MAX;
+	unsigned long best_little_score = ULONG_MAX;
+	unsigned long task_util;
+	unsigned int big_cpus = 0, little_cpus = 0;
+	unsigned long big_pressure, little_pressure;
+	int best_big_cpu = -1, best_little_cpu = -1;
+	int cpu;
+
+	if (!READ_ONCE(sysctl_meys_vcore_enable) ||
+	    p->nr_cpus_allowed < 2)
+		return fallback_cpu;
+
+	task_util = task_util_est(p);
+
+	/* Discover the actual capacity domains from online, allowed CPUs. */
+	for_each_cpu(cpu, &p->cpus_allowed) {
+		unsigned long capacity;
+
+		if (!cpu_online(cpu) || cpu_isolated(cpu))
+			continue;
+
+		capacity = capacity_orig_of(cpu);
+		if (!capacity)
+			continue;
+
+		min_capacity = min(min_capacity, capacity);
+		max_capacity = max(max_capacity, capacity);
+	}
+
+	/* Do not impose a fake BIG/LITTLE split on a homogeneous CPU set. */
+	if (!max_capacity || min_capacity == max_capacity)
+		return fallback_cpu;
+
+	/*
+	 * Measure normalized load per physical CPU, then divide by the
+	 * number of virtual lanes in each cluster. This yields 4 BIG lanes
+	 * and 12 LITTLE lanes on the full 2+6 CPU topology.
+	 */
+	for_each_cpu(cpu, &p->cpus_allowed) {
+		unsigned long capacity, current_capacity;
+		unsigned long util, projected, normalized, task_share;
+
+		if (!cpu_online(cpu) || cpu_isolated(cpu))
+			continue;
+
+		capacity = capacity_orig_of(cpu);
+		current_capacity = capacity_of(cpu);
+		if (!capacity || !current_capacity)
+			continue;
+
+		util = cpu_util_without(cpu, p);
+		normalized = div64_ul((u64)util * SCHED_CAPACITY_SCALE,
+				      capacity);
+		projected = util + task_util;
+		task_share = div64_ul((u64)task_util * SCHED_CAPACITY_SCALE,
+				      capacity);
+
+		if (capacity == max_capacity) {
+			big_cpus++;
+			big_load += normalized;
+			if (projected <= current_capacity) {
+				unsigned long score;
+
+				score = div64_ul((u64)projected *
+						 SCHED_CAPACITY_SCALE, capacity);
+				if (score < best_big_score) {
+					best_big_score = score;
+					best_big_task_load = task_share;
+					best_big_cpu = cpu;
+				}
+			}
+		} else {
+			little_cpus++;
+			little_load += normalized;
+			if (projected <= current_capacity) {
+				unsigned long score;
+
+				score = div64_ul((u64)projected *
+						 SCHED_CAPACITY_SCALE, capacity);
+				if (score < best_little_score) {
+					best_little_score = score;
+					best_little_task_load = task_share;
+					best_little_cpu = cpu;
+				}
+			}
+		}
+	}
+
+	if (best_big_cpu < 0 && best_little_cpu < 0)
+		return fallback_cpu;
+	if (best_big_cpu < 0)
+		return best_little_cpu;
+	if (best_little_cpu < 0)
+		return best_big_cpu;
+
+	/* Two virtual lanes per real CPU: 2*2 BIG and 2*6 LITTLE. */
+	big_pressure = div64_ul((u64)(big_load + best_big_task_load),
+				2 * big_cpus);
+	little_pressure = div64_ul((u64)(little_load + best_little_task_load),
+				   2 * little_cpus);
+
+	return big_pressure < little_pressure ?
+		best_big_cpu : best_little_cpu;
+}
+
+"""
+
+replace_once(
+    "kernel/sched/fair.c",
+    "static inline int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
+    helper + "static inline int\nselect_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag,",
+    "virtual-core placement helper",
+)
+
+replace_once(
+    "kernel/sched/fair.c",
+    "result = SELECT_TASK_RQ_FAIR(p, prev_cpu, sd_flag, wake_flags,\n"
+    "\t\tsibling_count_hint);\n"
+    "#ifdef CONFIG_MTK_SCHED_CPU_PREFER",
+    "result = SELECT_TASK_RQ_FAIR(p, prev_cpu, sd_flag, wake_flags,\n"
+    "\t\tsibling_count_hint);\n"
+    "\tresult = (result & ~LB_CPU_MASK) |\n"
+    "\t\tmeys_vcore_select_cpu(p, result & LB_CPU_MASK);\n"
+    "#ifdef CONFIG_MTK_SCHED_CPU_PREFER",
+    "virtual-core wake placement hook",
+)
+
+replace_once(
+    "include/linux/sched/sysctl.h",
+    "extern unsigned int sysctl_sched_cstate_aware;",
+    "extern unsigned int sysctl_sched_cstate_aware;\n"
+    "#ifdef CONFIG_SMP\n"
+    "extern unsigned int sysctl_meys_vcore_enable;\n"
+    "#endif",
+    "virtual-core sysctl declaration",
+)
+
+replace_once(
+    "kernel/sysctl.c",
+    "\t},\n#ifdef CONFIG_SCHED_DEBUG\n\t{\n\t\t.procname       = \"sched_cstate_aware\",",
+    "\t},\n"
+    "#ifdef CONFIG_SMP\n"
+    "\t{\n"
+    "\t\t.procname\t= \"meys_vcore_enable\",\n"
+    "\t\t.data\t\t= &sysctl_meys_vcore_enable,\n"
+    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
+    "\t\t.mode\t\t= 0644,\n"
+    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
+    "\t\t.extra1\t\t= &zero,\n"
+    "\t\t.extra2\t\t= &one,\n"
+    "\t},\n"
+    "#endif\n"
+    "#ifdef CONFIG_SCHED_DEBUG\n\t{\n\t\t.procname       = \"sched_cstate_aware\",",
+    "virtual-core sysctl entry",
+)
+
+# Structural checks ensure the patch did not silently land on the wrong source.
+fair = (root / "kernel/sched/fair.c").read_text()
+sysctl = (root / "kernel/sysctl.c").read_text()
+header = (root / "include/linux/sched/sysctl.h").read_text()
+for token, source, label in [
+    ("meys_vcore_select_cpu", fair, "placement helper"),
+    ("sysctl_meys_vcore_enable", fair, "runtime switch"),
+    ("meys_vcore_select_cpu(p, result & LB_CPU_MASK)", fair, "wake placement hook"),
+    ('"meys_vcore_enable"', sysctl, "sysctl entry"),
+    ("extern unsigned int sysctl_meys_vcore_enable;", header, "sysctl declaration"),
+    ("2 * big_cpus", fair, "BIG lane accounting"),
+    ("2 * little_cpus", fair, "LITTLE lane accounting"),
+]:
+    if token not in source:
+        raise SystemExit(f"virtual-core audit: missing {label}")
+
+audit_text = """MEYS Virtual Core Scheduler — structural audit
+target=Redmi Note 11S 4G / fleur / MT6781
+kernel=Fleux V12 / Linux 4.19.325
+logical_lanes=16
+big_lanes=4
+little_lanes=12
+physical_cpus=8
+mapping=two virtual scheduling lanes per physical CPU
+placement=capacity-normalized per-cluster load with task-fit guard
+affinity=cpus_allowed respected
+offline_and_isolated_cpus=excluded
+homogeneous_cpu_masks=existing scheduler placement retained
+runtime_control=/proc/sys/kernel/meys_vcore_enable
+default=0 (opt-in; no behavior change until enabled)
+parallelism=unchanged; no synthetic CPUs, no kthreads, no cpu hotplug
+result=PASS
+device_runtime_validation=required
+gaming_benchmark=not performed by CI
+"""
+audit.parent.mkdir(parents=True, exist_ok=True)
+audit.write_text(audit_text)
+print(audit_text, end="")
