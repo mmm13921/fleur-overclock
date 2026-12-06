@@ -44,6 +44,6 @@
 - [interfaces.md](interfaces.md): وضعیت procfs، sysfs، cpuset و cpufreq.
 - [build-history.md](build-history.md): تاریخچهٔ commitها و runها.
 - [validation.md](validation.md): تست‌های لازم روی گوشی.
-- [patches/apply_virtual_cores.py](patches/apply_virtual_cores.py): نسخهٔ آرشیوی patcher شاخهٔ آزمایشی؛ برای اجرا باید با سورس و workflow همان build تطبیق داده شود.
+- فایل اجرایی patcher: [`scripts/apply_virtual_cores.py`](../scripts/apply_virtual_cores.py)؛ این نسخه از build script شاخهٔ main فراخوانی می‌شود.
 
 مبنای سخت‌افزاری: Redmi Note 11S 4G / fleur / MediaTek MT6781 / Helio G96؛ ۶ هستهٔ A55 و ۲ هستهٔ A76.
