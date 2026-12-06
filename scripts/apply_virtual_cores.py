@@ -389,8 +389,8 @@ replace_once(
 
 replace_once(
     "drivers/base/cpu.c",
-    "\tcpu_dev_register_generic();\\n\\tcpu_register_vulnerabilities();",
-    "\tcpu_dev_register_generic();\\n\\tmeys_register_virtual_cpu_sysfs();\\n\\tcpu_register_vulnerabilities();",
+    "\tcpu_dev_register_generic();\n\tcpu_register_vulnerabilities();",
+    "\tcpu_dev_register_generic();\n\tmeys_register_virtual_cpu_sysfs();\n\tcpu_register_vulnerabilities();",
     "virtual CPU sysfs registration",
 )
 
