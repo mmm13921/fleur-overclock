@@ -244,21 +244,6 @@ if [[ ! -s "$IMAGE" ]]; then
 fi
 cp "$IMAGE" "$ARTIFACT_DIR/Image.gz-dtb"
 
-# Build a real AnyKernel3 flashable package for the fleur/miel family.
-ANYKERNEL_DIR="$WORKSPACE/AnyKernel3"
-git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$ANYKERNEL_DIR"
-cp "$IMAGE" "$ANYKERNEL_DIR/Image.gz-dtb"
-sed 's/HMP-BUILD/MEYS V7.7/g' "$WORKSPACE/scripts/anykernel_meys_v12_stability.sh" > "$ANYKERNEL_DIR/anykernel.sh"
-(
-  cd "$ANYKERNEL_DIR"
-  zip -qr "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" . -x '.git/*'
-)
-test -s "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip"
-unzip -tq "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" >/dev/null
-unzip -Z1 "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" | grep -Fxq 'anykernel.sh'
-unzip -Z1 "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" | grep -Fxq 'Image.gz-dtb'
-unzip -Z1 "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" | grep -Fxq 'tools/ak3-core.sh'
-sha256sum "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" > "$ARTIFACT_DIR/anykernel3-sha256.txt"
 cp "$OUT_DIR/.config" "$ARTIFACT_DIR/kernel.config"
 cp "$OUT_DIR/hyperos-filesystem-audit.txt" "$ARTIFACT_DIR/hyperos-filesystem-audit.txt"
 git -C "$SRC_DIR" diff HEAD --binary > "$ARTIFACT_DIR/hmp-hybrid-source.patch"
@@ -320,16 +305,41 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "toolchain=Android LLVM clang-r563880c"
   echo "compiler=$CLANG_VERSION"
   echo "kernel_image=Image.gz-dtb"
-  echo "flashable_zip=MEYS-V7.7-AnyKernel3.zip (verified archive)"
+  echo "flashable_zip=MEYS V7.7.zip (pinned AnyKernel3 framework)"
   echo "build_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
-  sha256sum "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/capacity-margin-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
+  sha256sum "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/capacity-margin-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/conservative-governor-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/conservative-governor-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/walt-demand-engine-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/walt-demand-engine-audit.txt" "$ARTIFACT_DIR/walt-controls-mt6781-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/waltgov-mt6781-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/waltgov-mt6781-audit.txt"; fi
 } | tee "$ARTIFACT_DIR/build-manifest.txt"
+
+# Package with the same pinned AnyKernel3 revision and curated file list used by
+# the established MEYS build workflow (do not zip the entire upstream checkout).
+AK3_COMMIT="41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
+AK_DIR="$RUNNER_TEMP/AnyKernel3"
+mkdir -p "$AK_DIR"
+git -C "$AK_DIR" init
+git -C "$AK_DIR" remote add origin https://github.com/osm0sis/AnyKernel3.git
+git -C "$AK_DIR" fetch --depth=1 origin "$AK3_COMMIT"
+git -C "$AK_DIR" checkout --detach FETCH_HEAD
+rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
+cp "$WORKSPACE/scripts/anykernel_meys_v12_stability.sh" "$AK_DIR/anykernel.sh"
+sed -i "s/kernel.string=HMP-BUILD$/kernel.string=$BUILD_LABEL/; s/Kernel: HMP-BUILD$/Kernel: 4.19.325-$BUILD_LABEL/" "$AK_DIR/anykernel.sh"
+cp "$WORKSPACE/README.md" "$WORKSPACE/docs/scheduler-modes-port.md" "$WORKSPACE/docs/schedutil-static-capacity-test.md" "$WORKSPACE/docs/conservative-governor.md" "$WORKSPACE/docs/dbs-sampling-rate-unlimited.md" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/build-manifest.txt" "$ARTIFACT_DIR/hmp-mt6781-audit.txt" "$ARTIFACT_DIR/walt-demand-engine-audit.txt" "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" "$ARTIFACT_DIR/conservative-governor-audit.txt" "$ARTIFACT_DIR/dbs-sampling-rate-audit.txt" "$ARTIFACT_DIR/scheduler-vm-tunable-limits-audit.txt" "$ARTIFACT_DIR/capacity-margin-audit.txt" "$ARTIFACT_DIR/schedutil-capacity-frequency-audit.txt" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md" "$AK_DIR/"
+(
+  cd "$AK_DIR"
+  zip -r9 "$ARTIFACT_DIR/MEYS V7.7.zip" META-INF tools LICENSE anykernel.sh README.md scheduler-modes-port.md schedutil-static-capacity-test.md conservative-governor.md Image.gz-dtb kernel.config build-manifest.txt hmp-mt6781-audit.txt walt-demand-engine-audit.txt schedutil-static-capacity-audit.txt conservative-governor-audit.txt dbs-sampling-rate-audit.txt scheduler-vm-tunable-limits-audit.txt capacity-margin-audit.txt schedutil-capacity-frequency-audit.txt cgroup-interface-audit.txt check-cgroup-runtime.sh cpuset_v2.sh cpuset-v2-runtime.md dbs-sampling-rate-unlimited.md
+)
+test -s "$ARTIFACT_DIR/MEYS V7.7.zip"
+unzip -t "$ARTIFACT_DIR/MEYS V7.7.zip"
+unzip -Z1 "$ARTIFACT_DIR/MEYS V7.7.zip" | grep -Fxq 'META-INF/com/google/android/update-binary'
+unzip -Z1 "$ARTIFACT_DIR/MEYS V7.7.zip" | grep -Fxq 'tools/ak3-core.sh'
+unzip -Z1 "$ARTIFACT_DIR/MEYS V7.7.zip" | grep -Fxq 'anykernel.sh'
+unzip -Z1 "$ARTIFACT_DIR/MEYS V7.7.zip" | grep -Fxq 'Image.gz-dtb'
+sha256sum "$ARTIFACT_DIR/MEYS V7.7.zip" | tee "$ARTIFACT_DIR/MEYS V7.7-SHA256.txt"
 echo "Build completed; outputs are in $ARTIFACT_DIR"
