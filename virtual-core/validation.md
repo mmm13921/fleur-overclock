@@ -1,53 +1,54 @@
 # Virtual Core Device Validation
 
-## Before testing
+## Before flashing
 
-- Keep a known-good AnyKernel3 ZIP available for rollback.
-- Record kernel version, boot image and build run ID.
-- Do not change real CPU online/possible/present masks for this test.
-- Start with `meys_vcore_enable=0`; verify the baseline scheduler path first.
+- Keep the known-good MEYS V7.7 AnyKernel3 ZIP and a boot-image backup for rollback.
+- Record the exact Actions run ID and kernel version.
+- Do not alter physical CPU online/possible/present masks.
+- Treat 16 IDs as presentation aliases, not real CPUs.
 
 ## Read-only checks
 
-```sh
-cat /proc/cpuinfo | grep -c '^processor'
-grep '^cpu[0-9]' /proc/stat
-cat /proc/stat | head -n 1
-cat /proc/sys/kernel/sched_nr_cpu
-cat /proc/sys/kernel/meys_vcore_enable
-cat /sys/devices/system/cpu/possible
-cat /sys/devices/system/cpu/present
-cat /sys/devices/system/cpu/online
-ls -d /sys/devices/system/cpu/cpu[0-9]*
-```
+    grep -c '^processor' /proc/cpuinfo
+    grep '^cpu[0-9]' /proc/stat
+    head -n 1 /proc/stat
+    cat /proc/sys/kernel/sched_nr_cpu
+    cat /proc/sys/kernel/sched_vcore_enable
+    cat /sys/devices/system/cpu/possible
+    cat /sys/devices/system/cpu/present
+    cat /sys/devices/system/cpu/online
+    ls -d /sys/devices/system/cpu/cpu[0-9]*
 
 Expected interpretation:
-- proc cpuinfo may contain 16 processor records.
-- proc stat may contain cpu0–cpu15 rows; paired rows should match the transformed physical accounting.
-- aggregate cpu row remains the actual eight-CPU total.
-- sysfs masks and device directories are expected to remain physical (eight CPUs) in this implementation.
-- `sched_nr_cpu` should read 16 by default; scheduler policy switch should read 0 by default.
+- procfs may display 16 labels if the reporting patch is active.
+- Aggregate cpu line remains the native eight-CPU aggregate.
+- Sysfs masks, affinity and cpuset remain physical 0–7.
+- sched_nr_cpu defaults to 16 and accepts 8–1024 if the patch is active.
+- sched_vcore_enable is not considered an active scheduler feature until a verified implementation exists.
 
-## Runtime load checks
+## Pair validation
 
-Compare each pair:
-- cpu0/cpu1 ↔ physical cpu0
-- cpu2/cpu3 ↔ physical cpu1
-- ...
-- cpu14/cpu15 ↔ physical cpu7
+- virtual 0/1 ↔ physical CPU0
+- virtual 2/3 ↔ physical CPU1
+- virtual 4/5 ↔ physical CPU2
+- virtual 6/7 ↔ physical CPU3
+- virtual 8/9 ↔ physical CPU4
+- virtual 10/11 ↔ physical CPU5
+- virtual 12/13 ↔ physical CPU6
+- virtual 14/15 ↔ physical CPU7
 
-The displayed virtual load should approximate `min(100%, 2 × physical load)`. It is not expected to match every app's percentage because monitor apps can calculate utilization from different counters or sample windows.
+Check processor IDs and frequency metadata. BIG must correspond to virtual IDs 12–15, backed by physical CPUs 6–7. A 16-row count alone is insufficient.
 
-## Frequency checks
+## Load presentation
 
-Current patch does not create standard sysfs frequency aliases for cpu8–cpu15. Physical CPU7 frequency should be read from its real cpufreq policy; CPU14 and CPU15 frequency mirroring is still an unimplemented interface requirement.
+The experimental per-row formula is approximately min(100%, 2 × physical busy%). Both aliases should reflect the same physical source. Apps may calculate utilization from different counters and sample windows.
 
 ## Gaming / stability
 
-Only after a build is completed, packaged, integrity-checked and booted:
-1. Test idle and screen-on behavior.
-2. Check CPU frequency and thermal throttling under COD Mobile.
-3. Compare frame-time consistency and touch latency, not only average FPS.
-4. Check app launch, suspend/resume, calls, mobile data and storage.
-5. Compare scheduler switch off/on separately; do not assume enabling virtual lanes improves performance.
-6. Revert to the known-good ZIP if boot, radio, thermal or scheduling regressions appear.
+Only test after successful compile, ZIP integrity verification and artifact upload:
+1. Boot and idle stability.
+2. CPU frequency, temperature and throttling during COD Mobile.
+3. Frame-time consistency and touch latency, not just average FPS.
+4. Suspend/resume, mobile network, calls and storage.
+5. Compare any future scheduler implementation with its switch off/on separately.
+6. Roll back if boot, radio, thermal or scheduler regressions appear.
