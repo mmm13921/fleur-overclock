@@ -474,6 +474,36 @@ for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", "__AT
     if token not in cpu_bus:
         raise SystemExit(f"virtual sysfs audit: missing {token}")
 
+# Final guard: ensure the task affinity formatter is patched in the exact proc source
+# after all other source transformations. This is idempotent and keeps C89 declarations.
+import re
+array_path = root / "fs/proc/array.c"
+array_source = array_path.read_text()
+if "meys_virtual_mask" not in array_source:
+    pattern = re.compile(r"static void task_cpus_allowed\\(.*?\\n}", re.S)
+    replacement = """static void task_cpus_allowed(struct seq_file *m, struct task_struct *task)
+{
+	cpumask_t meys_virtual_mask;
+	int cpu;
+
+	cpumask_clear(&meys_virtual_mask);
+	for_each_cpu(cpu, &task->cpus_allowed) {
+		cpumask_set_cpu(cpu * 2, &meys_virtual_mask);
+		cpumask_set_cpu(cpu * 2 + 1, &meys_virtual_mask);
+	}
+	seq_printf(m, "Cpus_allowed:\\t%*pb\\n",
+		   CONFIG_NR_CPUS, cpumask_bits(&meys_virtual_mask));
+	seq_printf(m, "Cpus_allowed_list:\\t%*pbl\\n",
+		   CONFIG_NR_CPUS, cpumask_bits(&meys_virtual_mask));
+}"""
+    array_source, count = pattern.subn(lambda match: replacement, array_source, count=1)
+    if count != 1:
+        raise SystemExit("virtual-core affinity repair: could not locate task_cpus_allowed()")
+    array_path.write_text(array_source)
+if "meys_virtual_mask" not in array_path.read_text():
+    raise SystemExit("virtual-core affinity repair: source verification failed")
+print("virtual_affinity_source=PASS")
+
 # Structural checks ensure the patch did not silently land on the wrong source.
 defconfig = (root / "arch/arm64/configs/fleur_defconfig").read_text()
 if "CONFIG_NR_CPUS=16" not in defconfig:
