@@ -236,6 +236,13 @@ replace_once(
     "virtual-core sysctl entry",
 )
 
+replace_once(
+    "drivers/base/cpu.c",
+    "#include <linux/kernel.h>",
+    "#include <linux/kernel.h>\\n#include <linux/kobject.h>",
+    "virtual sysfs kobject include",
+)
+
 # Add read-only sysfs aliases cpu8..cpu15. Real CPU masks remain untouched.
 cpu_sysfs_old = """static ssize_t show_cpus_attr(struct device *dev,
 			      struct device_attribute *attr,
