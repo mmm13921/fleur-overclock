@@ -409,7 +409,7 @@ replace_once(
 )
 replace_once(
     "kernel/irq/proc.c",
-    '\tfor_each_online_cpu(j)\n\t\tseq_printf(p, "%10u ", desc->kstat_irqs ?\n\t\t\t\t\t\t*per_cpu_ptr(desc->kstat_irqs, j) : 0);',
+    '\tfor_each_online_cpu(j)\n\t\tseq_printf(p, "%10u ", desc->kstat_irqs ?\n\t\t\t\t\t*per_cpu_ptr(desc->kstat_irqs, j) : 0);',
     '\tfor_each_online_cpu(j) {\n\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\tseq_printf(p, "%10u ", desc->kstat_irqs ?\n\t\t\t\t\t*per_cpu_ptr(desc->kstat_irqs, j) : 0);\n\t}',
     "interrupt virtual counters",
 )
@@ -428,7 +428,7 @@ replace_once(
 )
 replace_once(
     "fs/proc/softirqs.c",
-    '\t\tfor_each_possible_cpu(j)\n\t\t\tseq_printf(p, " %10u", kstat_softirqs_cpu(i, j));',
+    '\t\tfor_each_possible_cpu(j)\n\t\t\tseq_put_decimal_ull_width(p, " ", kstat_softirqs_cpu(i, j), 10);',
     '\t\tfor_each_possible_cpu(j) {\n\t\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\t\tseq_printf(p, " %10u", kstat_softirqs_cpu(i, j));\n\t\t}',
     "softirq virtual counters",
 )
