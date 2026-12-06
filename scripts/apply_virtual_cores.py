@@ -66,12 +66,12 @@ cpu_sysfs_block = r'''/*
  * This exposes the complete per-CPU interface without registering CPUs,
  * changing cpu_online_mask, or creating scheduler-visible logical CPUs.
  */
-static ssize_t meys_nr_cpu_show(struct device *dev,
+static ssize_t nr_cpu_show(struct device *dev,
 \t\t\t\tstruct device_attribute *attr, char *buf)
 {
 \treturn scnprintf(buf, PAGE_SIZE, "16\n");
 }
-static DEVICE_ATTR_RO(meys_nr_cpu);
+static DEVICE_ATTR_RO(nr_cpu);
 
 static void __init meys_register_virtual_cpu_sysfs(void)
 {
@@ -79,7 +79,7 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 \tint ret;
 
 \tret = sysfs_create_file(&cpu_subsys.dev_root->kobj,
-\t\t\t\t&dev_attr_meys_nr_cpu.attr);
+\t\t\t\t&dev_attr_nr_cpu.attr);
 \tif (ret)
 \t\tpr_err("MEYS: failed to create nr_cpu display attribute: %d\n", ret);
 
@@ -260,7 +260,7 @@ for token, source, label in [
         raise SystemExit(f"virtual proc audit: missing {label}")
 
 cpu_bus = (root / "drivers/base/cpu.c").read_text()
-for token in ["meys_register_virtual_cpu_sysfs", "sysfs_create_link", "dev_attr_meys_nr_cpu"]:
+for token in ["meys_register_virtual_cpu_sysfs", "sysfs_create_link", "dev_attr_nr_cpu"]:
     if token not in cpu_bus:
         raise SystemExit(f"virtual sysfs audit: missing {token}")
 
@@ -295,7 +295,7 @@ proc_cpuinfo=each online physical CPU reported twice with sequential virtual IDs
 proc_stat=each physical CPU row duplicated with equal virtual accounting
 proc_interrupts=each physical CPU counter column duplicated
 proc_softirqs=each physical CPU counter column duplicated
-sysfs=cpu0..cpu15 visible as aliases; cpu8..cpu15 are symlinks to cpu0..cpu7; root online/possible/present masks report 0-15; meys_nr_cpu=16
+sysfs=cpu0..cpu15 visible as aliases; cpu8..cpu15 are symlinks to cpu0..cpu7; root online/possible/present masks report 0-15; nr_cpu=16
 execution=still on physical CPUs 0-7; aliases share each physical CPU interface; no synthetic runnable CPUs, kthreads, hotplug or parallelism
 affinity_reporting=unchanged and truthful; sched_getaffinity, /proc/PID/status and cpuset masks expose physical CPUs 0-7
 result=PASS
