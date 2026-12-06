@@ -9,6 +9,16 @@ if len(sys.argv) != 3:
 root = Path(sys.argv[1])
 audit = Path(sys.argv[2])
 
+# Raise the kernel compile-time CPU mask ceiling to 16. This is a capacity
+# limit only; real CPUs still come from the device tree and remain eight.
+replace_once(
+    "arch/arm64/configs/fleur_defconfig",
+    "CONFIG_NR_CPUS=8",
+    "CONFIG_NR_CPUS=16",
+    "kernel CPU mask capacity",
+)
+
+
 def replace_once(relative_path, old, new, label):
     path = root / relative_path
     source = path.read_text()
@@ -253,6 +263,10 @@ replace_once(
 )
 
 # Structural checks ensure the patch did not silently land on the wrong source.
+defconfig = (root / "arch/arm64/configs/fleur_defconfig").read_text()
+if "CONFIG_NR_CPUS=16" not in defconfig:
+    raise SystemExit("virtual-core audit: CONFIG_NR_CPUS is not 16")
+
 fair = (root / "kernel/sched/fair.c").read_text()
 sysctl = (root / "kernel/sysctl.c").read_text()
 header = (root / "include/linux/sched/sysctl.h").read_text()
@@ -280,6 +294,8 @@ logical_lanes=16
 big_lanes=4
 little_lanes=12
 physical_cpus=8
+kernel_compile_time_cpu_limit=16
+runtime_device_tree_cpus=8
 mapping=two virtual scheduling lanes per physical CPU
 placement=capacity-normalized per-cluster load with task-fit guard
 affinity=cpus_allowed respected
@@ -292,8 +308,8 @@ effective_lane_count_range=8..256
 default=0 (opt-in; no behavior change until enabled)
 parallelism=unchanged; no synthetic CPUs, no kthreads, no cpu hotplug
 proc_cpuinfo=each online physical CPU reported twice with sequential virtual IDs
-sysfs_cpu_topology=unchanged physical 8-CPU topology
-reporting_scope=/proc/cpuinfo readers only; sysfs-based apps may still report 8
+sysfs_cpu_topology=physical topology remains 8 CPUs; NR_CPUS ceiling is 16
+reporting_scope=/proc/cpuinfo and /proc/stat aliases; sysfs CPU online topology remains 8 until a separate safe alias layer exists
 result=PASS
 device_runtime_validation=required
 gaming_benchmark=not performed by CI
