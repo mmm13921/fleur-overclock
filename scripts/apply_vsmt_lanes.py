@@ -18,6 +18,19 @@ def replace_once(data, old, new, label):
         raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
     return data.replace(old, new, 1)
 
+# Export controls to the scheduler core and fair-class translation units.
+p = "include/linux/sched/sysctl.h"
+s = read(p)
+s = replace_once(
+    s,
+    "extern unsigned int sysctl_sched_sync_hint_enable;\\n",
+    "extern unsigned int sysctl_sched_sync_hint_enable;\\n"
+    "extern int sysctl_sched_vsmt_enable;\\n"
+    "extern int sysctl_sched_vsmt_ratio;\\n",
+    "VSMT scheduler declarations",
+)
+write(p, s)
+
 # task_struct: stable per-task virtual lane identity; never a CPU ID.
 p = "include/linux/sched.h"
 s = read(p)
