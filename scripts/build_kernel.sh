@@ -182,6 +182,11 @@ if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6
     grep -qx "result=PASS" "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt"
   fi
 fi
+if [[ "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_virtual_cores.py"
+  python3 "$WORKSPACE/scripts/apply_virtual_cores.py" "$SRC_DIR" "$ARTIFACT_DIR/virtual-core-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/virtual-core-audit.txt"
+fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 export ARCH=arm64
