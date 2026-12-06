@@ -16,27 +16,37 @@ When enabled, the fair scheduler estimates normalized utilization on the allowed
 
 The existing EAS/HMP decision remains the fallback. The policy does not alter CPU frequencies, voltage tables, thermal limits, CPU online state, or the number of CPUs reported by the kernel.
 
-## Runtime control
+## Runtime controls
 
-Disabled by default for safe first boot. Enable after boot:
+The virtual lane count defaults to 16. The allowed effective range is 8–256; values below the physical CPU count are raised to the online topology minimum, and values above 256 are capped by the scheduler.
+
+Set the virtual lane count (example: 16, 24, 32, or 64):
+
+```sh
+echo 16 > /proc/sys/kernel/sched_nr_cpu
+```
+
+Read the current configured value:
+
+```sh
+cat /proc/sys/kernel/sched_nr_cpu
+```
+
+On the MT6781 2+6 topology, 16 lanes are divided proportionally into 4 BIG and 12 LITTLE lanes. Other values are divided proportionally while retaining at least one lane per cluster.
+
+The scheduler placement policy remains separately opt-in. Enable it:
 
 ```sh
 echo 1 > /proc/sys/kernel/meys_vcore_enable
 ```
 
-Disable / restore the existing HMP/EAS placement path:
+Disable it and restore the existing HMP/EAS placement path:
 
 ```sh
 echo 0 > /proc/sys/kernel/meys_vcore_enable
 ```
 
-Check current state:
-
-```sh
-cat /proc/sys/kernel/meys_vcore_enable
-```
-
-Root permission is required to change the value. The setting is runtime-only and resets to the default on reboot unless the user applies it from an init script.
+Both controls are runtime-only and reset on reboot unless applied from an init script. Root permission is required. These controls do not create Linux CPUs or change what CPU-Z and Android report; they tune the scheduler's virtual load model only.
 
 ## Validation
 

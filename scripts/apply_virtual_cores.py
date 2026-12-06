@@ -33,6 +33,7 @@ replace_once(
     "#ifdef CONFIG_SMP\n"
     "/* Disabled until explicitly enabled by the user at runtime. */\n"
     "unsigned int sysctl_meys_vcore_enable;\n"
+    "unsigned int sysctl_sched_nr_cpu = 16;\n"
     "#endif",
     "virtual-core runtime switch",
 )
@@ -55,6 +56,7 @@ static int meys_vcore_select_cpu(struct task_struct *p, int fallback_cpu)
 	unsigned long best_little_score = ULONG_MAX;
 	unsigned long task_util;
 	unsigned int big_cpus = 0, little_cpus = 0;
+	unsigned int total_cpus, nr_lanes, big_lanes, little_lanes;
 	unsigned long big_pressure, little_pressure;
 	int best_big_cpu = -1, best_little_cpu = -1;
 	int cpu;
@@ -146,11 +148,19 @@ static int meys_vcore_select_cpu(struct task_struct *p, int fallback_cpu)
 	if (best_little_cpu < 0)
 		return best_big_cpu;
 
-	/* Two virtual lanes per real CPU: 2*2 BIG and 2*6 LITTLE. */
+	/* Scale the virtual lane budget proportionally across capacity clusters. */
+	total_cpus = big_cpus + little_cpus;
+	if (!total_cpus)
+		return fallback_cpu;
+	nr_lanes = clamp_t(unsigned int, READ_ONCE(sysctl_sched_nr_cpu),
+			   total_cpus, 256);
+	big_lanes = max_t(unsigned int, 1,
+		div_u64((u64)nr_lanes * big_cpus, total_cpus));
+	little_lanes = max_t(unsigned int, 1, nr_lanes - big_lanes);
 	big_pressure = div64_ul((u64)(big_load + best_big_task_load),
-				2 * big_cpus);
+				big_lanes);
 	little_pressure = div64_ul((u64)(little_load + best_little_task_load),
-				   2 * little_cpus);
+				   little_lanes);
 
 	return big_pressure < little_pressure ?
 		best_big_cpu : best_little_cpu;
@@ -184,6 +194,7 @@ replace_once(
     "extern unsigned int sysctl_sched_cstate_aware;\n"
     "#ifdef CONFIG_SMP\n"
     "extern unsigned int sysctl_meys_vcore_enable;\n"
+    "extern unsigned int sysctl_sched_nr_cpu;\n"
     "#endif",
     "virtual-core sysctl declaration",
 )
@@ -202,6 +213,13 @@ replace_once(
     "\t\t.extra1\t\t= &zero,\n"
     "\t\t.extra2\t\t= &one,\n"
     "\t},\n"
+    "\t{\n"
+    "\t\t.procname\t= \"sched_nr_cpu\",\n"
+    "\t\t.data\t\t= &sysctl_sched_nr_cpu,\n"
+    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
+    "\t\t.mode\t\t= 0644,\n"
+    "\t\t.proc_handler\t= proc_dointvec,\n"
+    "\t},\n"
     "#endif\n"
     "#ifdef CONFIG_SCHED_DEBUG\n\t{\n\t\t.procname       = \"sched_cstate_aware\",",
     "virtual-core sysctl entry",
@@ -213,12 +231,15 @@ sysctl = (root / "kernel/sysctl.c").read_text()
 header = (root / "include/linux/sched/sysctl.h").read_text()
 for token, source, label in [
     ("meys_vcore_select_cpu", fair, "placement helper"),
+    ("sysctl_sched_nr_cpu", fair, "runtime lane count"),
     ("sysctl_meys_vcore_enable", fair, "runtime switch"),
     ("meys_vcore_select_cpu(p, result & LB_CPU_MASK)", fair, "wake placement hook"),
     ('"meys_vcore_enable"', sysctl, "sysctl entry"),
+    ('"sched_nr_cpu"', sysctl, "sched_nr_cpu sysctl entry"),
+    ("extern unsigned int sysctl_sched_nr_cpu;", header, "sched_nr_cpu declaration"),
     ("extern unsigned int sysctl_meys_vcore_enable;", header, "sysctl declaration"),
-    ("2 * big_cpus", fair, "BIG lane accounting"),
-    ("2 * little_cpus", fair, "LITTLE lane accounting"),
+    ("big_lanes", fair, "dynamic BIG lane accounting"),
+    ("little_lanes", fair, "dynamic LITTLE lane accounting"),
 ]:
     if token not in source:
         raise SystemExit(f"virtual-core audit: missing {label}")
@@ -236,6 +257,9 @@ affinity=cpus_allowed respected
 offline_and_isolated_cpus=excluded
 homogeneous_cpu_masks=existing scheduler placement retained
 runtime_control=/proc/sys/kernel/meys_vcore_enable
+lane_count_control=/proc/sys/kernel/sched_nr_cpu
+default_lane_count=16
+effective_lane_count_range=8..256
 default=0 (opt-in; no behavior change until enabled)
 parallelism=unchanged; no synthetic CPUs, no kthreads, no cpu hotplug
 result=PASS
