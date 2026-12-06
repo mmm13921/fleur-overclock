@@ -243,6 +243,19 @@ if [[ ! -s "$IMAGE" ]]; then
   exit 1
 fi
 cp "$IMAGE" "$ARTIFACT_DIR/Image.gz-dtb"
+
+# Build a real AnyKernel3 flashable package for the fleur/miel family.
+ANYKERNEL_DIR="$WORKSPACE/AnyKernel3"
+git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$ANYKERNEL_DIR"
+cp "$IMAGE" "$ANYKERNEL_DIR/Image.gz-dtb"
+sed 's/HMP-BUILD/MEYS V7.7/g' "$WORKSPACE/scripts/anykernel_meys_v12_stability.sh" > "$ANYKERNEL_DIR/anykernel.sh"
+(
+  cd "$ANYKERNEL_DIR"
+  zip -qr "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" . -x '.git/*'
+)
+test -s "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip"
+unzip -l "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" | grep -q 'anykernel.sh'
+unzip -l "$ARTIFACT_DIR/MEYS-V7.7-AnyKernel3.zip" | grep -q 'Image.gz-dtb'
 cp "$OUT_DIR/.config" "$ARTIFACT_DIR/kernel.config"
 cp "$OUT_DIR/hyperos-filesystem-audit.txt" "$ARTIFACT_DIR/hyperos-filesystem-audit.txt"
 git -C "$SRC_DIR" diff HEAD --binary > "$ARTIFACT_DIR/hmp-hybrid-source.patch"
@@ -304,7 +317,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "toolchain=Android LLVM clang-r563880c"
   echo "compiler=$CLANG_VERSION"
   echo "kernel_image=Image.gz-dtb"
-  echo "flashable_zip=AnyKernel3"
+  echo "flashable_zip=MEYS-V7.7-AnyKernel3.zip (verified archive)"
   echo "build_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
