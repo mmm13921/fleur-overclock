@@ -32,7 +32,7 @@ replace_once(
 replace_once(
     "drivers/base/cpu.c",
     "#include <linux/kernel.h>",
-    "#include <linux/kernel.h>\n#include <linux/cpu.h>\n#include <linux/sysfs.h>",
+    "#include <linux/kernel.h>\n#include <linux/cpu.h>\n#include <linux/kobject.h>\n#include <linux/sysfs.h>",
     "virtual sysfs link includes",
 )
 
@@ -62,45 +62,124 @@ replace_once("drivers/base/cpu.c", cpu_sysfs_old, cpu_sysfs_new,
              "virtual sysfs root masks")
 
 cpu_sysfs_block = r'''/*
- * MEYS virtual CPU aliases are sysfs links to real CPU devices.
- * This exposes the complete per-CPU interface without registering CPUs,
- * changing cpu_online_mask, or creating scheduler-visible logical CPUs.
+ * MEYS virtual CPU entries are read-only kobject aliases, not CPU devices.
+ * They have no writable online/hotplug or cpufreq controls.
  */
-static ssize_t nr_cpu_show(struct device *dev,
+static ssize_t meys_nr_cpu_show(struct device *dev,
 				struct device_attribute *attr, char *buf)
 {
 	return scnprintf(buf, PAGE_SIZE, "16\n");
 }
-static DEVICE_ATTR_RO(nr_cpu);
+static DEVICE_ATTR_RO(meys_nr_cpu);
+
+static ssize_t meys_vcpu_online_show(struct kobject *kobj,
+				     struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "1\n");
+}
+
+static int meys_vcpu_id(struct kobject *kobj)
+{
+	return simple_strtoul(kobj->name + 3, NULL, 10);
+}
+
+static ssize_t meys_vcpu_physical_id_show(struct kobject *kobj,
+					  struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n", meys_vcpu_id(kobj) - 8);
+}
+
+static ssize_t meys_vcpu_package_show(struct kobject *kobj,
+				      struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n",
+			 meys_vcpu_id(kobj) - 8 >= 6 ? 1 : 0);
+}
+
+static ssize_t meys_vcpu_thread_siblings_show(struct kobject *kobj,
+					      struct kobj_attribute *attr,
+					      char *buf)
+{
+	int id = meys_vcpu_id(kobj);
+	return scnprintf(buf, PAGE_SIZE, "%d,%d\n", id - 8, id);
+}
+
+static ssize_t meys_vcpu_core_siblings_show(struct kobject *kobj,
+					    struct kobj_attribute *attr,
+					    char *buf)
+{
+	return meys_vcpu_id(kobj) - 8 >= 6 ?
+		scnprintf(buf, PAGE_SIZE, "6-7,14-15\n") :
+		scnprintf(buf, PAGE_SIZE, "0-5,8-13\n");
+}
+
+static struct kobj_attribute meys_vcpu_online_attr =
+	__ATTR(online, 0444, meys_vcpu_online_show, NULL);
+static struct kobj_attribute meys_vcpu_physical_id_attr =
+	__ATTR(physical_cpu_id, 0444, meys_vcpu_physical_id_show, NULL);
+static struct kobj_attribute meys_vcpu_package_attr =
+	__ATTR(physical_package_id, 0444, meys_vcpu_package_show, NULL);
+static struct kobj_attribute meys_vcpu_thread_attr =
+	__ATTR(thread_siblings_list, 0444, meys_vcpu_thread_siblings_show, NULL);
+static struct kobj_attribute meys_vcpu_core_attr =
+	__ATTR(core_siblings_list, 0444, meys_vcpu_core_siblings_show, NULL);
+
+static struct attribute *meys_vcpu_attrs[] = {
+	&meys_vcpu_online_attr.attr,
+	NULL,
+};
+
+static const struct attribute_group meys_vcpu_attr_group = {
+	.attrs = meys_vcpu_attrs,
+};
+
+static struct attribute *meys_vcpu_topology_attrs[] = {
+	&meys_vcpu_physical_id_attr.attr,
+	&meys_vcpu_package_attr.attr,
+	&meys_vcpu_thread_attr.attr,
+	&meys_vcpu_core_attr.attr,
+	NULL,
+};
+
+static const struct attribute_group meys_vcpu_topology_attr_group = {
+	.attrs = meys_vcpu_topology_attrs,
+};
 
 static void __init meys_register_virtual_cpu_sysfs(void)
 {
 	int id;
-	int ret;
 
 	if (!cpu_subsys.dev_root) {
 		pr_err("MEYS: CPU sysfs root unavailable; skipping virtual aliases\n");
 		return;
 	}
-	ret = sysfs_create_file(&cpu_subsys.dev_root->kobj,
-				&dev_attr_nr_cpu.attr);
-	if (ret)
-		pr_err("MEYS: failed to create nr_cpu display attribute: %d\n", ret);
+	if (sysfs_create_file(&cpu_subsys.dev_root->kobj,
+			      &dev_attr_meys_nr_cpu.attr))
+		pr_err("MEYS: failed to create nr_cpu display attribute\n");
 
 	for (id = 8; id < 16; id++) {
-		struct device *physical = get_cpu_device(id - 8);
 		char name[16];
+		struct kobject *kobj;
+		struct kobject *topology;
 
-		if (!physical) {
-			pr_err("MEYS: physical CPU %d unavailable for alias %d\n",
-			       id - 8, id);
+		snprintf(name, sizeof(name), "cpu%d", id);
+		kobj = kobject_create_and_add(name, &cpu_subsys.dev_root->kobj);
+		if (!kobj) {
+			pr_err("MEYS: failed to create %s display alias\n", name);
 			continue;
 		}
-		snprintf(name, sizeof(name), "cpu%d", id);
-		ret = sysfs_create_link(&cpu_subsys.dev_root->kobj,
-					&physical->kobj, name);
-		if (ret)
-			pr_err("MEYS: failed to create %s alias: %d\n", name, ret);
+		if (sysfs_create_group(kobj, &meys_vcpu_attr_group)) {
+			pr_err("MEYS: failed to create attributes for %s\n", name);
+			kobject_put(kobj);
+			continue;
+		}
+		topology = kobject_create_and_add("topology", kobj);
+		if (!topology ||
+		    sysfs_create_group(topology, &meys_vcpu_topology_attr_group)) {
+			pr_err("MEYS: failed to create topology for %s\n", name);
+			if (topology)
+				kobject_put(topology);
+		}
 	}
 }
 '''
@@ -264,7 +343,7 @@ for token, source, label in [
         raise SystemExit(f"virtual proc audit: missing {label}")
 
 cpu_bus = (root / "drivers/base/cpu.c").read_text()
-for token in ["meys_register_virtual_cpu_sysfs", "sysfs_create_link", "dev_attr_nr_cpu"]:
+for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", "dev_attr_meys_nr_cpu"]:
     if token not in cpu_bus:
         raise SystemExit(f"virtual sysfs audit: missing {token}")
 
@@ -293,14 +372,14 @@ reported_logical_cpus=16
 physical_cpus=8
 kernel_compile_time_cpu_limit=16
 runtime_device_tree_cpus=8
-mapping=two displayed IDs per physical CPU; cpu0..cpu7 are real IDs and cpu8..cpu15 are matching aliases
+mapping=two displayed IDs per physical CPU; cpu0..cpu7 are real IDs and cpu8..cpu15 are read-only alias IDs
 scheduler_policy=unchanged; no virtual placement hooks; sched_getaffinity and cpuset APIs untouched
 proc_cpuinfo=each online physical CPU reported as ID i and alias ID i+8
 proc_stat=each physical CPU row duplicated as cpuN and cpuN+8; virtual busy percentage doubled and capped at 100
 proc_interrupts=each physical CPU counter column duplicated
 proc_softirqs=each physical CPU counter column duplicated
-sysfs=cpu0..cpu15 visible as aliases; cpu8..cpu15 are symlinks to cpu0..cpu7; root online/possible/present masks report 0-15; nr_cpu=16
-execution=still on physical CPUs 0-7; aliases share each physical CPU interface; no synthetic runnable CPUs, kthreads, hotplug or parallelism
+sysfs=cpu0..cpu7 are real devices; cpu8..cpu15 are read-only virtual kobject entries; root online/possible/present masks report 0-15; nr_cpu=16
+execution=still on physical CPUs 0-7; virtual aliases have read-only online/topology metadata and no hotplug/cpufreq write controls
 affinity_reporting=unchanged and truthful; sched_getaffinity, /proc/PID/status and cpuset masks expose physical CPUs 0-7
 result=PASS
 device_runtime_validation=required
