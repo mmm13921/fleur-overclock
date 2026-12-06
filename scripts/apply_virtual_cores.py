@@ -78,6 +78,10 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 	int id;
 	int ret;
 
+	if (!cpu_subsys.dev_root) {
+		pr_err("MEYS: CPU sysfs root unavailable; skipping virtual aliases\n");
+		return;
+	}
 	ret = sysfs_create_file(&cpu_subsys.dev_root->kobj,
 				&dev_attr_nr_cpu.attr);
 	if (ret)
@@ -89,7 +93,7 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 
 		if (!physical) {
 			pr_err("MEYS: physical CPU %d unavailable for alias %d\n",
-			       id / 2, id);
+			       id - 8, id);
 			continue;
 		}
 		snprintf(name, sizeof(name), "cpu%d", id);
