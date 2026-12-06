@@ -43,8 +43,8 @@ replace_once(
     "unsigned int sysctl_sched_energy_aware = 1;\n"
     "#ifdef CONFIG_MACH_MT6781\n"
     "/* Fleur 4.14 mode semantics: 0=HMP, 1=EAS, 2=Hybrid. */\n"
-    "/* Meys V7 EAS profile: boot directly into mode 1. */\n"
-    "unsigned int sysctl_sched_cpu_mode = 1;\n"
+    "/* MEYS V7.8 multicore profile: EAS by default, HMP assists on overutilization. */\n"
+    "unsigned int sysctl_sched_cpu_mode = 2;\n"
     "#endif\n"
     "DEFINE_MUTEX(sched_energy_mutex);",
     "scheduler mode state",
@@ -181,7 +181,7 @@ reference_mode_logic=official should_hmp() in kernel/sched/hmp.h
 result=PASS
 mode_values=0:HMP,1:EAS,2:Hybrid
 mode_sysctl=/proc/sys/kernel/sched_cpu_mode
-default_mode=1
+default_mode=2
 mode_0=Fleur-native HMP placement, active migration and idle pull using WALT demand; EAS disabled
 mode_1=existing Fleux EAS placement
 mode_2=EAS until Fleux 4.19 root_domain overutilized is set; then Fleur-native HMP
@@ -189,7 +189,7 @@ fork_policy=non-kernel fork prefers fastest allowed CPU capacity domain, matchin
 task_demand_signal=WALT ravg demand normalized to 0..1024; feeds HMP loadwop_avg and EAS util
 heavy_task_boundary=650/1024 native Fleur HMP heavy-task threshold, driven by WALT loadwop_avg
 hmp_scope=native Fleur HMP cluster domains, fork/wake placement, active up migration and idle pull are backported; Qualcomm RTG is not part of the MTK reference
-boot_default=Fleux EAS; HMP and Hybrid remain selectable at runtime
+boot_default=Hybrid; EAS-only and HMP-only remain selectable at runtime
 hardware_validation=required; not performed by CI
 benchmark_validation=not performed by CI
 """
@@ -207,9 +207,9 @@ makefile = (root / "Makefile").read_text()
 topology = (root / "kernel/sched/topology.c").read_text()
 if "unsigned int sysctl_sched_energy_aware = 1;" not in topology:
     raise SystemExit("EAS default audit: EAS must be enabled at boot")
-if "unsigned int sysctl_sched_cpu_mode = 1;" not in topology:
+if "unsigned int sysctl_sched_cpu_mode = 2;" not in topology:
     raise SystemExit("EAS default audit: sched_cpu_mode must default to 1")
-if "default_mode=1" not in audit_text or "boot_default=Fleux EAS" not in audit_text:
+if "default_mode=2" not in audit_text or "boot_default=Fleux EAS" not in audit_text:
     raise SystemExit("EAS default audit: generated audit does not declare EAS boot default")
 
 if "PATCHLEVEL = 19" not in makefile or "SUBLEVEL = 325" not in makefile:
