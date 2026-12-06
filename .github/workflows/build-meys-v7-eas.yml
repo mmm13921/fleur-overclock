@@ -127,7 +127,7 @@ jobs:
       - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V7.7-XIAOMI-TOUCH-FULL414
+          name: ${{ github.ref_name == 'feature/sched-vsmt' && 'MEYS-V7.7-VSMT' || 'MEYS-V7.7-XIAOMI-TOUCH-FULL414' }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
