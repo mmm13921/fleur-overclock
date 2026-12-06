@@ -1,0 +1,100 @@
+name: MEYS V7.7 CPU16 Display Test
+run-name: MEYS V7.7 CPU16-${{ github.run_number }}
+
+on:
+  push:
+    branches:
+      - cpu16-v77
+    paths:
+      - '.github/workflows/build-cpu16-v77.yml'
+      - 'scripts/build_kernel.sh'
+      - 'scripts/apply_virtual_cores.py'
+      - 'scripts/anykernel_meys_v12_stability.sh'
+      - 'debug/README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meys-cpu16-v77
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and package MEYS V7.7 CPU16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      SOURCE_REF: v12
+      BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
+      BUILD_LABEL: MEYS-V7.7-CPU16
+    steps:
+      - name: Checkout V7.7 baseline branch
+        uses: actions/checkout@v4
+
+      - name: Validate patcher and build scripts
+        run: |
+          set -Eeuo pipefail
+          bash -n scripts/build_kernel.sh
+          python3 -m py_compile scripts/apply_virtual_cores.py
+
+      - name: Install build dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 dwarves zip unzip
+
+      - name: Install checksum-verified Android Clang r563880c
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/clang-r563880c"
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL "https://github.com/SA9990/Toolchain/releases/download/clang-r563880c/clang-r563880c.tar.gz" -o "$RUNNER_TEMP/clang-r563880c.tar.gz"
+          echo "57b456636aa9c3f5e159bc1dd6eddd7c6de654281cad84376e408a5d35f91bab  $RUNNER_TEMP/clang-r563880c.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/clang-r563880c.tar.gz" -C "$RUNNER_TEMP/clang-r563880c"
+          test -x "$RUNNER_TEMP/clang-r563880c/bin/clang"
+          echo "$RUNNER_TEMP/clang-r563880c/bin" >> "$GITHUB_PATH"
+          echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
+
+      - name: Build complete MEYS V7.7 with display-only CPU16 layer
+        run: bash -Eeuo pipefail scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
+
+      - name: Package verified flashable AnyKernel3 ZIP
+        env:
+          AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+        run: |
+          set -Eeuo pipefail
+          test -s artifacts/Image.gz-dtb
+          test -s artifacts/kernel.config
+          test -s artifacts/build-manifest.txt
+          grep -qx "result=PASS" artifacts/virtual-cpu-audit.txt
+          AK_DIR="$RUNNER_TEMP/AnyKernel3"
+          mkdir -p "$AK_DIR"
+          git -C "$AK_DIR" init
+          git -C "$AK_DIR" remote add origin https://github.com/osm0sis/AnyKernel3.git
+          git -C "$AK_DIR" fetch --depth=1 origin "$AK3_COMMIT"
+          git -C "$AK_DIR" checkout --detach FETCH_HEAD
+          rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
+          cp scripts/anykernel_meys_v12_stability.sh "$AK_DIR/anykernel.sh"
+          sed -i 's/kernel.string=HMP-BUILD$/kernel.string=MEYS-V7.7-CPU16/; s/"HMP-BUILD"/"MEYS-V7.7-CPU16"/g; s/Kernel: HMP-BUILD/Kernel: 4.19.325-MEYS-V7.7-CPU16/' "$AK_DIR/anykernel.sh"
+          cp README.md debug/README.md artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/virtual-cpu-audit.txt artifacts/fs-414-port-audit.txt artifacts/storage-projectid-audit.txt artifacts/scheduler-modes-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/modem-pm-audit.txt artifacts/fuse-passthrough-cache-audit.txt artifacts/eevdf-layer1-audit.txt artifacts/eevdf-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/gpu-governor-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-demand-engine-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/capacity-margin-audit.txt artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/schedutil-static-capacity-audit.txt artifacts/schedutil-capacity-frequency-audit.txt artifacts/conservative-governor-audit.txt artifacts/dbs-sampling-rate-audit.txt artifacts/scheduler-vm-tunable-limits-audit.txt artifacts/cgroup-interface-audit.txt artifacts/check-cgroup-runtime.sh artifacts/cpuset_v2.sh docs/cpuset-v2-runtime.md "$AK_DIR/"
+          mv "$AK_DIR/README.md" "$AK_DIR/README.txt"
+          mv "$AK_DIR/README.md" "$AK_DIR/README.txt" 2>/dev/null || true
+          cp debug/README.md "$AK_DIR/debug-archive.md"
+          (
+            cd "$AK_DIR"
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt virtual-cpu-audit.txt debug-archive.md fs-414-port-audit.txt storage-projectid-audit.txt scheduler-modes-audit.txt official-4.19.191-fs-mount-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt modem-pm-audit.txt fuse-passthrough-cache-audit.txt eevdf-layer1-audit.txt eevdf-audit.txt cpuidle-tuning-audit.txt gpu-governor-audit.txt hmp-mt6781-audit.txt walt-demand-engine-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt capacity-margin-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt schedutil-static-capacity-audit.txt schedutil-capacity-frequency-audit.txt conservative-governor-audit.txt dbs-sampling-rate-audit.txt scheduler-vm-tunable-limits-audit.txt cgroup-interface-audit.txt check-cgroup-runtime.sh cpuset_v2.sh cpuset-v2-runtime.md
+          )
+          unzip -t "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip"
+          zipinfo -1 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip" | grep -qx 'anykernel.sh'
+          zipinfo -1 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip" | grep -qx 'Image.gz-dtb'
+          zipinfo -1 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip" | grep -qx 'tools/ak3-core.sh'
+          sha256sum artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip | tee artifacts/MEYS-V7.7-CPU16-AnyKernel3.zip.sha256
+
+      - name: Upload kernel, AnyKernel3 ZIP and audits
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEYS-V7.7-CPU16-AnyKernel3
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
