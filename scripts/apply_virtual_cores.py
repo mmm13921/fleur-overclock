@@ -429,13 +429,13 @@ cpufreq_replacement = r"""	if (sysfs_create_link(&dev->kobj, &policy->kobj, "cpu
 if cpufreq_source.count(cpufreq_anchor) != 1:
     raise SystemExit("virtual cpufreq: add_cpu_dev_symlink anchor mismatch")
 cpufreq_source = cpufreq_source.replace(cpufreq_anchor, cpufreq_replacement, 1)
-remove_anchor = """static void remove_cpu_dev_symlink(struct cpufreq_policy *policy,
+remove_anchor = r"""static void remove_cpu_dev_symlink(struct cpufreq_policy *policy,
 				   struct device *dev)
 {
 	dev_dbg(dev, "%s: Removing symlink\n", __func__);
 	sysfs_remove_link(&dev->kobj, "cpufreq");
 }"""
-remove_replacement = """static void remove_cpu_dev_symlink(struct cpufreq_policy *policy,
+remove_replacement = r"""static void remove_cpu_dev_symlink(struct cpufreq_policy *policy,
 				   struct device *dev)
 {
 	dev_dbg(dev, "%s: Removing symlink\n", __func__);
