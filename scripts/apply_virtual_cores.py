@@ -35,6 +35,7 @@ replace_once(
     "#ifdef CONFIG_SMP\n"
     "/* Virtual lane reporting/accounting control; physical scheduling stays native. */\n"
     "unsigned int sysctl_sched_nr_cpu = 16;\n"
+    "unsigned int sysctl_sched_vcore_enable;\n"
     "#endif",
     "virtual scheduler lane controls",
 )
@@ -47,6 +48,7 @@ replace_once(
     "extern unsigned int sysctl_sched_cstate_aware;\n"
     "#ifdef CONFIG_SMP\n"
     "extern unsigned int sysctl_sched_nr_cpu;\n"
+    "extern unsigned int sysctl_sched_vcore_enable;\n"
     "#endif",
     "virtual scheduler sysctl declarations",
 )
@@ -61,6 +63,15 @@ replace_once(
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
     "\t\t.proc_handler\t= proc_dointvec,\n"
+    "\t},\n"
+    "\t{\n"
+    "\t\t.procname\t= \"sched_vcore_enable\",\n"
+    "\t\t.data\t\t= &sysctl_sched_vcore_enable,\n"
+    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
+    "\t\t.mode\t\t= 0644,\n"
+    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
+    "\t\t.extra1\t\t= SYSCTL_ZERO,\n"
+    "\t\t.extra2\t\t= SYSCTL_ONE,\n"
     "\t},\n"
     "#endif\n"
     "#ifdef CONFIG_SCHED_DEBUG\n\t{\n\t\t.procname       = \"sched_cstate_aware\",",
@@ -468,6 +479,8 @@ sched_header = (root / "include/linux/sched/sysctl.h").read_text()
 for token, source, label in [
     ("sysctl_sched_nr_cpu = 16", fair, "default virtual lane count"),
     ('"sched_nr_cpu"', sysctl, "sched_nr_cpu sysctl"),
+    ('"sched_vcore_enable"', sysctl, "sched_vcore_enable sysctl"),
+    ("sysctl_sched_vcore_enable", fair, "sched_vcore_enable variable"),
     ("extern unsigned int sysctl_sched_nr_cpu;", sched_header, "sched_nr_cpu declaration"),
 ]:
     if token not in source:
@@ -511,6 +524,8 @@ runtime_device_tree_cpus=8
 mapping=two displayed IDs per physical CPU; cpu0..cpu7 are real IDs and cpu8..cpu15 are read-only alias IDs
 scheduler_policy=native Linux 4.19 EAS/HMP; sched_domain, migration and load balancing use only the 8 physical CPUs
 lane_count_control=/proc/sys/kernel/sched_nr_cpu
+vcore_switch=/proc/sys/kernel/sched_vcore_enable
+vcore_switch_range=0..1
 default_lane_count=16
 effective_lane_count_range=8..256
 sched_nr_cpu=virtual reporting/accounting only; it does not change physical scheduler topology
