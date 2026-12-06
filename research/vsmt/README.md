@@ -31,9 +31,9 @@ Relevant prior art:
 The requested controls are:
 
 - `/proc/sys/kernel/sched_vsmt_enable`: 0 or 1; default 0 until device validation.
-- `/proc/sys/kernel/sched_vsmt_nr`: 8–1024 logical scheduling lanes; default 16 when enabled.
+- `/proc/sys/kernel/sched_vsmt_nr`: 2–128 software lanes per physical CPU; default 2 when enabled.
 
-A lane is strictly a software scheduling/fairness bucket. Multiple lanes can be dispatched over the same eight physical CPUs. A lane must never be reported as a Linux logical CPU and must never increase CPU capacity, utilization, frequency demand, or physical parallelism.
+The ratio is the number of software scheduling/fairness lanes per physical CPU. On this eight-CPU device, ratio 2 means 16 total lanes, ratio 4 means 32, and ratio 128 means 1024. Lanes are dispatched over the same eight physical CPUs. A lane must never be reported as a Linux logical CPU and must never increase CPU capacity, utilization, frequency demand, or physical parallelism.
 
 ## Implementation constraints
 
@@ -52,7 +52,7 @@ Before enabling a runtime feature, the implementation must pass:
 1. Static audit of all enqueue, dequeue, wakeup, fork, migration, exit and pick-next paths.
 2. Build-time tests with the exact Fleux V12 source commit pinned by the existing build script.
 3. Locking/lifetime review, including CPU hotplug and task migration.
-4. Tests showing `sched_vsmt_nr` values 8, 16, 32, 128 and 1024 do not alter `nr_cpu_ids`, CPU masks, capacity or cpufreq topology.
+4. Tests showing `sched_vsmt_ratio` values 8, 16, 32, 128 and 1024 do not alter `nr_cpu_ids`, CPU masks, capacity or cpufreq topology.
 5. Runtime stress tests for fork/exit storms, wakeup/migration, cgroup changes, CPU hotplug, RT/DL coexistence and sustained game workloads.
 6. Device validation before enabling by default.
 
