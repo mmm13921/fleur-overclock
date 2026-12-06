@@ -480,7 +480,7 @@ import re
 array_path = root / "fs/proc/array.c"
 array_source = array_path.read_text()
 if "meys_virtual_mask" not in array_source:
-    pattern = re.compile(r"static void task_cpus_allowed\\(.*?\\n}", re.S)
+    pattern = re.compile(r"static void task_cpus_allowed\(.*?\n}", re.S)
     replacement = """static void task_cpus_allowed(struct seq_file *m, struct task_struct *task)
 {
 	cpumask_t meys_virtual_mask;
