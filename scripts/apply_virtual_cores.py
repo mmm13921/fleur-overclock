@@ -61,6 +61,21 @@ cpu_sysfs_new = """static ssize_t show_cpus_attr(struct device *dev,
 replace_once("drivers/base/cpu.c", cpu_sysfs_old, cpu_sysfs_new,
              "virtual sysfs root masks")
 
+# Add declarations for the cpufreq core's virtual policy-link lifecycle.
+cpu_header = root / "include/linux/cpu.h"
+cpu_header_source = cpu_header.read_text()
+header_anchor = "struct attribute_group;\n"
+if cpu_header_source.count(header_anchor) != 1:
+    raise SystemExit("virtual cpufreq: cpu.h forward declaration anchor mismatch")
+cpu_header_source = cpu_header_source.replace(
+    header_anchor,
+    header_anchor + "struct kobject;\n\n"
+    "void meys_add_virtual_cpufreq_link(unsigned int cpu, struct kobject *policy_kobj);\n"
+    "void meys_remove_virtual_cpufreq_link(unsigned int cpu);\n",
+    1,
+)
+cpu_header.write_text(cpu_header_source)
+
 cpu_sysfs_block = r'''/*
  * MEYS virtual CPU entries are read-only kobject aliases, not CPU devices.
  * They have no writable online/hotplug or cpufreq controls.
@@ -113,6 +128,8 @@ static ssize_t meys_vcpu_core_siblings_show(struct kobject *kobj,
 		scnprintf(buf, PAGE_SIZE, "0-5,8-13\n");
 }
 
+static struct kobject *meys_vcpu_kobjects[8];
+
 static struct kobj_attribute meys_vcpu_online_attr =
 	__ATTR(online, 0444, meys_vcpu_online_show, NULL);
 static struct kobj_attribute meys_vcpu_physical_id_attr =
@@ -145,6 +162,24 @@ static const struct attribute_group meys_vcpu_topology_attr_group = {
 	.attrs = meys_vcpu_topology_attrs,
 };
 
+void meys_add_virtual_cpufreq_link(unsigned int cpu, struct kobject *policy_kobj)
+{
+	if (cpu >= 8 || !meys_vcpu_kobjects[cpu] || !policy_kobj)
+		return;
+	if (sysfs_create_link(meys_vcpu_kobjects[cpu], policy_kobj, "cpufreq"))
+		pr_err("MEYS: failed to link cpu%u/cpufreq to physical cpu%u policy\n",
+		       cpu + 8, cpu);
+}
+EXPORT_SYMBOL_GPL(meys_add_virtual_cpufreq_link);
+
+void meys_remove_virtual_cpufreq_link(unsigned int cpu)
+{
+	if (cpu >= 8 || !meys_vcpu_kobjects[cpu])
+		return;
+	sysfs_remove_link(meys_vcpu_kobjects[cpu], "cpufreq");
+}
+EXPORT_SYMBOL_GPL(meys_remove_virtual_cpufreq_link);
+
 static void __init meys_register_virtual_cpu_sysfs(void)
 {
 	int id;
@@ -168,6 +203,7 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 			pr_err("MEYS: failed to create %s display alias\n", name);
 			continue;
 		}
+		meys_vcpu_kobjects[id - 8] = kobj;
 		if (sysfs_create_group(kobj, &meys_vcpu_attr_group)) {
 			pr_err("MEYS: failed to create attributes for %s\n", name);
 			kobject_put(kobj);
@@ -196,6 +232,40 @@ replace_once(
     "\tcpu_dev_register_generic();\n\tmeys_register_virtual_cpu_sysfs();\n\tcpu_register_vulnerabilities();",
     "virtual CPU sysfs registration",
 )
+
+
+# Mirror the real CPU's complete native cpufreq policy interface through a
+# sysfs symlink. Reads and writes use the same policy object as the real CPU.
+cpufreq_path = root / "drivers/cpufreq/cpufreq.c"
+cpufreq_source = cpufreq_path.read_text()
+cpufreq_anchor = """	if (sysfs_create_link(&dev->kobj, &policy->kobj, "cpufreq"))
+		dev_err(dev, "cpufreq symlink creation failed\n");"""
+cpufreq_replacement = """	if (sysfs_create_link(&dev->kobj, &policy->kobj, "cpufreq")) {
+		dev_err(dev, "cpufreq symlink creation failed\n");
+	} else {
+		meys_add_virtual_cpufreq_link(cpu, &policy->kobj);
+	}"""
+if cpufreq_source.count(cpufreq_anchor) != 1:
+    raise SystemExit("virtual cpufreq: add_cpu_dev_symlink anchor mismatch")
+cpufreq_source = cpufreq_source.replace(cpufreq_anchor, cpufreq_replacement, 1)
+remove_anchor = """static void remove_cpu_dev_symlink(struct cpufreq_policy *policy,
+				   struct device *dev)
+{
+	dev_dbg(dev, "%s: Removing symlink\n", __func__);
+	sysfs_remove_link(&dev->kobj, "cpufreq");
+}"""
+remove_replacement = """static void remove_cpu_dev_symlink(struct cpufreq_policy *policy,
+				   struct device *dev)
+{
+	dev_dbg(dev, "%s: Removing symlink\n", __func__);
+	meys_remove_virtual_cpufreq_link(dev->id);
+	sysfs_remove_link(&dev->kobj, "cpufreq");
+}"""
+if cpufreq_source.count(remove_anchor) != 1:
+    raise SystemExit("virtual cpufreq: remove_cpu_dev_symlink anchor mismatch")
+cpufreq_source = cpufreq_source.replace(remove_anchor, remove_replacement, 1)
+cpufreq_path.write_text(cpufreq_source)
+
 
 # Mirror per-CPU interrupt and softirq columns in their proc interfaces.
 replace_once(
@@ -342,8 +412,13 @@ for token, source, label in [
     if token not in source:
         raise SystemExit(f"virtual proc audit: missing {label}")
 
+cpufreq_core = (root / "drivers/cpufreq/cpufreq.c").read_text()
+for token in ["meys_add_virtual_cpufreq_link(cpu, &policy->kobj)", "meys_remove_virtual_cpufreq_link(dev->id)"]:
+    if token not in cpufreq_core:
+        raise SystemExit(f"virtual cpufreq audit: missing {token}")
+
 cpu_bus = (root / "drivers/base/cpu.c").read_text()
-for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", "dev_attr_nr_cpu"]:
+for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", "dev_attr_nr_cpu", "meys_vcpu_kobjects", "meys_add_virtual_cpufreq_link"]:
     if token not in cpu_bus:
         raise SystemExit(f"virtual sysfs audit: missing {token}")
 
@@ -379,6 +454,7 @@ proc_stat=each physical CPU row duplicated as cpuN and cpuN+8; virtual busy perc
 proc_interrupts=each physical CPU counter column duplicated
 proc_softirqs=each physical CPU counter column duplicated
 sysfs=cpu0..cpu7 are real devices; cpu8..cpu15 are read-only virtual kobject entries; root online/possible/present masks report 0-15; nr_cpu=16
+cpufreq=cpu8..cpu15/cpufreq links to native policy kobjects for physical cpu0..cpu7; complete policy controls are shared; link lifecycle follows cpufreq hotplug
 execution=still on physical CPUs 0-7; virtual aliases have read-only online/topology metadata and no hotplug/cpufreq write controls
 affinity_reporting=unchanged and truthful; sched_getaffinity, /proc/PID/status and cpuset masks expose physical CPUs 0-7
 result=PASS
