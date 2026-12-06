@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the opt-in MEYS 16-lane virtual-core placement policy to Fleux V12."""
+"""Add safe, presentation-only 16-ID CPU reporting to Fleux V12."""
 from pathlib import Path
 import sys
 
@@ -84,7 +84,7 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 \t\tpr_err("MEYS: failed to create nr_cpu display attribute: %d\n", ret);
 
 \tfor (id = 8; id < 16; id++) {
-\t\tstruct device *physical = get_cpu_device(id / 2);
+\t\tstruct device *physical = get_cpu_device(id - 8);
 \t\tchar name[16];
 
 \t\tif (!physical) {
@@ -124,7 +124,7 @@ replace_once(
 replace_once(
     "kernel/irq/proc.c",
     '\t\tfor_each_online_cpu(j)\n\t\t\tseq_printf(p, "CPU%-8d", j);',
-    '\t\tfor_each_online_cpu(j) {\n\t\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\t\tseq_printf(p, "CPU%-8d", j * 2 + replica);\n\t\t}',
+    '\t\tfor_each_online_cpu(j) {\n\t\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\t\tseq_printf(p, "CPU%-8d", j + replica * 8);\n\t\t}',
     "interrupt virtual header",
 )
 replace_once(
@@ -143,7 +143,7 @@ replace_once(
 replace_once(
     "fs/proc/softirqs.c",
     '\tfor_each_possible_cpu(i)\n\t\tseq_printf(p, "CPU%-8d", i);',
-    '\tfor_each_possible_cpu(i) {\n\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\tseq_printf(p, "CPU%-8d", i * 2 + replica);\n\t}',
+    '\tfor_each_possible_cpu(i) {\n\t\tfor (replica = 0; replica < 2; replica++)\n\t\t\tseq_printf(p, "CPU%-8d", i + replica * 8);\n\t}',
     "softirq virtual header",
 )
 replace_once(
@@ -170,7 +170,7 @@ replace_once(
 replace_once(
     "arch/arm64/kernel/cpuinfo.c",
     '\t\tseq_printf(m, "processor\\t: %d\\n", i);',
-    '\t\tseq_printf(m, "processor\\t: %d\\n", i * 2 + replica);',
+    '\t\tseq_printf(m, "processor\\t: %d\\n", i + replica * 8);',
     "virtual cpuinfo processor numbering",
 )
 replace_once(
@@ -209,12 +209,12 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
         raise SystemExit("virtual cpu stat: expected exactly one cpu row formatter")
     stat_source = stat_source.replace(
         old_name,
-        '\t\tseq_printf(p, "cpu%d", i * 2 + replica);',
+        '\t\tseq_printf(p, "cpu%d", i + replica * 8);',
         1,
     )
     # Double busy-time accounting in each virtual row, capped at 100%.
     # The aggregate CPU line is intentionally not changed.
-    output_anchor = '\t\tseq_printf(p, "cpu%d", i * 2 + replica);'
+    output_anchor = '\t\tseq_printf(p, "cpu%d", i + replica * 8);'
     transform = (
         "\t\t/* MEYS: virtual CPU load doubled, capped at 100%. */\n"
         "\t\t{\n"
@@ -245,15 +245,15 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
     stat_path.write_text(stat_source)
 
 stat_check = stat_path.read_text()
-if "MEYS virtual cpu stat replicas" not in stat_check or "i * 2 + replica" not in stat_check or "meys_virtual_busy" not in stat_check:
+if "MEYS virtual cpu stat replicas" not in stat_check or "i + replica * 8" not in stat_check or "meys_virtual_busy" not in stat_check:
     raise SystemExit("virtual cpu stat audit failed")
 
 irq_proc = (root / "kernel/irq/proc.c").read_text()
 softirq_proc = (root / "fs/proc/softirqs.c").read_text()
 for token, source, label in [
-    ("j * 2 + replica", irq_proc, "interrupt virtual header"),
+    ("j + replica * 8", irq_proc, "interrupt virtual header"),
     ("for (replica = 0; replica < 2; replica++)", irq_proc, "interrupt virtual counters"),
-    ("i * 2 + replica", softirq_proc, "softirq virtual header"),
+    ("i + replica * 8", softirq_proc, "softirq virtual header"),
     ("for (replica = 0; replica < 2; replica++)", softirq_proc, "softirq virtual counters"),
 ]:
     if token not in source:
@@ -274,9 +274,9 @@ irq_proc = (root / "kernel/irq/proc.c").read_text()
 softirq_proc = (root / "fs/proc/softirqs.c").read_text()
 for token, source, label in [
     ("for (replica = 0; replica < 2; replica++)", cpuinfo, "cpuinfo replica loop"),
-    ("i * 2 + replica", cpuinfo, "virtual processor numbering"),
-    ("j * 2 + replica", irq_proc, "interrupt virtual header"),
-    ("i * 2 + replica", softirq_proc, "softirq virtual header"),
+    ("i + replica * 8", cpuinfo, "virtual processor numbering"),
+    ("j + replica * 8", irq_proc, "interrupt virtual header"),
+    ("i + replica * 8", softirq_proc, "softirq virtual header"),
     ('"0-15\\n"', (root / "drivers/base/cpu.c").read_text(), "reported root CPU masks"),
 ]:
     if token not in source:
@@ -289,10 +289,10 @@ reported_logical_cpus=16
 physical_cpus=8
 kernel_compile_time_cpu_limit=16
 runtime_device_tree_cpus=8
-mapping=two displayed virtual IDs per physical CPU
+mapping=two displayed IDs per physical CPU; cpu0..cpu7 are real IDs and cpu8..cpu15 are matching aliases
 scheduler_policy=unchanged; no virtual placement hooks; sched_getaffinity and cpuset APIs untouched
-proc_cpuinfo=each online physical CPU reported twice with sequential virtual IDs
-proc_stat=each physical CPU row duplicated with equal virtual accounting
+proc_cpuinfo=each online physical CPU reported as ID i and alias ID i+8
+proc_stat=each physical CPU row duplicated as cpuN and cpuN+8; virtual busy percentage doubled and capped at 100
 proc_interrupts=each physical CPU counter column duplicated
 proc_softirqs=each physical CPU counter column duplicated
 sysfs=cpu0..cpu15 visible as aliases; cpu8..cpu15 are symlinks to cpu0..cpu7; root online/possible/present masks report 0-15; nr_cpu=16
