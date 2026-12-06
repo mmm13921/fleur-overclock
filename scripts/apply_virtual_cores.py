@@ -254,52 +254,6 @@ replace_once(
     "virtual cpuinfo duplicate loop closure",
 )
 
-# Structural checks ensure the patch did not silently land on the wrong source.
-defconfig = (root / "arch/arm64/configs/fleur_defconfig").read_text()
-if "CONFIG_NR_CPUS=16" not in defconfig:
-    raise SystemExit("virtual-core audit: CONFIG_NR_CPUS is not 16")
-
-cpuinfo = (root / "arch/arm64/kernel/cpuinfo.c").read_text()
-irq_proc = (root / "kernel/irq/proc.c").read_text()
-softirq_proc = (root / "fs/proc/softirqs.c").read_text()
-for token, source, label in [
-    ("for (replica = 0; replica < 2; replica++)", cpuinfo, "cpuinfo replica loop"),
-    ("i * 2 + replica", cpuinfo, "virtual processor numbering"),
-    ("j * 2 + replica", irq_proc, "interrupt virtual header"),
-    ("i * 2 + replica", softirq_proc, "softirq virtual header"),
-    ("meys_virtual_mask", (root / "fs/proc/array.c").read_text(), "proc task affinity display"),
-    ("meys_expand_display_cpumask", (root / "kernel/cgroup/cpuset.c").read_text(), "cpuset mask display"),
-    ("meys_virtual_mask", (root / "kernel/sched/core.c").read_text(), "sched_getaffinity display"),
-    ('"0-15\\n"', (root / "drivers/base/cpu.c").read_text(), "reported root CPU masks"),
-]:
-    if token not in source:
-        raise SystemExit(f"virtual-core audit: missing {label}")
-
-audit_text = """MEYS Virtual CPU Display — structural audit
-target=Redmi Note 11S 4G / fleur / MT6781
-kernel=Fleux V12 / Linux 4.19.325
-reported_logical_cpus=16
-physical_cpus=8
-kernel_compile_time_cpu_limit=16
-runtime_device_tree_cpus=8
-mapping=two displayed virtual IDs per physical CPU
-scheduler_policy=unchanged; no virtual placement hooks
-proc_cpuinfo=each online physical CPU reported twice with sequential virtual IDs
-proc_stat=each physical CPU row duplicated with equal virtual accounting
-proc_interrupts=each physical CPU counter column duplicated
-proc_softirqs=each physical CPU counter column duplicated
-sysfs=cpu0..cpu15 visible; root online/possible/present masks report 0-15
-execution=still on physical CPUs 0-7; no synthetic runnable CPUs, kthreads, hotplug or parallelism
-affinity_reporting=/proc/PID/status, sched_getaffinity and cpuset.cpus/effective_cpus report duplicated virtual masks; internal task masks, cpuset placement and sched domains remain physical 0-7
-result=PASS
-device_runtime_validation=required
-"""
-audit.parent.mkdir(parents=True, exist_ok=True)
-audit.write_text(audit_text)
-print(audit_text, end="")
-
-
-
 # Expand physical CPU masks into display-only virtual sibling pairs.
 # No internal scheduler, cpuset, or task affinity masks are modified.
 replace_once(
@@ -519,4 +473,50 @@ cpu_bus = (root / "drivers/base/cpu.c").read_text()
 for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", "__ATTR(physical_cpu_id", "__ATTR(thread_siblings_list", "__ATTR(core_siblings_list"]:
     if token not in cpu_bus:
         raise SystemExit(f"virtual sysfs audit: missing {token}")
+
+# Structural checks ensure the patch did not silently land on the wrong source.
+defconfig = (root / "arch/arm64/configs/fleur_defconfig").read_text()
+if "CONFIG_NR_CPUS=16" not in defconfig:
+    raise SystemExit("virtual-core audit: CONFIG_NR_CPUS is not 16")
+
+cpuinfo = (root / "arch/arm64/kernel/cpuinfo.c").read_text()
+irq_proc = (root / "kernel/irq/proc.c").read_text()
+softirq_proc = (root / "fs/proc/softirqs.c").read_text()
+for token, source, label in [
+    ("for (replica = 0; replica < 2; replica++)", cpuinfo, "cpuinfo replica loop"),
+    ("i * 2 + replica", cpuinfo, "virtual processor numbering"),
+    ("j * 2 + replica", irq_proc, "interrupt virtual header"),
+    ("i * 2 + replica", softirq_proc, "softirq virtual header"),
+    ("meys_virtual_mask", (root / "fs/proc/array.c").read_text(), "proc task affinity display"),
+    ("meys_expand_display_cpumask", (root / "kernel/cgroup/cpuset.c").read_text(), "cpuset mask display"),
+    ("meys_virtual_mask", (root / "kernel/sched/core.c").read_text(), "sched_getaffinity display"),
+    ('"0-15\\n"', (root / "drivers/base/cpu.c").read_text(), "reported root CPU masks"),
+]:
+    if token not in source:
+        raise SystemExit(f"virtual-core audit: missing {label}")
+
+audit_text = """MEYS Virtual CPU Display — structural audit
+target=Redmi Note 11S 4G / fleur / MT6781
+kernel=Fleux V12 / Linux 4.19.325
+reported_logical_cpus=16
+physical_cpus=8
+kernel_compile_time_cpu_limit=16
+runtime_device_tree_cpus=8
+mapping=two displayed virtual IDs per physical CPU
+scheduler_policy=unchanged; no virtual placement hooks
+proc_cpuinfo=each online physical CPU reported twice with sequential virtual IDs
+proc_stat=each physical CPU row duplicated with equal virtual accounting
+proc_interrupts=each physical CPU counter column duplicated
+proc_softirqs=each physical CPU counter column duplicated
+sysfs=cpu0..cpu15 visible; root online/possible/present masks report 0-15
+execution=still on physical CPUs 0-7; no synthetic runnable CPUs, kthreads, hotplug or parallelism
+affinity_reporting=/proc/PID/status, sched_getaffinity and cpuset.cpus/effective_cpus report duplicated virtual masks; internal task masks, cpuset placement and sched domains remain physical 0-7
+result=PASS
+device_runtime_validation=required
+"""
+audit.parent.mkdir(parents=True, exist_ok=True)
+audit.write_text(audit_text)
+print(audit_text, end="")
+
+
 
