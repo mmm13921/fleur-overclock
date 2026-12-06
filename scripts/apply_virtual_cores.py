@@ -331,6 +331,24 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
         '\t\tseq_printf(p, "cpu%d", i * 2 + replica);',
         1,
     )
+    # Double busy-time accounting in each virtual row, capped at 100%.
+    # The aggregate CPU line is intentionally not changed.
+    output_anchor = '\t\tseq_printf(p, "cpu%d", i * 2 + replica);'
+    transform = (
+        "\t\t/* MEYS: virtual CPU load doubled, capped at 100%. */\n"
+        "\t\t{\n"
+        "\t\t\tu64 meys_busy, meys_total, meys_virtual_busy;\n"
+        "\t\t\tmeys_busy = user + nice + system + irq + softirq + steal;\n"
+        "\t\t\tmeys_total = meys_busy + idle + iowait;\n"
+        "\t\t\tmeys_virtual_busy = min_t(u64, meys_total, meys_busy * 2);\n"
+        "\t\t\tidle = meys_total - meys_virtual_busy;\n"
+        "\t\t\tiowait = 0;\n"
+        "\t\t}\n"
+    )
+    if stat_source.count(output_anchor) != 1:
+        raise SystemExit("virtual cpu stat: load transform anchor mismatch")
+    stat_source = stat_source.replace(output_anchor, transform + output_anchor, 1)
+
     # Close the replica loop immediately before the online-CPU loop closes.
     marker = "\t\tseq_putc(p, '\\n');\n\t}"
     if stat_source.count(marker) != 1:
@@ -343,6 +361,6 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
     stat_path.write_text(stat_source)
 
 stat_check = stat_path.read_text()
-if "MEYS virtual cpu stat replicas" not in stat_check or "i * 2 + replica" not in stat_check:
+if "MEYS virtual cpu stat replicas" not in stat_check or "i * 2 + replica" not in stat_check or "meys_virtual_busy" not in stat_check:
     raise SystemExit("virtual cpu stat audit failed")
 
