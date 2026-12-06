@@ -23,10 +23,10 @@ p = "include/linux/sched/sysctl.h"
 s = read(p)
 s = replace_once(
     s,
-    "extern unsigned int sysctl_sched_sync_hint_enable;\\n",
-    "extern unsigned int sysctl_sched_sync_hint_enable;\\n"
-    "extern int sysctl_sched_vsmt_enable;\\n"
-    "extern int sysctl_sched_vsmt_ratio;\\n",
+    "extern unsigned int sysctl_sched_sync_hint_enable;\n",
+    "extern unsigned int sysctl_sched_sync_hint_enable;\n"
+    "extern int sysctl_sched_vsmt_enable;\n"
+    "extern int sysctl_sched_vsmt_ratio;\n",
     "VSMT scheduler declarations",
 )
 write(p, s)
