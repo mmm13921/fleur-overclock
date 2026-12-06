@@ -114,3 +114,15 @@
 - Confirm GitHub Release `meys-v7.3` contains ZIP and SHA-256.
 - Keep compile/package/release/boot/runtime/modem/storage results separate. Promote only after explicit user boot/behavior confirmation.
 - Preserve the V7.3 kernel name for subsequent builds unless the user changes it.
+
+
+## Virtual Core preflight — 2026-12-06
+
+- [ ] پیش از هر تغییر virtual-core، [مستند معماری](../virtual-core/architecture.md)، [پوشش رابط‌ها](../virtual-core/interfaces.md) و [تست دستگاه](../virtual-core/validation.md) را بخوان.
+- [ ] `CONFIG_NR_CPUS=16` را فقط compile-time capacity بدان؛ این تنظیم به‌تنهایی CPU devices یا online CPUs ایجاد نمی‌کند.
+- [ ] هر دو alias را به یک physical CPU نگاشت کن؛ هیچ ادعای parallelism یا SMT مطرح نکن.
+- [ ] aggregate `/proc/stat` را دوباره‌حساب یا دوبرابر نکن؛ فقط ردیف‌های per-CPU مجازی هستند.
+- [ ] بار نمایشی را با فرمول `min(total, 2 × busy)` محدود کن و مقدار idle را طوری تنظیم کن که مجموع ردیف ثابت بماند.
+- [ ] maskهای واقعی `cpu_possible/present/online/active` را برای CPU8–15 دستکاری نکن.
+- [ ] cpuset/affinity write path را بدون ترجمهٔ دقیق virtual-to-physical تغییر نده.
+- [ ] نتیجهٔ CI، ZIP integrity، بوت و runtime app visibility را جداگانه ثبت کن.
