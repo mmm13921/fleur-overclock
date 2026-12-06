@@ -2,25 +2,33 @@
 
 ## Physical topology
 
-MT6781 on Redmi Note 11S 4G has eight physical CPUs: CPU0–CPU5 are LITTLE Cortex-A55 and CPU6–CPU7 are BIG Cortex-A76.
+Redmi Note 11S 4G / MT6781 exposes eight physical CPUs: CPU0–CPU5 are six LITTLE Cortex-A55 cores; CPU6–CPU7 are two BIG Cortex-A76 cores.
 
-## Virtual alias mapping
+## Requested virtual presentation
 
-Every physical CPU is represented by two display/accounting IDs:
+| Virtual IDs | Physical CPU | Cluster |
+|---|---:|---|
+| 0–1 | 0 | LITTLE |
+| 2–3 | 1 | LITTLE |
+| 4–5 | 2 | LITTLE |
+| 6–7 | 3 | LITTLE |
+| 8–9 | 4 | LITTLE |
+| 10–11 | 5 | LITTLE |
+| 12–13 | 6 | BIG |
+| 14–15 | 7 | BIG |
 
-- virtual IDs 0–11 map in pairs to physical LITTLE CPUs 0–5.
-- virtual IDs 12–15 map in pairs to physical BIG CPUs 6–7.
-- Formula: `physical_cpu = floor(virtual_cpu / 2)` for the fixed 0–15 mapping.
-- Reverse mapping: `virtual_cpu = 2 * physical_cpu + replica`, where replica is 0 or 1.
+Formula: physical_cpu = floor(virtual_cpu / 2); reverse mapping: virtual_cpu = 2 * physical_cpu + replica, where replica is 0 or 1.
 
-These aliases share the same underlying physical execution resource. They are not SMT siblings and cannot run two independent instructions streams on one physical core.
+These are presentation aliases only, not SMT threads or independent execution resources.
 
-## Scheduler lanes
+## Scheduler boundary
 
-The scheduler experiment divides its configured lane budget proportionally between the discovered capacity clusters. On the full 2+6 topology, a budget of 16 produces 4 BIG and 12 LITTLE lanes. It still selects one of the eight physical CPUs. Affinity, online state, isolation, capacity fit and fallback to the existing scheduler path must remain authoritative.
+The real Linux scheduler must continue to schedule on physical CPUs 0–7. Native sched_domain, EAS/HMP capacity, affinity, cpuset, hotplug and cpufreq policy must not include fake CPUs 8–15.
 
-Controls:
-- `/proc/sys/kernel/sched_nr_cpu`: configured virtual lane count; default 16; implementation clamps the effective value to the physical CPU count minimum and 256 maximum.
-- `/proc/sys/kernel/meys_vcore_enable`: opt-in scheduler placement switch; default 0.
+The experimental sched_nr_cpu sysctl defaults to 16 and is bounded to 8–1024. The attempted fair.c hook did not match the pinned Fleux V12 source and was removed rather than guessing a migration loop. Therefore this sysctl is not currently a verified load-balancing control.
 
-The lane model is disabled until explicitly enabled. Changing the lane count does not create CPU devices or increase throughput.
+sched_vcore_enable is reserved pending a source-verified scheduler implementation. Do not describe it as an active scheduling switch.
+
+## Limitation
+
+Procfs may expose 16 processor labels while sysfs, affinity and vendor interfaces still expose eight physical CPUs. Android monitoring apps choose different data sources; universal 16-core presentation is not guaranteed.
