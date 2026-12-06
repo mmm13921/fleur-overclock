@@ -447,7 +447,7 @@ stat_path = root / "fs/proc/stat.c"
 stat_source = stat_path.read_text()
 if "MEYS virtual cpu stat replicas" not in stat_source:
     if "\tint i, j;" in stat_source:
-        stat_source = stat_source.replace("\tint i, j;", "\tint i, j, replica;", 1)
+        stat_source = stat_source.replace("\tint i, j;", "\tint i, j, replica;\n\tu64 meys_original_idle, meys_original_iowait;", 1)
     elif "\tint i;" in stat_source:
         stat_source = stat_source.replace("\tint i;", "\tint i, replica;", 1)
     else:
@@ -475,7 +475,8 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
         "\t\t/* MEYS: virtual CPU load doubled, capped at 100%. */\n"
         "\t\t{\n"
         "\t\t\tu64 meys_busy, meys_total, meys_virtual_busy;\n"
-        "\t\t\tu64 meys_original_idle = idle, meys_original_iowait = iowait;\n"
+        "\t\t\tmeys_original_idle = idle;\n"
+        "\t\t\tmeys_original_iowait = iowait;\n"
         "\t\t\tu64 meys_virtual_idle;\n"
         "\t\t\tmeys_busy = user + nice + system + irq + softirq + steal;\n"
         "\t\t\tmeys_total = meys_busy + meys_original_idle + meys_original_iowait;\n"
