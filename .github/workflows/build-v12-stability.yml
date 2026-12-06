@@ -18,6 +18,9 @@ on:
       - 'eevdf/**'
       - 'scripts/anykernel_meys_v12_stability.sh'
       - 'docs/v12-stability-no-sdcardfs-test.md'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 permissions:
   contents: write
@@ -94,6 +97,7 @@ jobs:
           unzip -t "$GITHUB_WORKSPACE/artifacts/Meys-V12-Stability-NoSDCardFS-AnyKernel3.zip"
           sha256sum "$GITHUB_WORKSPACE/artifacts/Meys-V12-Stability-NoSDCardFS-AnyKernel3.zip" | tee artifacts/MEYS-V12-STABILITY-SHA256.txt
       - name: Publish experimental V12 prerelease
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: meys-v12-stability-no-sdcardfs-${{ github.run_number }}
