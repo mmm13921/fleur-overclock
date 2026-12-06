@@ -327,6 +327,14 @@ static struct kobj_attribute meys_vcpu_core_attr =
 
 static struct attribute *meys_vcpu_attrs[] = {
 	&meys_vcpu_online_attr.attr,
+	NULL,
+};
+
+static const struct attribute_group meys_vcpu_attr_group = {
+	.attrs = meys_vcpu_attrs,
+};
+
+static struct attribute *meys_vcpu_topology_attrs[] = {
 	&meys_vcpu_physical_id_attr.attr,
 	&meys_vcpu_package_attr.attr,
 	&meys_vcpu_thread_attr.attr,
@@ -334,8 +342,8 @@ static struct attribute *meys_vcpu_attrs[] = {
 	NULL,
 };
 
-static const struct attribute_group meys_vcpu_attr_group = {
-	.attrs = meys_vcpu_attrs,
+static const struct attribute_group meys_vcpu_topology_attr_group = {
+	.attrs = meys_vcpu_topology_attrs,
 };
 
 static void __init meys_register_virtual_cpu_sysfs(void)
@@ -353,8 +361,20 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 			continue;
 		}
 		if (sysfs_create_group(kobj, &meys_vcpu_attr_group)) {
-			pr_err("MEYS: failed to create attributes for %s\n", name);
+			pr_err("MEYS: failed to create attributes for %s\\n", name);
 			kobject_put(kobj);
+			continue;
+		}
+		{
+			struct kobject *topology;
+
+			topology = kobject_create_and_add("topology", kobj);
+			if (!topology ||
+			    sysfs_create_group(topology, &meys_vcpu_topology_attr_group)) {
+				pr_err("MEYS: failed to create topology for %s\\n", name);
+				if (topology)
+					kobject_put(topology);
+			}
 		}
 	}
 }
