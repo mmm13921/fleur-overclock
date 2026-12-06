@@ -239,7 +239,7 @@ replace_once(
 replace_once(
     "drivers/base/cpu.c",
     "#include <linux/kernel.h>",
-    "#include <linux/kernel.h>\\n#include <linux/kobject.h>",
+    "#include <linux/kernel.h>\n#include <linux/kobject.h>",
     "virtual sysfs kobject include",
 )
 
