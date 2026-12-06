@@ -355,8 +355,8 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 
 replace_once(
     "drivers/base/cpu.c",
-    "/*\\n * Print cpu online, possible, present, and system maps\\n */",
-    cpu_sysfs_block + "\\n/*\\n * Print cpu online, possible, present, and system maps\\n */",
+    "/*\n * Print cpu online, possible, present, and system maps\n */",
+    cpu_sysfs_block + "\n/*\n * Print cpu online, possible, present, and system maps\n */",
     "virtual CPU sysfs aliases",
 )
 
