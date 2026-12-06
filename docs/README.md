@@ -16,3 +16,12 @@
 - OC changelogs and `overclock-safety.md`: overclock build history and constraints.
 
 Build and runtime claims are labeled by their evidence level; CI success is not device boot validation.
+
+
+## Virtual CPU / Virtual Core
+
+- [MEYS Virtual Core overview](../virtual-core/README.md): 16 virtual display/accounting IDs mapped onto 8 physical MT6781 CPUs.
+- [Architecture and mapping](../virtual-core/architecture.md): two aliases per physical CPU; 12 LITTLE and 4 BIG IDs.
+- [Interface coverage](../virtual-core/interfaces.md): implemented procfs reporting versus unimplemented sysfs, cpufreq and cpuset aliasing.
+- [Build history](../virtual-core/build-history.md): commits and CI evidence.
+- [Device validation](../virtual-core/validation.md): read-only checks and runtime test plan.
