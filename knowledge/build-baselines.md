@@ -74,3 +74,12 @@ Build 150 (run [46358853561](https://github.com/mmm13921/fleur-overclock/actions
 - Build 38: https://github.com/mmm13921/fleur-overclock/releases/tag/meys-projectid-30-eevdf-modem-38
 - Build 49: https://github.com/mmm13921/fleur-overclock/releases/tag/scheduler-hmp-eas-hybrid-49
 - همهٔ Releaseها: https://github.com/mmm13921/fleur-overclock/releases
+
+
+## MEYS V7.7 Virtual Core experimental track — 2026-12-06
+
+- Build #335, [run 47677300372](https://github.com/mmm13921/fleur-overclock/actions/runs/47677300372): CI success; user confirmed boot for that build.
+- Subsequent changes: duplicated and doubled per-CPU `/proc/stat` busy accounting; compile-time `CONFIG_NR_CPUS=16`; latest checked patcher-order correction commit `f0c9229f13928a1877fd18a039e48df2594af15d`.
+- Build #339, [run 47679645654](https://github.com/mmm13921/fleur-overclock/actions/runs/47679645654): in progress at last check (kernel compilation); no package/artifact yet.
+- This is an experimental side track and does not replace the previously recorded stable baseline until the user explicitly confirms the latest build boots and behaves correctly.
+- Full technical record: [virtual-core/README.md](../virtual-core/README.md).
