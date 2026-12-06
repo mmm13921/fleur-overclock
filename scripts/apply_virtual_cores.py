@@ -257,33 +257,6 @@ replace_once(
 # Expand physical CPU masks into display-only virtual sibling pairs.
 # No internal scheduler, cpuset, or task affinity masks are modified.
 replace_once(
-    "fs/proc/array.c",
-    """static void task_cpus_allowed(struct seq_file *m, struct task_struct *task)
-{
-\tseq_printf(m, "Cpus_allowed:\\t%*pb\\n",
-\t\t   cpumask_pr_args(&task->cpus_allowed));
-\tseq_printf(m, "Cpus_allowed_list:\\t%*pbl\\n",
-\t\t   cpumask_pr_args(&task->cpus_allowed));
-}""",
-    """static void task_cpus_allowed(struct seq_file *m, struct task_struct *task)
-{
-\tcpumask_t meys_virtual_mask;
-\tint cpu;
-
-\tcpumask_clear(&meys_virtual_mask);
-\tfor_each_cpu(cpu, &task->cpus_allowed) {
-\t\tcpumask_set_cpu(cpu * 2, &meys_virtual_mask);
-\t\tcpumask_set_cpu(cpu * 2 + 1, &meys_virtual_mask);
-\t}
-\tseq_printf(m, "Cpus_allowed:\\t%*pb\\n",
-\t\t   CONFIG_NR_CPUS, cpumask_bits(&meys_virtual_mask));
-\tseq_printf(m, "Cpus_allowed_list:\\t%*pbl\\n",
-\t\t   CONFIG_NR_CPUS, cpumask_bits(&meys_virtual_mask));
-}""",
-    "virtualized proc task affinity display",
-)
-
-replace_once(
     "kernel/cgroup/cpuset.c",
     """static int cpuset_common_seq_show(struct seq_file *sf, void *v)
 {
