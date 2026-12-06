@@ -54,6 +54,13 @@ replace_once(
 )
 replace_once(
     "kernel/sysctl.c",
+    "static struct ctl_table kern_table[] = {",
+    "static int meys_sched_vcore_min = 0;\nstatic int meys_sched_vcore_max = 1;\n\nstatic struct ctl_table kern_table[] = {",
+    "virtual scheduler vcore bounds",
+)
+
+replace_once(
+    "kernel/sysctl.c",
     "\t},\n#ifdef CONFIG_SCHED_DEBUG\n\t{\n\t\t.procname       = \"sched_cstate_aware\",",
     "\t},\n"
     "#ifdef CONFIG_SMP\n"
@@ -70,8 +77,8 @@ replace_once(
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
     "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= SYSCTL_ZERO,\n"
-    "\t\t.extra2\t\t= SYSCTL_ONE,\n"
+    "\t\t.extra1\t\t= &meys_sched_vcore_min,\n"
+    "\t\t.extra2\t\t= &meys_sched_vcore_max,\n"
     "\t},\n"
     "#endif\n"
     "#ifdef CONFIG_SCHED_DEBUG\n\t{\n\t\t.procname       = \"sched_cstate_aware\",",
