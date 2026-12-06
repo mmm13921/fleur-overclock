@@ -267,6 +267,9 @@ for token, source, label in [
     ("i * 2 + replica", cpuinfo, "virtual processor numbering"),
     ("j * 2 + replica", irq_proc, "interrupt virtual header"),
     ("i * 2 + replica", softirq_proc, "softirq virtual header"),
+    ("meys_virtual_mask", (root / "fs/proc/array.c").read_text(), "proc task affinity display"),
+    ("meys_expand_display_cpumask", (root / "kernel/cgroup/cpuset.c").read_text(), "cpuset mask display"),
+    ("meys_virtual_mask", (root / "kernel/sched/core.c").read_text(), "sched_getaffinity display"),
     ('"0-15\\n"', (root / "drivers/base/cpu.c").read_text(), "reported root CPU masks"),
 ]:
     if token not in source:
@@ -287,7 +290,7 @@ proc_interrupts=each physical CPU counter column duplicated
 proc_softirqs=each physical CPU counter column duplicated
 sysfs=cpu0..cpu15 visible; root online/possible/present masks report 0-15
 execution=still on physical CPUs 0-7; no synthetic runnable CPUs, kthreads, hotplug or parallelism
-affinity_cpuset_and_sched_domains=physical kernel interfaces remain 0-7
+affinity_reporting=/proc/PID/status, sched_getaffinity and cpuset.cpus/effective_cpus report duplicated virtual masks; internal task masks, cpuset placement and sched domains remain physical 0-7
 result=PASS
 device_runtime_validation=required
 """
@@ -295,6 +298,147 @@ audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text(audit_text)
 print(audit_text, end="")
 
+
+
+# Expand physical CPU masks into display-only virtual sibling pairs.
+# No internal scheduler, cpuset, or task affinity masks are modified.
+replace_once(
+    "fs/proc/array.c",
+    """static void task_cpus_allowed(struct seq_file *m, struct task_struct *task)
+{
+\tseq_printf(m, "Cpus_allowed:\\t%*pb\\n",
+\t\t   cpumask_pr_args(&task->cpus_allowed));
+\tseq_printf(m, "Cpus_allowed_list:\\t%*pbl\\n",
+\t\t   cpumask_pr_args(&task->cpus_allowed));
+}""",
+    """static void task_cpus_allowed(struct seq_file *m, struct task_struct *task)
+{
+\tcpumask_t meys_virtual_mask;
+\tint cpu;
+
+\tcpumask_clear(&meys_virtual_mask);
+\tfor_each_cpu(cpu, &task->cpus_allowed) {
+\t\tcpumask_set_cpu(cpu * 2, &meys_virtual_mask);
+\t\tcpumask_set_cpu(cpu * 2 + 1, &meys_virtual_mask);
+\t}
+\tseq_printf(m, "Cpus_allowed:\\t%*pb\\n",
+\t\t   CONFIG_NR_CPUS, cpumask_bits(&meys_virtual_mask));
+\tseq_printf(m, "Cpus_allowed_list:\\t%*pbl\\n",
+\t\t   CONFIG_NR_CPUS, cpumask_bits(&meys_virtual_mask));
+}""",
+    "virtualized proc task affinity display",
+)
+
+replace_once(
+    "kernel/cgroup/cpuset.c",
+    """static int cpuset_common_seq_show(struct seq_file *sf, void *v)
+{
+\tstruct cpuset *cs = css_cs(seq_css(sf));
+\tcpuset_filetype_t type = seq_cft(sf)->private;
+\tint ret = 0;
+
+\tspin_lock_irq(&callback_lock);
+
+\tswitch (type) {
+\tcase FILE_CPULIST:
+\t\tseq_printf(sf, "%*pbl\\n", cpumask_pr_args(cs->cpus_requested));
+\t\tbreak;
+\tcase FILE_MEMLIST:
+\t\tseq_printf(sf, "%*pbl\\n", nodemask_pr_args(&cs->mems_allowed));
+\t\tbreak;
+\tcase FILE_EFFECTIVE_CPULIST:
+\t\tseq_printf(sf, "%*pbl\\n", cpumask_pr_args(cs->effective_cpus));
+\t\tbreak;
+\tcase FILE_EFFECTIVE_MEMLIST:
+\t\tseq_printf(sf, "%*pbl\\n", nodemask_pr_args(&cs->effective_mems));
+\t\tbreak;
+\tdefault:
+\t\tret = -EINVAL;
+\t}
+
+\tspin_unlock_irq(&callback_lock);
+\treturn ret;
+}""",
+    """static void meys_expand_display_cpumask(const struct cpumask *physical,
+\t\t\t\t\tstruct cpumask *virtual)
+{
+\tint cpu;
+
+\tcpumask_clear(virtual);
+\tfor_each_cpu(cpu, physical) {
+\t\tcpumask_set_cpu(cpu * 2, virtual);
+\t\tcpumask_set_cpu(cpu * 2 + 1, virtual);
+\t}
+}
+
+static int cpuset_common_seq_show(struct seq_file *sf, void *v)
+{
+\tstruct cpuset *cs = css_cs(seq_css(sf));
+\tcpuset_filetype_t type = seq_cft(sf)->private;
+\tcpumask_t meys_virtual_mask;
+\tint ret = 0;
+
+\tspin_lock_irq(&callback_lock);
+
+\tswitch (type) {
+\tcase FILE_CPULIST:
+\t\tmeys_expand_display_cpumask(cs->cpus_requested, &meys_virtual_mask);
+\t\tseq_printf(sf, "%*pbl\\n", CONFIG_NR_CPUS,
+\t\t\t   cpumask_bits(&meys_virtual_mask));
+\t\tbreak;
+\tcase FILE_MEMLIST:
+\t\tseq_printf(sf, "%*pbl\\n", nodemask_pr_args(&cs->mems_allowed));
+\t\tbreak;
+\tcase FILE_EFFECTIVE_CPULIST:
+\t\tmeys_expand_display_cpumask(cs->effective_cpus, &meys_virtual_mask);
+\t\tseq_printf(sf, "%*pbl\\n", CONFIG_NR_CPUS,
+\t\t\t   cpumask_bits(&meys_virtual_mask));
+\t\tbreak;
+\tcase FILE_EFFECTIVE_MEMLIST:
+\t\tseq_printf(sf, "%*pbl\\n", nodemask_pr_args(&cs->effective_mems));
+\t\tbreak;
+\tdefault:
+\t\tret = -EINVAL;
+\t}
+
+\tspin_unlock_irq(&callback_lock);
+\treturn ret;
+}""",
+    "virtualized cpuset read-only CPU mask display",
+)
+
+replace_once(
+    "kernel/sched/core.c",
+    """\tret = sched_getaffinity(pid, mask);
+\tif (ret == 0) {
+\t\tunsigned int retlen = min(len, cpumask_size());
+
+\t\tif (copy_to_user(user_mask_ptr, cpumask_bits(mask), retlen))
+\t\t\tret = -EFAULT;
+\t\telse
+\t\t\tret = retlen;
+\t}""",
+    """\tret = sched_getaffinity(pid, mask);
+\tif (ret == 0) {
+\t\tcpumask_t meys_virtual_mask;
+\t\tunsigned int retlen;
+\t\tint cpu;
+
+\t\tcpumask_clear(&meys_virtual_mask);
+\t\tfor_each_cpu(cpu, mask) {
+\t\t\tcpumask_set_cpu(cpu * 2, &meys_virtual_mask);
+\t\t\tcpumask_set_cpu(cpu * 2 + 1, &meys_virtual_mask);
+\t\t}
+\t\tretlen = min_t(unsigned int, len,
+\t\t\tBITS_TO_LONGS(CONFIG_NR_CPUS) * sizeof(unsigned long));
+\t\tif (copy_to_user(user_mask_ptr,
+\t\t\t\t cpumask_bits(&meys_virtual_mask), retlen))
+\t\t\tret = -EFAULT;
+\t\telse
+\t\t\tret = retlen;
+\t}""",
+    "virtualized sched_getaffinity display result",
+)
 
 # Duplicate per-CPU accounting rows in /proc/stat. Each virtual pair reports
 # the same physical CPU counters, so monitor apps parsing /proc/stat can show
