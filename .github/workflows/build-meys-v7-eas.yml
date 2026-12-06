@@ -1,5 +1,5 @@
-name: MEYS V7.7 CPU Kernel
-run-name: MEYS V7.7 Build #${{ github.run_number }}
+name: MEYS V7.8 Multi-Core Kernel
+run-name: MEYS V7.8 Multi-Core Build #${{ github.run_number }}
 on:
   push:
     branches:
@@ -18,6 +18,7 @@ on:
       - feature/xiaomi-touch-v7.6
       - feature/xiaomi-touch-full-414
       - feature/meys-v7.7
+      - vsmt-v77
     paths:
       - '.github/workflows/build-meys-v7-eas.yml'
       - 'scripts/build_kernel.sh'
@@ -59,7 +60,7 @@ jobs:
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: MEYS-V7.7-XIAOMI-TOUCH-FULL414
+      BUILD_LABEL: MEYS-V7.8-MULTICORE
     steps:
       - name: Check out requested EAS / MDM branch
         uses: actions/checkout@v4
@@ -100,7 +101,7 @@ jobs:
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt "$AK_DIR/"
           cp artifacts/cpuidle-tuning-audit.txt "$AK_DIR/"
-          if [[ "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" ]]; then ZIP_NAME="MEYS-V7.7-XIAOMI-TOUCH-FULL414-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" ]]; then ZIP_NAME="MEYS-V7.6-XIAOMI-TOUCH-FULL414-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then ZIP_NAME="MEYS-V7.6-XIAOMI-TOUCH-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6" ]]; then ZIP_NAME="MEYS-V7.6-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-IDLE" ]]; then ZIP_NAME="MEYS-V7-IDLE-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" ]]; then ZIP_NAME="MEYS-V7.3-FS-APPDATA-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3" ]]; then ZIP_NAME="MEYS-V7.3-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" ]]; then ZIP_NAME="MEYS-V7.2-MDM-TEST-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
+          if [[ "$BUILD_LABEL" == "MEYS-V7.8-MULTICORE" ]]; then ZIP_NAME="MEYS-V7.8-MULTICORE-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" ]]; then ZIP_NAME="MEYS-V7.7-XIAOMI-TOUCH-FULL414-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" ]]; then ZIP_NAME="MEYS-V7.6-XIAOMI-TOUCH-FULL414-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" ]]; then ZIP_NAME="MEYS-V7.6-XIAOMI-TOUCH-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.6" ]]; then ZIP_NAME="MEYS-V7.6-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-IDLE" ]]; then ZIP_NAME="MEYS-V7-IDLE-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" ]]; then ZIP_NAME="MEYS-V7.3-FS-APPDATA-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.3" ]]; then ZIP_NAME="MEYS-V7.3-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2" ]]; then ZIP_NAME="MEYS-V7.2-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7" ]]; then ZIP_NAME="MEYS-V7-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" ]]; then ZIP_NAME="Meys-V7-EAS-MDM-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" ]]; then ZIP_NAME="Meys-V7-EAS-EEVDF-618-AnyKernel3.zip"; elif [[ "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" ]]; then ZIP_NAME="MEYS-V7.2-MDM-TEST-AnyKernel3.zip"; else ZIP_NAME="Meys-V7-EAS-AnyKernel3.zip"; fi
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt 
@@ -124,7 +125,7 @@ jobs:
       - name: Upload MEYS V7.2 build
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V7.7-XIAOMI-TOUCH-FULL414
+          name: MEYS-V7.8-MULTICORE
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
