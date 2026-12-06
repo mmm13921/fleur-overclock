@@ -267,7 +267,7 @@ for token, source, label in [
     ("extern unsigned int sysctl_meys_vcore_enable;", header, "sysctl declaration"),
     ("big_lanes", fair, "dynamic BIG lane accounting"),
     ("little_lanes", fair, "dynamic LITTLE lane accounting"),
-    ("virtual cpuinfo duplicate loop", (root / "arch/arm64/kernel/cpuinfo.c").read_text(), "cpuinfo replica loop"),
+    ("for (replica = 0; replica < 2; replica++) {", (root / "arch/arm64/kernel/cpuinfo.c").read_text(), "cpuinfo replica loop"),
     ("i * 2 + replica", (root / "arch/arm64/kernel/cpuinfo.c").read_text(), "virtual processor numbering"),
 ]:
     if token not in source:
