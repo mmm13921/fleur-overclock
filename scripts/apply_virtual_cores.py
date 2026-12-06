@@ -78,7 +78,7 @@ cpu_header.write_text(cpu_header_source)
 
 cpu_sysfs_block = r'''/*
  * MEYS virtual CPU entries are read-only kobject aliases, not CPU devices.
- * They have no writable online/hotplug or cpufreq controls.
+ * They have no hotplug control; cpufreq is a shared link to the physical policy.
  */
 static ssize_t nr_cpu_show(struct device *dev,
 				struct device_attribute *attr, char *buf)
@@ -206,6 +206,7 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 		meys_vcpu_kobjects[id - 8] = kobj;
 		if (sysfs_create_group(kobj, &meys_vcpu_attr_group)) {
 			pr_err("MEYS: failed to create attributes for %s\n", name);
+			meys_vcpu_kobjects[id - 8] = NULL;
 			kobject_put(kobj);
 			continue;
 		}
@@ -455,7 +456,7 @@ proc_interrupts=each physical CPU counter column duplicated
 proc_softirqs=each physical CPU counter column duplicated
 sysfs=cpu0..cpu7 are real devices; cpu8..cpu15 are read-only virtual kobject entries; root online/possible/present masks report 0-15; nr_cpu=16
 cpufreq=cpu8..cpu15/cpufreq links to native policy kobjects for physical cpu0..cpu7; complete policy controls are shared; link lifecycle follows cpufreq hotplug
-execution=still on physical CPUs 0-7; virtual aliases have read-only online/topology metadata and no hotplug/cpufreq write controls
+execution=still on physical CPUs 0-7; virtual aliases have read-only online/topology metadata, no hotplug control, and shared native cpufreq policy controls
 affinity_reporting=unchanged and truthful; sched_getaffinity, /proc/PID/status and cpuset masks expose physical CPUs 0-7
 result=PASS
 device_runtime_validation=required
