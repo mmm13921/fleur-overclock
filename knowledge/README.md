@@ -79,3 +79,15 @@
 ## وضعیت آرشیو
 
 این دانش از گفتگوها، release notes، branch names و سوابق قابل بازیابی GitHub گردآوری شده است. هر جا log کامل یا commit دقیق موجود نبوده، مورد به‌عنوان گزارش تاریخی یا علت نامشخص ثبت می‌شود. branch-dump فعلی فقط inventory متادیتا است، نه نسخهٔ کامل patchهای تمام branchها. این آرشیو باید در هر بیلد جدید به‌روزرسانی شود.
+
+
+## MEYS Virtual Core — 2026-12-06
+
+- **مرجع کامل مدل ۱۶ شناسهٔ مجازی:** [virtual-core/README.md](../virtual-core/README.md)
+- نگاشت CPU0/1 تا CPU14/15: [architecture](../virtual-core/architecture.md)
+- وضعیت procfs/sysfs/cpuset/cpufreq و مرزهای ایمنی: [interface coverage](../virtual-core/interfaces.md)
+- commitها و runهای #335/#339: [build history](../virtual-core/build-history.md)
+- دستورات بررسی و تست دستگاه: [validation](../virtual-core/validation.md)
+- snapshot آرشیوی patcher: [apply_virtual_cores.py](../virtual-core/patches/apply_virtual_cores.py)
+
+Build #339 در آخرین بررسی هنوز در حال کامپایل بود؛ این موضوع در اسناد جدید ثبت شده و نباید به‌عنوان بیلد موفق یا artifact آماده گزارش شود.
