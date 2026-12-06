@@ -590,7 +590,7 @@ for token, source, label in [
         raise SystemExit(f"virtual proc audit: missing {label}")
 
 cpu_bus = (root / "drivers/base/cpu.c").read_text()
-for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", '"physical_cpu_id"', '"thread_siblings_list"', '"core_siblings_list"']:
+for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", "__ATTR(physical_cpu_id", "__ATTR(thread_siblings_list", "__ATTR(core_siblings_list"]:
     if token not in cpu_bus:
         raise SystemExit(f"virtual sysfs audit: missing {token}")
 
