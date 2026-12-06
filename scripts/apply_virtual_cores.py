@@ -18,7 +18,7 @@ def replace_once(relative_path, old, new, label):
         raise SystemExit(f"{label}: expected exactly one anchor in {relative_path}, found {count}")
     path.write_text(source.replace(old, new, 1))
 
-# Add the previous opt-in virtual-lane scheduler model and its runtime controls.
+# Add a reporting-only virtual lane count; do not alter physical scheduler placement.
 fair_source = (root / "kernel/sched/fair.c").read_text()
 if "#include <linux/math64.h>" not in fair_source:
     replace_once(
@@ -39,12 +39,14 @@ replace_once(
     "virtual scheduler lane controls",
 )
 
-/* Preserve upstream select_task_rq_fair(), migration and sched_domain logic. */\n\nreplace_once(
+# Preserve upstream select_task_rq_fair(), migration and sched_domain logic.
+
+replace_once(
     "include/linux/sched/sysctl.h",
     "extern unsigned int sysctl_sched_cstate_aware;",
     "extern unsigned int sysctl_sched_cstate_aware;\n"
     "#ifdef CONFIG_SMP\n"
-    "extern unsigned int sysctl_sched_nr_cpu;"\n"
+    "extern unsigned int sysctl_sched_nr_cpu;\n"
     "#endif",
     "virtual scheduler sysctl declarations",
 )
