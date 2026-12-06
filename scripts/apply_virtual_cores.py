@@ -9,6 +9,15 @@ if len(sys.argv) != 3:
 root = Path(sys.argv[1])
 audit = Path(sys.argv[2])
 
+
+def replace_once(relative_path, old, new, label):
+    path = root / relative_path
+    source = path.read_text()
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor in {relative_path}, found {count}")
+    path.write_text(source.replace(old, new, 1))
+
 # Raise the kernel compile-time CPU mask ceiling to 16. This is a capacity
 # limit only; real CPUs still come from the device tree and remain eight.
 replace_once(
@@ -18,14 +27,6 @@ replace_once(
     "kernel CPU mask capacity",
 )
 
-
-def replace_once(relative_path, old, new, label):
-    path = root / relative_path
-    source = path.read_text()
-    count = source.count(old)
-    if count != 1:
-        raise SystemExit(f"{label}: expected exactly one anchor in {relative_path}, found {count}")
-    path.write_text(source.replace(old, new, 1))
 
 fair_source = (root / "kernel/sched/fair.c").read_text()
 if "#include <linux/math64.h>" not in fair_source:
