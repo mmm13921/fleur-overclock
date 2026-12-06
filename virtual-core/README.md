@@ -1,10 +1,10 @@
 # MEYS Virtual Core — مستند مرجع
 
-وضعیت: آزمایشی؛ هدف، نمایش و حسابداری ۱۶ شناسهٔ مجازی روی ۸ هستهٔ فیزیکی MT6781 است. این طرح **۱۶ هستهٔ سخت‌افزاری یا ۱۶ مسیر اجرای مستقل ایجاد نمی‌کند**.
+وضعیت: آزمایشی؛ هدف نمایش ۱۶ شناسهٔ مجازی روی ۸ هستهٔ فیزیکی MT6781 است. این طرح ۱۶ هستهٔ سخت‌افزاری یا ۱۶ مسیر اجرای مستقل ایجاد نمی‌کند.
 
-## نگاشت مورد توافق
+## نگاشت موردنظر
 
-| شناسهٔ مجازی | هستهٔ فیزیکی | خوشه |
+| شناسه‌های مجازی | هستهٔ فیزیکی | خوشه |
 |---|---:|---|
 | CPU0, CPU1 | CPU0 | LITTLE / Cortex-A55 |
 | CPU2, CPU3 | CPU1 | LITTLE / Cortex-A55 |
@@ -15,35 +15,37 @@
 | CPU12, CPU13 | CPU6 | BIG / Cortex-A76 |
 | CPU14, CPU15 | CPU7 | BIG / Cortex-A76 |
 
-در نتیجه ۱۲ شناسهٔ مجازی LITTLE و ۴ شناسهٔ مجازی BIG داریم. هر جفت، alias یک هستهٔ فیزیکی است؛ CPU14 و CPU15 هر دو وضعیت CPU7 واقعی را بازتاب می‌دهند.
+هر جفت فقط دو شناسه برای یک هستهٔ فیزیکی است؛ SMT واقعی نیست و دو جریان دستور مستقل اجرا نمی‌کند.
 
-## آنچه در patcher فعلی پیاده شده
+## وضعیت فنی فعلی
 
-- افزایش سقف کامپایل cpumask با `CONFIG_NR_CPUS=16`. این فقط ظرفیت آرایه‌ها و maskها را بالا می‌برد؛ CPU واقعی جدید ایجاد نمی‌کند.
-- تکرار رکوردهای هسته‌ها در `/proc/cpuinfo` با شناسه‌های ۰ تا ۱۵.
-- تکرار ردیف‌های per-CPU در `/proc/stat` با شناسه‌های مجازی.
-- تبدیل بار نمایشی هر ردیف مجازی به `min(100%, 2 × بار فیزیکی)`؛ بنابراین بار فیزیکی ۴۰٪ تقریباً ۸۰٪ در هر دو alias نمایش داده می‌شود. خط aggregate در `/proc/stat` دست‌نخورده می‌ماند.
-- پارامتر `/proc/sys/kernel/sched_nr_cpu` با مقدار پیش‌فرض ۱۶ و سقف مؤثر ۲۵۶ برای تعداد laneهای مدل scheduler.
-- کلید `/proc/sys/kernel/meys_vcore_enable` برای فعال‌سازی اختیاری منطق انتخاب CPU؛ پیش‌فرض خاموش است.
+- CONFIG_NR_CPUS=16 فقط سقف ساختاری آرایه‌ها و maskها را افزایش می‌دهد؛ CPU جدید راه‌اندازی نمی‌کند.
+- patcher آزمایشی شامل تکرار داده‌های procfs است؛ نگاشت نهایی جفت‌ها و نمایش آن در اپ‌ها نیازمند تست runtime است.
+- منطق آزمایشی /proc/stat بار busy هر ردیف مجازی را دو برابر و در ۱۰۰٪ محدود می‌کند؛ این فقط گزارش‌دهی است.
+- sched_nr_cpu مقدار پیش‌فرض ۱۶ و محدودهٔ ۸ تا ۱۰۲۴ دارد؛ در وضعیت فعلی نباید آن را تعداد CPU واقعی یا کنترل مهاجرت Scheduler دانست.
+- sched_vcore_enable رزرو شده است؛ اتصال آن به الگوریتم Scheduler هنوز با سورس دقیق و تست معتبر اثبات نشده.
+- Build #18 به علت anchor نامنطبق در fair.c قبل از کامپایل متوقف شد. hook حدسی حذف شده و build تازه لازم است.
 
-## آنچه هنوز ۱۶تایی نشده
+## مرزهای ایمنی
 
-دستگاه همچنان ۸ CPU واقعی دارد. دایرکتوری‌های واقعی `/sys/devices/system/cpu/cpu0..cpu7`، وضعیت online واقعی، cpufreq، topology و maskهای affinity/cpuset همچنان بر اساس همان ۸ CPU هستند. `CONFIG_NR_CPUS=16` به‌تنهایی این رابط‌ها را مجازی نمی‌کند. بنابراین نمی‌توان تضمین کرد CPU-Z یا تمام برنامه‌ها ۱۶ هسته را در همهٔ صفحات نشان دهند.
+CPUهای واقعی دستگاه همچنان ۰ تا ۷ هستند: CPU0–5 از نوع A55 و CPU6–7 از نوع A76. sched_domain، affinity، cpuset، hotplug، ظرفیت و cpufreq باید بر اساس همین هشت CPU فیزیکی بمانند. بیت‌های مجازی ۸ تا ۱۵ نباید به maskهای واقعی possible/present/online/active اضافه شوند.
 
-برای کامل‌کردن لایهٔ نمایشی باید aliasهای sysfs و خواندن/نوشتن maskها جداگانه طراحی و آزمایش شوند. هر نوشتن cpuset یا affinity باید شناسه‌های مجازی را به CPUهای فیزیکی ترجمه کند. **نباید** بیت‌های CPU8 تا CPU15 را مستقیماً در `cpu_possible_mask`، `cpu_present_mask`، `cpu_online_mask` یا `cpu_active_mask` فعال کرد؛ بدون bring-up واقعی per-CPU این کار می‌تواند scheduler، hotplug و ساختارهای per-CPU را ناسازگار کند.
+برخی برنامه‌های اندروید sysfs، cpufreq یا رابط‌های vendor را می‌خوانند؛ بنابراین نمایش ۱۶ شناسه در procfs تضمین نمی‌کند همهٔ اپ‌ها ۱۶ هسته نشان دهند.
 
-## وضعیت بیلدها
+## کنترل‌ها
 
-- Build #335، run [47677300372](https://github.com/mmm13921/fleur-overclock/actions/runs/47677300372): CI موفق؛ کاربر بوت موفق را گزارش کرده است. این build شامل تکثیر ردیف‌های `/proc/stat` بود.
-- Build #339، run [47679645654](https://github.com/mmm13921/fleur-overclock/actions/runs/47679645654)، commit `f0c9229f13928a1877fd18a039e48df2594af15d`: در آخرین بررسی در مرحلهٔ کامپایل بود؛ package و artifact هنوز آماده نشده بودند.
-- بوت Build #335، تأیید کامپایل Build #339 و عملکرد runtime سه سطح شواهد جدا هستند. تا پایان Build #339 و تست گوشی، تغییرات جدید را تأییدشده تلقی نکن.
+    cat /proc/sys/kernel/sched_nr_cpu
+    echo 16 > /proc/sys/kernel/sched_nr_cpu
+    cat /proc/sys/kernel/sched_vcore_enable
+    echo 1 > /proc/sys/kernel/sched_vcore_enable
+
+تا زمان پیاده‌سازی و اثبات مسیر Scheduler، تغییر sched_vcore_enable اثر زمان‌بندی تضمین‌شده‌ای ندارد.
 
 ## فایل‌های این پوشه
 
-- [architecture.md](architecture.md): نگاشت و مدل طراحی.
-- [interfaces.md](interfaces.md): وضعیت procfs، sysfs، cpuset و cpufreq.
-- [build-history.md](build-history.md): تاریخچهٔ commitها و runها.
-- [validation.md](validation.md): تست‌های لازم روی گوشی.
-- فایل اجرایی patcher: [`scripts/apply_virtual_cores.py`](../scripts/apply_virtual_cores.py)؛ این نسخه از build script شاخهٔ main فراخوانی می‌شود.
+- architecture.md: معماری و نگاشت هدف.
+- interfaces.md: وضعیت رابط‌های procfs/sysfs و محدودیت‌ها.
+- build-history.md: commitها و شواهد build.
+- validation.md: چک‌های لازم روی گوشی.
 
-مبنای سخت‌افزاری: Redmi Note 11S 4G / fleur / MediaTek MT6781 / Helio G96؛ ۶ هستهٔ A55 و ۲ هستهٔ A76.
+سخت‌افزار هدف: Redmi Note 11S 4G / fleur / MediaTek MT6781 / Helio G96.
