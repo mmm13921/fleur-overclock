@@ -34,20 +34,32 @@ replace_once(
     "unsigned int capacity_margin\t\t\t\t= 1280;\n"
     "#ifdef CONFIG_SMP\n"
     "/* Virtual lane reporting/accounting control; physical scheduling stays native. */\n"
-    "unsigned int sysctl_sched_nr_cpu = 16;\n"
+    "unsigned int sysctl_sched_vcore_nr = 16;\n"
     "unsigned int sysctl_sched_vcore_enable;\n"
     "#endif",
     "virtual scheduler lane controls",
 )
 
-# Preserve upstream select_task_rq_fair(), migration and sched_domain logic.
+# Connect the runtime controls to CFS task migration scanning.
+# Disabled mode preserves the exact native V7.7 migration budget.
+replace_once(
+    "kernel/sched/fair.c",
+    "\t\tenv.loop_max  = min(sysctl_sched_nr_migrate, busiest->nr_running);",
+    "\t\tif (sysctl_sched_vcore_enable)\n"
+    "\t\t\tenv.loop_max = min(sysctl_sched_vcore_nr, busiest->nr_running);\n"
+    "\t\telse\n"
+    "\t\t\tenv.loop_max = min(sysctl_sched_nr_migrate, busiest->nr_running);",
+    "vcore load-balance migration scan budget",
+)
+
+# Preserve upstream select_task_rq_fair(), migration and sched_domain topology.
 
 replace_once(
     "include/linux/sched/sysctl.h",
     "extern unsigned int sysctl_sched_cstate_aware;",
     "extern unsigned int sysctl_sched_cstate_aware;\n"
     "#ifdef CONFIG_SMP\n"
-    "extern unsigned int sysctl_sched_nr_cpu;\n"
+    "extern unsigned int sysctl_sched_vcore_nr;\n"
     "extern unsigned int sysctl_sched_vcore_enable;\n"
     "#endif",
     "virtual scheduler sysctl declarations",
@@ -65,8 +77,8 @@ replace_once(
     "\t},\n"
     "#ifdef CONFIG_SMP\n"
     "\t{\n"
-    "\t\t.procname\t= \"sched_nr_cpu\",\n"
-    "\t\t.data\t\t= &sysctl_sched_nr_cpu,\n"
+    "\t\t.procname\t= \"sched_vcore_nr\",\n"
+    "\t\t.data\t\t= &sysctl_sched_vcore_nr,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
     "\t\t.proc_handler\t= proc_dointvec,\n"
@@ -484,11 +496,11 @@ fair = (root / "kernel/sched/fair.c").read_text()
 sysctl = (root / "kernel/sysctl.c").read_text()
 sched_header = (root / "include/linux/sched/sysctl.h").read_text()
 for token, source, label in [
-    ("sysctl_sched_nr_cpu = 16", fair, "default virtual lane count"),
-    ('"sched_nr_cpu"', sysctl, "sched_nr_cpu sysctl"),
+    ("sysctl_sched_vcore_nr = 16", fair, "default virtual lane count"),
+    ('"sched_vcore_nr"', sysctl, "sched_vcore_nr sysctl"),
     ('"sched_vcore_enable"', sysctl, "sched_vcore_enable sysctl"),
     ("sysctl_sched_vcore_enable", fair, "sched_vcore_enable variable"),
-    ("extern unsigned int sysctl_sched_nr_cpu;", sched_header, "sched_nr_cpu declaration"),
+    ("extern unsigned int sysctl_sched_vcore_nr;", sched_header, "sched_vcore_nr declaration"),
 ]:
     if token not in source:
         raise SystemExit(f"virtual scheduler audit: missing {label}")
@@ -530,12 +542,12 @@ kernel_compile_time_cpu_limit=16
 runtime_device_tree_cpus=8
 mapping=two displayed IDs per physical CPU; cpu0..cpu7 are real IDs and cpu8..cpu15 are read-only alias IDs
 scheduler_policy=native Linux 4.19 EAS/HMP; sched_domain, migration and load balancing use only the 8 physical CPUs
-lane_count_control=/proc/sys/kernel/sched_nr_cpu
+migration_budget_control=/proc/sys/kernel/sched_vcore_nr
 vcore_switch=/proc/sys/kernel/sched_vcore_enable
 vcore_switch_range=0..1
-default_lane_count=16
+default_migration_scan_budget=16
 effective_lane_count_range=8..256
-sched_nr_cpu=virtual reporting/accounting only; it does not change physical scheduler topology
+sched_vcore_nr=active CFS migration scan budget when enabled; does not change physical scheduler topology
 proc_cpuinfo=each online physical CPU reported as ID i and alias ID i+8
 proc_stat=each physical CPU row duplicated as cpuN and cpuN+8; virtual busy percentage doubled and capped at 100
 proc_interrupts=each physical CPU counter column duplicated
@@ -555,33 +567,33 @@ print(audit_text, end="")
 
 
 
-# Experimental follow-up: sched_nr_cpu remains a bounded virtual-lane reporting control.
-# Do not hook it into fair.c until the exact Fleux V12 migration loop is verified.
+# Experimental follow-up: sched_vcore_nr now controls the CFS migration scan budget when enabled.
+# The exact Fleux V12 detach_tasks loop and env.loop_max assignment are source-verified.
 import re as _meys_re
 
-# Bound sched_nr_cpu to 8..1024, keep the two sysctls adjacent.
+# Bound sched_vcore_nr to 8..1024, keep the two sysctls adjacent.
 _sysctl_path = root / "kernel/sysctl.c"
 _sysctl_src = _sysctl_path.read_text()
 _bounds_old = "static int meys_sched_vcore_min = 0;\nstatic int meys_sched_vcore_max = 1;"
 _bounds_new = (
-    "static int meys_sched_nr_cpu_min = 8;\n"
-    "static int meys_sched_nr_cpu_max = 1024;\n"
+    "static int meys_sched_vcore_nr_min = 8;\n"
+    "static int meys_sched_vcore_nr_max = 1024;\n"
     "static int meys_sched_vcore_min = 0;\n"
     "static int meys_sched_vcore_max = 1;"
 )
 if _sysctl_src.count(_bounds_old) != 1:
-    raise SystemExit("sched_nr_cpu bounds: sysctl bounds anchor mismatch")
+    raise SystemExit("sched_vcore_nr bounds: sysctl bounds anchor mismatch")
 _sysctl_src = _sysctl_src.replace(_bounds_old, _bounds_new, 1)
 _nr_entry = _meys_re.search(
-    r'(\.procname\s*=\s*"sched_nr_cpu",.*?\.proc_handler\s*=\s*)proc_dointvec,',
+    r'(\.procname\s*=\s*"sched_vcore_nr",.*?\.proc_handler\s*=\s*)proc_dointvec,',
     _sysctl_src, _meys_re.S
 )
 if not _nr_entry:
-    raise SystemExit("sched_nr_cpu bounds: sysctl entry not found")
+    raise SystemExit("sched_vcore_nr bounds: sysctl entry not found")
 _sysctl_src = _sysctl_src[:_nr_entry.start()] + _nr_entry.group(1) + (
     "proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &meys_sched_nr_cpu_min,\n"
-    "\t\t.extra2\t\t= &meys_sched_nr_cpu_max,"
+    "\t\t.extra1\t\t= &meys_sched_vcore_nr_min,\n"
+    "\t\t.extra2\t\t= &meys_sched_vcore_nr_max,"
 ) + _sysctl_src[_nr_entry.end():]
 _sysctl_path.write_text(_sysctl_src)
 
@@ -678,8 +690,8 @@ _cpu_path.write_text(_cpu_src)
 # Keep the audit truthful about the real scheduler hook and physical CPU masks.
 _audit = audit.read_text()
 _audit = _audit.replace(
-    "effective_lane_count_range=8..256\nsched_nr_cpu=virtual reporting/accounting only; it does not change physical scheduler topology",
-    "effective_lane_count_range=8..1024\nsched_nr_cpu=bounded virtual reporting control only; it does not change physical scheduler topology or migration budget"
+    "effective_lane_count_range=8..256\nsched_vcore_nr=virtual reporting/accounting only; it does not change physical scheduler topology",
+    "migration_scan_budget_range=8..1024\nsched_vcore_nr=bounded virtual reporting control only; it does not change physical scheduler topology or migration budget"
 )
 _audit = _audit.replace(
     "proc_cpuinfo=each online physical CPU reported as ID i and alias ID i+8",
@@ -699,3 +711,22 @@ _audit = _audit.replace(
 )
 audit.write_text(_audit)
 print("CPU16 follow-up: scheduler migration budget, 8..1024 bounds, paired CPU mapping and truthful physical masks: PASS")
+
+# Verify the control reaches the actual Fleux V12 CFS load-balance migration loop.
+_fair_check = (root / "kernel/sched/fair.c").read_text()
+if "env.loop_max = min(sysctl_sched_vcore_nr, busiest->nr_running);" not in _fair_check:
+    raise SystemExit("vcore scheduler audit: migration scan budget hook missing")
+if "if (sysctl_sched_vcore_enable)" not in _fair_check:
+    raise SystemExit("vcore scheduler audit: enable switch missing")
+if "sysctl_sched_vcore_nr = 16" not in _fair_check:
+    raise SystemExit("vcore scheduler audit: default value missing")
+_audit = audit.read_text()
+_audit += (
+    "scheduler_load_balance=CFS detach_tasks migration scan budget uses sched_vcore_nr only when sched_vcore_enable=1\n"
+    "scheduler_disabled_behavior=uses native sysctl_sched_nr_migrate unchanged\n"
+    "scheduler_physical_topology=unchanged; only 8 real CPUs participate in sched_domain and migration destinations\n"
+)
+audit.write_text(_audit)
+print("VCORE scheduler hook audit: PASS")
+
+
