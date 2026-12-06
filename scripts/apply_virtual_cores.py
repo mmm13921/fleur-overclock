@@ -262,14 +262,14 @@ cpu_sysfs_new = """static ssize_t show_cpus_attr(struct device *dev,
 replace_once("drivers/base/cpu.c", cpu_sysfs_old, cpu_sysfs_new,
              "virtual sysfs root masks")
 
-cpu_sysfs_block = r\'''/*
+cpu_sysfs_block = r'''/*
  * MEYS read-only virtual CPU sysfs aliases.
  * These are presentation-only kobjects, not Linux logical CPUs.
  */
 static ssize_t meys_vcpu_online_show(struct kobject *kobj,
 				     struct kobj_attribute *attr, char *buf)
 {
-	return scnprintf(buf, PAGE_SIZE, "1\\n");
+	return scnprintf(buf, PAGE_SIZE, "1\n");
 }
 
 static int meys_vcpu_id(struct kobject *kobj)
@@ -280,13 +280,13 @@ static int meys_vcpu_id(struct kobject *kobj)
 static ssize_t meys_vcpu_physical_id_show(struct kobject *kobj,
 					  struct kobj_attribute *attr, char *buf)
 {
-	return scnprintf(buf, PAGE_SIZE, "%d\\n", meys_vcpu_id(kobj) / 2);
+	return scnprintf(buf, PAGE_SIZE, "%d\n", meys_vcpu_id(kobj) / 2);
 }
 
 static ssize_t meys_vcpu_package_show(struct kobject *kobj,
 				      struct kobj_attribute *attr, char *buf)
 {
-	return scnprintf(buf, PAGE_SIZE, "%d\\n",
+	return scnprintf(buf, PAGE_SIZE, "%d\n",
 			 meys_vcpu_id(kobj) >= 12 ? 1 : 0);
 }
 
@@ -295,7 +295,7 @@ static ssize_t meys_vcpu_thread_siblings_show(struct kobject *kobj,
 					      char *buf)
 {
 	int first = (meys_vcpu_id(kobj) / 2) * 2;
-	return scnprintf(buf, PAGE_SIZE, "%d-%d\\n", first, first + 1);
+	return scnprintf(buf, PAGE_SIZE, "%d-%d\n", first, first + 1);
 }
 
 static ssize_t meys_vcpu_core_siblings_show(struct kobject *kobj,
@@ -303,8 +303,8 @@ static ssize_t meys_vcpu_core_siblings_show(struct kobject *kobj,
 					    char *buf)
 {
 	return meys_vcpu_id(kobj) >= 12 ?
-		scnprintf(buf, PAGE_SIZE, "12-15\\n") :
-		scnprintf(buf, PAGE_SIZE, "0-11\\n");
+		scnprintf(buf, PAGE_SIZE, "12-15\n") :
+		scnprintf(buf, PAGE_SIZE, "0-11\n");
 }
 
 static struct kobj_attribute meys_vcpu_online_attr =
@@ -342,16 +342,16 @@ static void __init meys_register_virtual_cpu_sysfs(void)
 		snprintf(name, sizeof(name), "cpu%d", id);
 		kobj = kobject_create_and_add(name, &cpu_subsys.dev_root->kobj);
 		if (!kobj) {
-			pr_err("MEYS: failed to create %s sysfs alias\\n", name);
+			pr_err("MEYS: failed to create %s sysfs alias\n", name);
 			continue;
 		}
 		if (sysfs_create_group(kobj, &meys_vcpu_attr_group)) {
-			pr_err("MEYS: failed to create attributes for %s\\n", name);
+			pr_err("MEYS: failed to create attributes for %s\n", name);
 			kobject_put(kobj);
 		}
 	}
 }
-\'''
+'''
 
 replace_once(
     "drivers/base/cpu.c",
