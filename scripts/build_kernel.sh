@@ -1,4 +1,5 @@
 set -Eeuo pipefail
+# Optional MEYS-V7.7-VIRTUAL-16CORE label enables the experimental virtual-core patcher.
 SOURCE_REF="${1:-v12}"
 BUILD_PROFILE="${2:-meys-v12-android-data-sdcardfs}"
 BUILD_LABEL="${3:-}"
