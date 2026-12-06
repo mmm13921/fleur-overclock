@@ -3,10 +3,11 @@ run-name: Fleux V12 stability isolation (${{ github.event_name }})
 on:
   push:
     branches:
-      - meys-v12-stability-no-sdcardfs
+      - feature/sched-vsmt
     paths:
       - '.github/workflows/build-v12-stability.yml'
       - 'scripts/build_kernel.sh'
+      - 'scripts/apply_vsmt_lanes.py'
       - 'scripts/configure_hyperos_fs.sh'
       - 'scripts/audit_android_storage.py'
       - 'scripts/apply_official_419191_fs_mount.py'
