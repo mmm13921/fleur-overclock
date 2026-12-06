@@ -236,6 +236,137 @@ replace_once(
     "virtual-core sysctl entry",
 )
 
+# Add read-only sysfs aliases cpu8..cpu15. Real CPU masks remain untouched.
+cpu_sysfs_old = """static ssize_t show_cpus_attr(struct device *dev,
+			      struct device_attribute *attr,
+			      char *buf)
+{
+	struct cpu_attr *ca = container_of(attr, struct cpu_attr, attr);
+
+	return cpumap_print_to_pagebuf(true, buf, ca->map);
+}"""
+cpu_sysfs_new = """static ssize_t show_cpus_attr(struct device *dev,
+			      struct device_attribute *attr,
+			      char *buf)
+{
+	struct cpu_attr *ca = container_of(attr, struct cpu_attr, attr);
+
+	/* MEYS: presentation-only mask; actual cpumasks remain CPUs 0-7. */
+	if (ca->map == &__cpu_online_mask ||
+	    ca->map == &__cpu_possible_mask ||
+	    ca->map == &__cpu_present_mask)
+		return scnprintf(buf, PAGE_SIZE, "0-15\\n");
+
+	return cpumap_print_to_pagebuf(true, buf, ca->map);
+}"""
+replace_once("drivers/base/cpu.c", cpu_sysfs_old, cpu_sysfs_new,
+             "virtual sysfs root masks")
+
+cpu_sysfs_block = r\'''/*
+ * MEYS read-only virtual CPU sysfs aliases.
+ * These are presentation-only kobjects, not Linux logical CPUs.
+ */
+static ssize_t meys_vcpu_online_show(struct kobject *kobj,
+				     struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "1\\n");
+}
+
+static int meys_vcpu_id(struct kobject *kobj)
+{
+	return simple_strtoul(kobj->name + 3, NULL, 10);
+}
+
+static ssize_t meys_vcpu_physical_id_show(struct kobject *kobj,
+					  struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\\n", meys_vcpu_id(kobj) / 2);
+}
+
+static ssize_t meys_vcpu_package_show(struct kobject *kobj,
+				      struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\\n",
+			 meys_vcpu_id(kobj) >= 12 ? 1 : 0);
+}
+
+static ssize_t meys_vcpu_thread_siblings_show(struct kobject *kobj,
+					      struct kobj_attribute *attr,
+					      char *buf)
+{
+	int first = (meys_vcpu_id(kobj) / 2) * 2;
+	return scnprintf(buf, PAGE_SIZE, "%d-%d\\n", first, first + 1);
+}
+
+static ssize_t meys_vcpu_core_siblings_show(struct kobject *kobj,
+					    struct kobj_attribute *attr,
+					    char *buf)
+{
+	return meys_vcpu_id(kobj) >= 12 ?
+		scnprintf(buf, PAGE_SIZE, "12-15\\n") :
+		scnprintf(buf, PAGE_SIZE, "0-11\\n");
+}
+
+static struct kobj_attribute meys_vcpu_online_attr =
+	__ATTR(online, 0444, meys_vcpu_online_show, NULL);
+static struct kobj_attribute meys_vcpu_physical_id_attr =
+	__ATTR(physical_cpu_id, 0444, meys_vcpu_physical_id_show, NULL);
+static struct kobj_attribute meys_vcpu_package_attr =
+	__ATTR(physical_package_id, 0444, meys_vcpu_package_show, NULL);
+static struct kobj_attribute meys_vcpu_thread_attr =
+	__ATTR(thread_siblings_list, 0444, meys_vcpu_thread_siblings_show, NULL);
+static struct kobj_attribute meys_vcpu_core_attr =
+	__ATTR(core_siblings_list, 0444, meys_vcpu_core_siblings_show, NULL);
+
+static struct attribute *meys_vcpu_attrs[] = {
+	&meys_vcpu_online_attr.attr,
+	&meys_vcpu_physical_id_attr.attr,
+	&meys_vcpu_package_attr.attr,
+	&meys_vcpu_thread_attr.attr,
+	&meys_vcpu_core_attr.attr,
+	NULL,
+};
+
+static const struct attribute_group meys_vcpu_attr_group = {
+	.attrs = meys_vcpu_attrs,
+};
+
+static void __init meys_register_virtual_cpu_sysfs(void)
+{
+	int id;
+
+	for (id = 8; id < 16; id++) {
+		char name[16];
+		struct kobject *kobj;
+
+		snprintf(name, sizeof(name), "cpu%d", id);
+		kobj = kobject_create_and_add(name, &cpu_subsys.dev_root->kobj);
+		if (!kobj) {
+			pr_err("MEYS: failed to create %s sysfs alias\\n", name);
+			continue;
+		}
+		if (sysfs_create_group(kobj, &meys_vcpu_attr_group)) {
+			pr_err("MEYS: failed to create attributes for %s\\n", name);
+			kobject_put(kobj);
+		}
+	}
+}
+\'''
+
+replace_once(
+    "drivers/base/cpu.c",
+    "/*\\n * Print cpu online, possible, present, and system maps\\n */",
+    cpu_sysfs_block + "\\n/*\\n * Print cpu online, possible, present, and system maps\\n */",
+    "virtual CPU sysfs aliases",
+)
+
+replace_once(
+    "drivers/base/cpu.c",
+    "\tcpu_dev_register_generic();\\n\\tcpu_register_vulnerabilities();",
+    "\tcpu_dev_register_generic();\\n\\tmeys_register_virtual_cpu_sysfs();\\n\\tcpu_register_vulnerabilities();",
+    "virtual CPU sysfs registration",
+)
+
 # Duplicate each physical CPU's /proc/cpuinfo record as two virtual IDs.
 # This changes userspace reporting only; Linux CPU masks and sysfs stay physical.
 replace_once(
@@ -380,4 +511,9 @@ if "MEYS virtual cpu stat replicas" not in stat_source:
 stat_check = stat_path.read_text()
 if "MEYS virtual cpu stat replicas" not in stat_check or "i * 2 + replica" not in stat_check or "meys_virtual_busy" not in stat_check:
     raise SystemExit("virtual cpu stat audit failed")
+
+cpu_bus = (root / "drivers/base/cpu.c").read_text()
+for token in ["meys_register_virtual_cpu_sysfs", "kobject_create_and_add", '"physical_cpu_id"', '"thread_siblings_list"', '"core_siblings_list"']:
+    if token not in cpu_bus:
+        raise SystemExit(f"virtual sysfs audit: missing {token}")
 
