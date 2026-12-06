@@ -31,7 +31,7 @@ Relevant prior art:
 The requested controls are:
 
 - `/proc/sys/kernel/sched_vsmt_enable`: 0 or 1; default 0 until device validation.
-- `/proc/sys/kernel/sched_vsmt_nr`: 2–128 software lanes per physical CPU; default 2 when enabled.
+- `/proc/sys/kernel/sched_vsmt_ratio`: 2–128 software lanes per physical CPU; default 2 when enabled.
 
 The ratio is the number of software scheduling/fairness lanes per physical CPU. On this eight-CPU device, ratio 2 means 16 total lanes, ratio 4 means 32, and ratio 128 means 1024. Lanes are dispatched over the same eight physical CPUs. A lane must never be reported as a Linux logical CPU and must never increase CPU capacity, utilization, frequency demand, or physical parallelism.
 
