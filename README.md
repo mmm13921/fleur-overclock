@@ -2,16 +2,16 @@
 
 Custom Fleux-based kernel project for MediaTek MT6781 / Helio G96.
 
-## Latest experimental track — MEYS V7.7 / Virtual Core
+## Latest experimental track — MEYS V8.0 / Android BPF
 
-- Virtual-core work: [virtual-core/](virtual-core/README.md)
-- Latest checked workflow: [Build #339](https://github.com/mmm13921/fleur-overclock/actions/runs/47679645654)
-- Source branch: `feature/meys-virtual-16core`
-- Latest checked commit: `f0c9229f13928a1877fd18a039e48df2594af15d`
-- Last checked status: **in progress** at kernel compilation; AnyKernel3 packaging and artifact upload had not started.
-- Earlier Build #335 [run 47677300372](https://github.com/mmm13921/fleur-overclock/actions/runs/47677300372) completed successfully and the user reported that it booted. Later virtual-load and CPU-mask changes are not covered by that boot confirmation.
+- BPF implementation archive: [BPF/](BPF/README.md)
+- Successful BPF kernel build: [run 47862582480](https://github.com/mmm13921/fleur-overclock/actions/runs/47862582480)
+- BPF source commit: `67e2b37ae73fb5ead84d37d1899e92124d22c2c8`
+- V8.0 build branch: `feature/meys-v8.0-bpf`
+- V8.0 workflow: [build-meys-v8.0.yml](.github/workflows/build-meys-v8.0.yml)
+- V8.0 is a fresh compile based on the successful BPF-enabled V7.9 commit. Build/boot/runtime evidence must be tracked separately.
 
-The virtual-core model represents each of the 8 physical CPUs with two display/accounting aliases. It does not create 16 physical or independently schedulable CPUs. See the interface coverage and safety limitations in [virtual-core/interfaces.md](virtual-core/interfaces.md).
+The BPF kernel integration enables and audits supported Linux 4.19 BPF features. Android userspace components (bpfloader, ELF objects, bpffs setup and SELinux policy) remain ROM-side and require runtime validation.
 
 ## Project knowledge
 
