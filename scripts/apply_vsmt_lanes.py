@@ -107,7 +107,7 @@ static bool sched_vsmt_preferred_cpu(struct task_struct *p, int cpu)
 	ratio = clamp(READ_ONCE(sysctl_sched_vsmt_ratio), 2, 128);
 	lane_count = max_t(int, 1, min_t(int, 65535, nr_cpu_ids * ratio));
 	if (mode == 2)
-		preferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;
+		preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;
 	else
 		preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;
 
@@ -313,7 +313,7 @@ s = read(p)
 s = replace_once(
     s,
     " SD_SHARE_POWERDOMAIN)\n",
-    " SD_SHARE_POWERDOMAIN |\n"
+    " SD_SHARE_POWERDOMAIN | \\\n"
     "\t SD_VSMT)\n",
     "VSMT topology flag allow-list",
 )
@@ -371,7 +371,7 @@ static bool sched_vsmt_preferred_group(struct task_struct *p,
 
 	ratio = clamp(READ_ONCE(sysctl_sched_vsmt_ratio), 2, 128);
 	lane_count = max_t(int, 1, min_t(int, 65535, nr_cpu_ids * ratio));
-	preferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;
+	preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;
 
 	return cpumask_test_cpu(preferred_cpu, env->dst_grpmask);
 }
@@ -429,11 +429,12 @@ checks = {
     "enable_default_off": "int sysctl_sched_vsmt_enable = 0;" in read("kernel/sched/fair.c"),
     "ratio_sysctl": '"sched_vsmt_ratio"' in read("kernel/sysctl.c"),
     "ratio_bounds": "max_sched_vsmt_ratio = 128" in read("kernel/sysctl.c"),
-    "mode2_smt_lane_mapping": "preferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;" in read("kernel/sched/fair.c"),
+    "mode2_ratio_mapping": read("kernel/sched/fair.c").count("preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;") == 2,
     "vsmt_domain_flag": "#define SD_VSMT" in read("include/linux/sched/topology.h"),
     "vsmt_pair_topology_mask": "cpu_vsmttopology_mask" in read("arch/arm64/kernel/topology.c"),
     "vsmt_domain2_topology": "cpu_vsmtdomain_flags" in read("kernel/sched/topology.c"),
     "vsmt_domain2_name": "SD_INIT_NAME(VSMT)" in read("kernel/sched/topology.c"),
+    "vsmt_topology_macro_continuation": " SD_SHARE_POWERDOMAIN | \\\n" in read("kernel/sched/topology.c"),
     "vsmt_lane_aware_lb_helper": "sched_vsmt_preferred_group" in read("kernel/sched/fair.c"),
     "vsmt_lane_aware_detach": "sched_vsmt_preferred_group(candidate, env)" in read("kernel/sched/fair.c"),
 }
