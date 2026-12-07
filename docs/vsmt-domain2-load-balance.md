@@ -15,7 +15,7 @@
 | Value | Mode | Scheduler behavior |
 |---|---|---|
 | 0 | Normal | Stock EEVDF ordering and stock scheduler placement/load balancing. VSMT pair domain0 and VSMT domain2 are pruned; original MC and DIE domains remain. |
-| 1 | Software SMT mode 1 | Enables software-lane placement and EEVDF lane tie-breaks. Domain0 physical-pair and full-system Domain2 are enabled; Domain2 uses standard load balancing. |
+| 1 | Software SMT mode 1 | Enables software-lane placement and EEVDF lane tie-breaks. Original MC/DIE remain first; VSMT_PAIR and full-system VSMT are appended. VSMT uses standard load balancing. |
 | 2 | Software SMT mode 2 | Mode 1 plus lane-aware FAIR task-detach preference in Domain2, with bounded candidate scan and normal migration fallback. |
 
 Writing a new value to `sched_vcore_enable` automatically calls `rebuild_sched_domains()`, so switching to mode 0 removes the custom domains and switching to mode 1 or 2 creates them again without rebooting.
@@ -34,19 +34,20 @@ With `CONFIG_SCHED_SMT` disabled and `CONFIG_SCHED_MC=y`, modes 1 and 2 use:
 
 | Path | Domain | CPU span / purpose |
 |---|---|---|
-| `domain0` | `VSMT_PAIR` | Adjacent pairs of real CPUs: 0–1, 2–3, 4–5, 6–7. Pairwise local balancing only; these are not SMT siblings. |
-| `domain1` | `MC` | Existing firmware capacity/package cluster, expected to preserve LITTLE 0–5 and BIG 6–7. |
-| `domain2` | `VSMT` | Full `cpu_possible_mask`, intersected with the active root-domain CPU map. This is the cross-cluster balancing domain. |
+| `domain0` | `MC` | Original architecture coregroup/cache cluster level; preserves the LITTLE/BIG grouping supplied by firmware. |
+| `domain1` | `DIE` | Original package/system level from the kernel topology. |
+| `domain2` | `VSMT_PAIR` | Adjacent physical pairs: 0–1, 2–3, 4–5, 6–7. Local balancing only; not hardware SMT. |
+| `domain3` | `VSMT` | Full `cpu_possible_mask` intersected with the active root-domain CPU map; cross-cluster balancing. |
 
 Mode 0 makes both custom topology callbacks return a singleton CPU mask. The scheduler prunes these degenerate levels, while the original MC and DIE topology levels remain available. This restores the normal scheduler topology rather than leaving an inert Domain2 behind.
 
 The custom `SD_VSMT` marker keeps the active full-system VSMT level distinct from the ordinary MC level. The scheduler still intersects its mask with each active root-domain CPU map. Domain2 therefore spans CPUs 0–7 when all eight CPUs belong to the same root domain; cpuset partitions and CPU hotplug can legitimately produce smaller per-root-domain trees.
 
-## Domain2 load-balancing behavior
+## VSMT Domain3 load-balancing behavior
 
-- Mode 0: custom Domain2 is absent; stock scheduler load balancing is restored.
-- Mode 1: Domain2 exists and uses standard kernel load balancing.
-- Mode 2: during FAIR task detachment in Domain2, the scheduler scans a bounded number of candidates and prefers a task whose software lane maps to the destination physical cluster using `sched_vsmt_ratio`, and whose affinity includes the destination CPU.
+- Mode 0: custom VSMT domains are absent; stock scheduler load balancing is restored.
+- Mode 1: VSMT Domain3 exists and uses standard kernel load balancing.
+- Mode 2: during FAIR task detachment in VSMT Domain3, the scheduler scans a bounded number of candidates and prefers a task whose software lane maps to the destination physical cluster using `sched_vsmt_ratio`, and whose affinity includes the destination CPU.
 
 Existing `can_migrate_task()` checks remain authoritative, including running-task state, cache-hot/locality, cpuset/affinity and throttling checks. Rejected candidates follow the normal kernel path. If no preferred candidate is found within the bounded scan, normal detach order is used.
 
@@ -62,20 +63,20 @@ for c in 0 1 2 3 4 5 6 7; do
 done
 ```
 
-In mode 1 or 2, inspect Domain2 parameters where it exists:
+In mode 1 or 2, inspect Domain3 parameters where it exists:
 
 ```sh
-cat /proc/sys/kernel/sched_domain/cpu0/domain2/busy_factor
-cat /proc/sys/kernel/sched_domain/cpu0/domain2/imbalance_pct
-cat /proc/sys/kernel/sched_domain/cpu0/domain2/min_interval
+cat /proc/sys/kernel/sched_domain/cpu0/domain3/busy_factor
+cat /proc/sys/kernel/sched_domain/cpu0/domain3/imbalance_pct
+cat /proc/sys/kernel/sched_domain/cpu0/domain3/min_interval
 ```
 
-Check every CPU. Expected active topology: pair groups at domain0, capacity clusters at domain1, and CPUs 0–7 at domain2 when all eight CPUs are online in the same root domain. If CPU6–7 still lack that span, inspect cpuset/root-domain partitioning and CPU online masks; a scheduler domain cannot legally cross root-domain partitions.
+Check every CPU. Expected active topology: MC at domain0, DIE at domain1, physical pairs at domain2, and the full VSMT span at domain3 when all eight CPUs are online in the same root domain. If CPU6–7 still lack that span, inspect cpuset/root-domain partitioning and CPU online masks; a scheduler domain cannot legally cross root-domain partitions.
 
 ## Safety and evidence
 
 - No fake CPUs, synthetic CPU IDs, or changes to possible/present/online/active CPU masks.
 - No per-lane runqueues or false CPU capacity/utilization.
 - Lane identity remains a task tag, not a Linux CPU identifier.
-- Domain2 is a real sched_domain with standard sysctl parameters, not a manually-created sysctl directory.
+- VSMT Domain3 is a real sched_domain with standard sysctl parameters, not a manually-created sysctl directory.
 - A successful patch audit and compile prove source integration only. Boot, domain-tree inspection, scheduler stress, suspend/resume, radio, thermal and game frame-time tests are still required.

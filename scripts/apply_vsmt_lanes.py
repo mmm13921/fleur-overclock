@@ -347,7 +347,7 @@ s = read(p)
 s = replace_once(
     s,
     " SD_SHARE_POWERDOMAIN)\n",
-    " SD_SHARE_POWERDOMAIN | \\\n"
+    " SD_SHARE_POWERDOMAIN | SD_VSMT_PAIR | \\\n"
     "\t SD_VSMT)\n",
     "VSMT topology flag allow-list",
 )
@@ -362,7 +362,7 @@ s = replace_once(
     " */\n"
     "static int cpu_vsmttopology_flags(void)\n"
     "{\n"
-    "\treturn READ_ONCE(sysctl_sched_vcore_enable) ? SD_VSMT : 0;\n"
+    "\treturn READ_ONCE(sysctl_sched_vcore_enable) ? SD_VSMT_PAIR : 0;\n"
     "}\n"
     "\n"
     "static int cpu_vsmtdomain_flags(void)\n"
@@ -380,13 +380,13 @@ s = replace_once(
     "\t{ cpu_coregroup_mask, cpu_core_flags, SD_INIT_NAME(MC) },\n"
     "#endif\n"
     "\t{ cpu_cpu_mask, SD_INIT_NAME(DIE) },",
-    "\t{ cpu_vsmttopology_mask, cpu_vsmttopology_flags, SD_INIT_NAME(VSMT_PAIR) },\n"
     "#ifdef CONFIG_SCHED_MC\n"
     "\t{ cpu_coregroup_mask, cpu_core_flags, SD_INIT_NAME(MC) },\n"
     "#endif\n"
-    "\t{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) },\n"
-    "\t{ cpu_cpu_mask, SD_INIT_NAME(DIE) },",
-    "VSMT three-level sched_domain topology",
+    "\t{ cpu_cpu_mask, SD_INIT_NAME(DIE) },\n"
+    "\t{ cpu_vsmttopology_mask, cpu_vsmttopology_flags, SD_INIT_NAME(VSMT_PAIR) },\n"
+    "\t{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) },",
+    "preserve MC/DIE before VSMT extension",
 )
 write(p, s)
 
@@ -472,11 +472,11 @@ checks = {
     "ratio_based_lane_mapping": read("kernel/sched/fair.c").count("preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;") == 3,
     "vsmt_domain_flag": "#define SD_VSMT" in read("include/linux/sched/topology.h"),
     "vsmt_pair_topology_mask": "cpu_vsmttopology_mask" in read("arch/arm64/kernel/topology.c"),
-    "vsmt_domain2_full_possible_mask": "return cpu_possible_mask;" in read("arch/arm64/kernel/topology.c"),
+    "vsmt_domain2_full_possible_mask": "return cpu_possible_mask;" in read("arch/arm64/kernel/topology.c"),\n    "vsmt_pair_has_distinct_flag": "#define SD_VSMT_PAIR" in read("include/linux/sched/topology.h"),
     "vcore_mode0_pair_disabled": "return cpumask_of(cpu);" in read("arch/arm64/kernel/topology.c"),
     "vcore_mode0_domain2_disabled": "return cpumask_of(cpu);" in read("arch/arm64/kernel/topology.c"),
     "vcore_domain_rebuild_handler": "rebuild_sched_domains();" in read("kernel/sysctl.c"),
-    "vcore_stock_die_domain_restored": "{ cpu_cpu_mask, SD_INIT_NAME(DIE) }" in read("kernel/sched/topology.c"),
+    "vcore_stock_die_domain_restored": "{ cpu_cpu_mask, SD_INIT_NAME(DIE) }" in read("kernel/sched/topology.c"),\n    "stock_mc_die_precede_vsmt": read("kernel/sched/topology.c").find("SD_INIT_NAME(MC)") < read("kernel/sched/topology.c").find("SD_INIT_NAME(DIE)") < read("kernel/sched/topology.c").find("SD_INIT_NAME(VSMT_PAIR)") < read("kernel/sched/topology.c").find("SD_INIT_NAME(VSMT)"),
     "vcore_pair_dynamic_flags": "cpu_vsmttopology_flags" in read("kernel/sched/topology.c"),
     "vsmt_domain2_uses_full_mask": "{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) }" in read("kernel/sched/topology.c"),
     "vsmt_domain2_topology": "cpu_vsmtdomain_flags" in read("kernel/sched/topology.c"),
@@ -499,8 +499,8 @@ lines = [
     "vsmt_dynamic_ratio=existing lane IDs normalized against current ratio",
     "vsmt_eevdf=mode0 stock comparator; modes1-2 vruntime primary and lane tie-break",
     "vsmt_cpu_placement=FAIR wakeup idle/active CPU tie-break only",
-    "vsmt_sched_domains=mode0 stock domains; modes1-2 add physical-pair domain0 and full-system domain2",
-    "vsmt_load_balance=mode0 stock; mode1 standard domain2; mode2 lane-aware domain2 detach with normal fallback",
+    "vsmt_sched_domains=mode0 stock MC/DIE; modes1-2 preserve MC domain0 and DIE domain1, then add VSMT_PAIR domain2 and VSMT domain3",
+    "vsmt_load_balance=mode0 stock; mode1 standard VSMT domain3; mode2 lane-aware VSMT domain3 detach with normal fallback",
     "vsmt_migration=lane identity follows task; physical migration remains standard scheduler migration",
     "vsmt_cgroups=normal EEVDF entity hierarchy and weights retained; no per-lane weight bypass",
     "vsmt_runqueues=shared physical per-CPU runqueues; no synthetic independent execution queues",
