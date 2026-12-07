@@ -173,7 +173,7 @@ callback_start = src.find(callback_marker)
 if callback_start < 0:
     raise SystemExit("SUGOV_EXT: EAS callback function missing from Fleux source")
 callback_body = src[callback_start:]
-condition_pattern = r"if\\s*\\(([^)]*old_gov[^)]*)\\)"
+condition_pattern = r"if\s*\(([^)]*old_gov[^)]*)\)"
 condition_match = re.search(condition_pattern, callback_body, re.S)
 if not condition_match:
     callback_context = callback_body[:1200].replace("\\n", " ")
