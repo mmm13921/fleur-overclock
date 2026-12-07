@@ -202,18 +202,6 @@ new_entity = """static inline int entity_before(struct sched_entity *a,
 """
 s = replace_once(s, old_entity, new_entity, "EEVDF vruntime/lane ordering")
 
-# EEVDF picker: when eligible entities have identical deadlines, use the
-# same stable vruntime/lane order rather than whichever tree node is visited
-# first. Earlier deadlines always win.
-old_pick = """		if (!best || deadline_gt(deadline, best, se)) {
-			best = se;
-"""
-new_pick = """		if (!best || deadline_gt(deadline, best, se) ||
-		    (se->deadline == best->deadline &&
-		     entity_before(se, best))) {
-			best = se;
-"""
-s = replace_once(s, old_pick, new_pick, "EEVDF equal-deadline lane selection")
 write(p, s)
 
 # Bounded sysctls. Ratio writes are immediately observed by placement helpers;
@@ -272,7 +260,7 @@ checks = {
     "runtime_lane_normalization": "p->sched_vsmt_lane % lane_count" in read("kernel/sched/fair.c"),
     "fair_idle_placement": "sched_vsmt_preferred_cpu(p, i)" in read("kernel/sched/fair.c"),
     "eevdf_lane_ordering": "return sched_vsmt_entity_before(a, b);" in read("kernel/sched/fair.c"),
-    "eevdf_equal_deadline_tiebreak": "(se->deadline == best->deadline" in read("kernel/sched/fair.c"),
+    "eevdf_picker_uses_lane_order": "entity_before(curr, best)" in read("kernel/sched/fair.c"),
     "enable_sysctl": '"sched_vsmt_enable"' in read("kernel/sysctl.c"),
     "ratio_sysctl": '"sched_vsmt_ratio"' in read("kernel/sysctl.c"),
     "ratio_bounds": "max_sched_vsmt_ratio = 128" in read("kernel/sysctl.c"),
@@ -288,7 +276,7 @@ lines = [
     "vsmt_lane_count=nr_cpu_ids * ratio; 1024 lanes at ratio 128 on MT6781",
     "vsmt_task_identity=stable u16 lane assigned at fork",
     "vsmt_dynamic_ratio=existing lane IDs normalized against current ratio",
-    "vsmt_eevdf=vruntime primary key; lane deterministic tie-break on equal vruntime/deadline",
+    "vsmt_eevdf=vruntime primary key; lane deterministic tie-break on equal vruntime",
     "vsmt_cpu_placement=FAIR wakeup idle/active CPU tie-break only",
     "vsmt_migration=lane identity follows task; standard scheduler migration and balancing retained",
     "vsmt_cgroups=normal EEVDF entity hierarchy and weights retained; no per-lane weight bypass",
