@@ -91,7 +91,7 @@ jobs:
       - name: Upload kernel, AnyKernel3 ZIP and audits
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V7.9-HT2
+          name: MEYS-V7.9-VSMT-DOMAIN2
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
