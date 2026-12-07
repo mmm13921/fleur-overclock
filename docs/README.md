@@ -25,3 +25,10 @@ Build and runtime claims are labeled by their evidence level; CI success is not 
 - [Interface coverage](../virtual-core/interfaces.md): implemented procfs reporting versus unimplemented sysfs, cpufreq and cpuset aliasing.
 - [Build history](../virtual-core/build-history.md): commits and CI evidence.
 - [Device validation](../virtual-core/validation.md): read-only checks and runtime test plan.
+
+
+## Android BPF
+
+- [BPF implementation archive](../BPF/README.md): kernel-side scope, patcher snapshot, successful V7.9 run and Android userspace boundary.
+- [BPF technical notes](../BPF/android-ebpf.md): kernel options, runtime limitations and ROM-side requirements.
+- [V8.0 build workflow](../.github/workflows/build-meys-v8.0.yml): fresh MEYS V8.0 compile based on the successful BPF-enabled commit.
