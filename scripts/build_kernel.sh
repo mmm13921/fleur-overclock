@@ -250,9 +250,9 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "m
   grep -qx "CONFIG_SCHED_HMP_PLUS=y" "$OUT_DIR/.config" || { echo "CONFIG_SCHED_HMP_PLUS did not survive olddefconfig; enhanced HMP migration is incomplete." >&2; exit 1; }
   grep -qx "CONFIG_IRQ_TIME_ACCOUNTING=y" "$OUT_DIR/.config" || { echo "CONFIG_IRQ_TIME_ACCOUNTING is required for native WALT demand accounting." >&2; exit 1; }
   grep -qx "CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "EAS requires schedutil support." >&2; exit 1; }
-  if [[ "$BUILD_LABEL" == "MEYS-V8.0" ]]; then
-    grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" "$OUT_DIR/.config" || { echo "SUGOV_EXT must be the default governor for MEYS V8.0." >&2; exit 1; }
-    ! grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "schedutil default must be disabled for MEYS V8.0." >&2; exit 1; }
+  if grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" "$OUT_DIR/.config"; then
+    [[ "$BUILD_LABEL" == "MEYS-V8.0" ]] || { echo "SUGOV_EXT default is reserved for the MEYS V8.0 profile." >&2; exit 1; }
+    ! grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "schedutil default must be disabled when SUGOV_EXT is selected." >&2; exit 1; }
     grep -qx "CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "schedutil implementation must remain built-in." >&2; exit 1; }
   else
     grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "schedutil must remain the default governor for the HMP/EAS baseline." >&2; exit 1; }
