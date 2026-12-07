@@ -28,10 +28,13 @@ jobs:
       - name: Verify release package
         run: |
           set -Eeuo pipefail
-          test -s release-assets/MEYS-V7.9-AnyKernel3.zip
-          unzip -t release-assets/MEYS-V7.9-AnyKernel3.zip
+          ZIP="release-assets/MEYS-V7.9-AnyKernel3.zip"
+          test -s "$ZIP"
+          unzip -t "$ZIP"
           test -s release-assets/MEYS-V7.9-AnyKernel3.zip.sha256
-          (cd release-assets && sha256sum -c MEYS-V7.9-AnyKernel3.zip.sha256)
+          EXPECTED="$(awk '{print $1}' release-assets/MEYS-V7.9-AnyKernel3.zip.sha256)"
+          ACTUAL="$(sha256sum "$ZIP" | awk '{print $1}')"
+          test "$EXPECTED" = "$ACTUAL"
 
       - name: Publish latest GitHub release
         env:
