@@ -16,9 +16,9 @@ With `CONFIG_SCHED_SMT` disabled and `CONFIG_SCHED_MC=y`, the intended domain or
 |---|---|---|
 | `domain0` | `VSMT_PAIR` | Adjacent pairs of real CPUs: 0–1, 2–3, 4–5, 6–7. Pairwise local balancing only; these are not SMT siblings. |
 | `domain1` | `MC` | Existing firmware capacity/package cluster, expected to preserve LITTLE 0–5 and BIG 6–7. |
-| `domain2` | `VSMT` | Full physical CPU set. This is the VSMT-aware cross-cluster balancing domain. |
+| `domain2` | `VSMT` | `cpu_possible_mask` (all possible physical CPUs), intersected by the scheduler with the active root-domain CPU map. This is the VSMT-aware cross-cluster balancing domain. |
 
-The custom `SD_VSMT` flag marks the top domain and prevents the generic equal-span pruning rule from discarding it. Domain2 uses real physical CPU groups; no virtual CPU IDs are added to scheduler masks.
+The custom `SD_VSMT` flag marks the top domain and prevents the generic equal-span pruning rule from discarding it. Its topology callback now returns `cpu_possible_mask`, rather than the architecture's `cpu_cpu_mask` (which can be limited to a narrower topology scope). The scheduler intersects that mask with each active root-domain CPU map. Domain2 therefore spans CPUs 0–7 when they belong to the same root domain; cpuset partitions and CPU hotplug can still create legitimately smaller per-root-domain trees. No virtual CPU IDs are added to scheduler masks.
 
 ## Domain2 load-balancing behavior
 
@@ -53,7 +53,7 @@ for c in 0 1 2 3 4 5 6 7; do
 done
 ```
 
-Expected full-topology spans: pair groups at domain0, capacity clusters at domain1, and all eight physical CPUs at domain2. If the device-tree topology does not expose distinct capacity clusters, domain2 can still exist but cross-cluster grouping must be verified before claiming that balancing is using two clusters.
+Expected full-topology spans: pair groups at domain0, capacity clusters at domain1, and CPUs 0–7 at domain2 when all eight CPUs are online in the same root domain. If CPU6–7 still lack that span, inspect cpuset/root-domain partitioning and CPU online masks; a scheduler domain cannot legally cross root-domain partitions. If the device-tree topology does not expose distinct capacity clusters, domain2 can still exist but cross-cluster grouping must be verified before claiming that balancing is using two clusters.
 
 ## Safety and evidence
 
