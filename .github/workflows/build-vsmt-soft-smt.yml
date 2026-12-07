@@ -1,5 +1,5 @@
 name: MEYS V7.7 software SMT lanes
-run-name: MEYS V7.7 software SMT lanes (\${{ github.event_name }})
+run-name: MEYS V7.7 software SMT lanes (${{ github.event_name }})
 
 on:
   push:
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: meys-vsmt-soft-smt-\${{ github.ref }}
+  group: meys-vsmt-soft-smt-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
