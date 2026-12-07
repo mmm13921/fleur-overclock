@@ -16,6 +16,7 @@ on:
       - 'scripts/apply_sugov_ext.py'
       - 'scripts/audit_sugov_ext.py'
       - 'docs/android-ebpf.md'
+      - 'docs/cpu-compiler-optimization-test.md'
       - 'scripts/apply_tunable_limits.py'
       - 'scripts/build_kernel.sh'
       - 'scripts/anykernel_meys_v12_stability.sh'
@@ -92,7 +93,7 @@ jobs:
           cp scripts/walt_runtime_check.sh artifacts/walt_runtime_check.sh
           cp scripts/modem_runtime_check.sh artifacts/modem_runtime_check.sh
           cp artifacts/walt_runtime_check.sh artifacts/modem_runtime_check.sh "$AK_DIR/"
-          cp docs/android-ebpf.md README.md docs/vsmt-domain2-load-balance.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
+          cp docs/android-ebpf.md docs/cpu-compiler-optimization-test.md README.md docs/vsmt-domain2-load-balance.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
           cp artifacts/a55-compiler-tuning-audit.txt artifacts/compiler-optimization-audit.txt artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/vsmt-audit.txt artifacts/bpf-android-audit.txt "$AK_DIR/"
@@ -100,7 +101,7 @@ jobs:
           ZIP_NAME="MEYS-V8.1-CPU-COMPILER-TEST-AnyKernel3.zip"
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md bpf-android-audit.txt vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt a55-compiler-tuning-audit.txt compiler-optimization-audit.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md bpf-android-audit.txt vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md cpu-compiler-optimization-test.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt a55-compiler-tuning-audit.txt compiler-optimization-audit.txt cpu-compiler-optimization-test.md modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
