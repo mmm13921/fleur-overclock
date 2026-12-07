@@ -265,9 +265,9 @@ p = "include/linux/sched/topology.h"
 s = read(p)
 s = replace_once(
     s,
-    "#define SD_NUMA\\t\\t\\t0x4000\\t/* cross-node balancing */\n",
-    "#define SD_NUMA\\t\\t\\t0x4000\\t/* cross-node balancing */\n"
-    "#define SD_VSMT\\t\\t0x8000\\t/* MEYS software-lane domain */\n"
+    "#define SD_NUMA\t\t\t0x4000\t/* cross-node balancing */\n",
+    "#define SD_NUMA\t\t\t0x4000\t/* cross-node balancing */\n"
+    "#define SD_VSMT\t\t0x8000\t/* MEYS software-lane domain */\n"
     "extern const struct cpumask *cpu_vsmttopology_mask(int cpu);\n",
     "VSMT domain flag and topology declaration",
 )
