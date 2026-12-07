@@ -169,12 +169,12 @@ if "extern void (*cpufreq_notifier_fp)" not in ext or "EXPORT_SYMBOL(cpufreq_not
 
 # Update the one EAS callback owned by schedutil to recognize either governor.
 callback_pattern = (
-    r"if\\s*\\(\\s*old_gov\\s*==\\s*&schedutil_gov\\s*\\|\\|\\s*"
-    r"policy->governor\\s*==\\s*&schedutil_gov\\s*\\)\\s*\\{"
+    r"if\s*\(\s*old_gov\s*==\s*&schedutil_gov\s*\|\|\s*"
+    r"policy->governor\s*==\s*&schedutil_gov\s*\)\s*\{"
 )
 callback_new = (
-    "if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov ||\\n"
-    "\\t    old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov) {"
+    "if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov ||\n"
+    "\t    old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov) {"
 )
 main_new, callback_count = re.subn(callback_pattern, lambda _: callback_new, src, count=1)
 if callback_count != 1:
