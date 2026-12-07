@@ -168,17 +168,26 @@ if "extern void (*cpufreq_notifier_fp)" not in ext or "EXPORT_SYMBOL(cpufreq_not
     raise SystemExit("SUGOV_EXT: shared FPSGO notifier linkage is invalid")
 
 # Update the one EAS callback owned by schedutil to recognize either governor.
-callback_pattern = (
-    r"if\s*\(\s*old_gov\s*==\s*&schedutil_gov\s*\|\|\s*"
-    r"policy->governor\s*==\s*&schedutil_gov\s*\)\s*\{"
-)
-callback_new = (
-    "if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov ||\n"
-    "\t    old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov) {"
-)
-main_new, callback_count = re.subn(callback_pattern, lambda _: callback_new, src, count=1)
-if callback_count != 1:
-    raise SystemExit("SUGOV_EXT: EAS callback anchor mismatch; inspect Fleux V12 callback condition")
+callback_marker = "void sched_cpufreq_governor_change("
+callback_start = src.find(callback_marker)
+if callback_start < 0:
+    raise SystemExit("SUGOV_EXT: EAS callback function missing from Fleux source")
+callback_body = src[callback_start:]
+condition_pattern = r"if\\s*\\(([^)]*old_gov[^)]*)\\)"
+condition_match = re.search(condition_pattern, callback_body, re.S)
+if not condition_match:
+    callback_context = callback_body[:1200].replace("\\n", " ")
+    raise SystemExit("SUGOV_EXT: EAS callback condition not found; callback=" + callback_context)
+condition = condition_match.group(1)
+if "&sugov_ext_gov" not in condition:
+    if "&schedutil_gov" not in condition:
+        raise SystemExit("SUGOV_EXT: unexpected EAS callback condition: " + condition)
+    new_condition = condition.rstrip() + " || old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov"
+    callback_body = callback_body[:condition_match.start(1)] + new_condition + callback_body[condition_match.end(1):]
+    main_new = src[:callback_start] + callback_body
+else:
+    main_new = src
+
 extern_anchor = "void sched_cpufreq_governor_change(struct cpufreq_policy *policy,"
 if main_new.count(extern_anchor) != 1:
     raise SystemExit("SUGOV_EXT: EAS callback declaration anchor mismatch")
