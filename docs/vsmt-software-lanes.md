@@ -6,10 +6,10 @@ This feature is a software scheduling policy for the MT6781's existing eight CPU
 
 ## Runtime controls
 
-- `/proc/sys/kernel/sched_vsmt_enable`: 1 by default; enables the software lane policy and lane-based CPU-placement tie-break for FAIR wakeups. Set it to 0 to disable placement hints.
+- `/proc/sys/kernel/sched_vsmt_enable`: 0 = off (default); 1 = basic software lane placement; 2 = software SMT2 mode, grouping lane identities in pairs per physical CPU for FAIR wakeup placement. This is a scheduler abstraction, not concurrent execution.
 - `/proc/sys/kernel/sched_vsmt_ratio`: defaults to 2; accepted range 2–128. At ratio 2, each physical CPU is assigned two software lane identities (two virtual scheduling contexts), but both contexts still share that CPU's single physical runqueue and execution unit. The logical lane namespace is bounded by `nr_cpu_ids * ratio`.
 
-At the default ratio 2, the policy is enabled from boot: tasks receive a stable 16-bit lane identity at fork and are mapped into two software lanes per physical CPU. This is a scheduling/placement abstraction, not simultaneous multithreading. Existing identities are normalized against the current ratio at placement time, so changing the ratio does not require walking or rewriting every task.
+At ratio 2, each physical CPU has two software lane identities. Set `sched_vsmt_enable` to 2 to select the SMT2-style paired-lane placement policy. The policy is opt-in; default is 0. Existing identities are normalized against the current ratio at placement time, so changing the ratio does not require walking or rewriting every task.
 
 ## Scheduler integration
 
