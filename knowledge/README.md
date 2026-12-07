@@ -91,3 +91,11 @@
 - patcher اجرایی: [`scripts/apply_virtual_cores.py`](../scripts/apply_virtual_cores.py)
 
 Build #339 در آخرین بررسی هنوز در حال کامپایل بود؛ این موضوع در اسناد جدید ثبت شده و نباید به‌عنوان بیلد موفق یا artifact آماده گزارش شود.
+
+
+## MEYS V7.9 BPF / V8.0 — 2026-12-07
+
+- [BPF implementation archive](../BPF/README.md)
+- Successful BPF build: [run 47862582480](https://github.com/mmm13921/fleur-overclock/actions/runs/47862582480), commit `67e2b37ae73fb5ead84d37d1899e92124d22c2c8`.
+- Fresh V8.0 build branch: `feature/meys-v8.0-bpf`; [workflow](../.github/workflows/build-meys-v8.0.yml).
+- Kernel-side audit passed; Android runtime and device boot remain unverified.
