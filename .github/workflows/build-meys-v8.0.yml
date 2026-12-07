@@ -1,5 +1,6 @@
 name: MEYS V8.0
 # Isolated SUGOV_EXT linkage validation branch.
+# Fresh rebuild trigger: rerun MEYS V8.0 with SUGOV_EXT as the default governor.
 run-name: MEYS V8.0
 
 on:
