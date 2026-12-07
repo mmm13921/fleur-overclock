@@ -1,4 +1,5 @@
 set -Eeuo pipefail
+# ThinLTO test: use the Fleux V12 Linux 4.19 native Kconfig/Kbuild implementation.
 # MEYS V8.1 toolchain is pinned to kernel.org LLVM/Clang 23.1.7.
 SOURCE_REF="${1:-v12}"
 BUILD_PROFILE="${2:-meys-v12-android-data-sdcardfs}"
