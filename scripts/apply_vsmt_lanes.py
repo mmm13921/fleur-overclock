@@ -268,7 +268,8 @@ s = replace_once(
     "#define SD_NUMA\t\t\t0x4000\t/* cross-node balancing */\n",
     "#define SD_NUMA\t\t\t0x4000\t/* cross-node balancing */\n"
     "#define SD_VSMT\t\t0x8000\t/* MEYS software-lane domain */\n"
-    "extern const struct cpumask *cpu_vsmttopology_mask(int cpu);\n",
+    "extern const struct cpumask *cpu_vsmttopology_mask(int cpu);\n"
+    "extern const struct cpumask *cpu_vsmtdomain_mask(int cpu);\n",
     "VSMT domain flag and topology declaration",
 )
 write(p, s)
@@ -301,6 +302,15 @@ s = replace_once(
     "\t\tcpumask_set_cpu(sibling, mask);\n"
     "\n"
     "\treturn mask;\n"
+    "}\n"
+    "\n"
+    "/* Domain2 must cover every possible physical CPU, not the current\n"
+    " * CPU capacity cluster. sched-domain construction intersects this\n"
+    " * system mask with the active root-domain cpu_map.\n"
+    " */\n"
+    "const struct cpumask *cpu_vsmtdomain_mask(int cpu)\n"
+    "{\n"
+    "\treturn cpu_possible_mask;\n"
     "}\n"
     "\n"
     "const struct cpumask *cpu_coregroup_mask(int cpu)\n{",
@@ -345,7 +355,7 @@ s = replace_once(
     "#ifdef CONFIG_SCHED_MC\n"
     "\t{ cpu_coregroup_mask, cpu_core_flags, SD_INIT_NAME(MC) },\n"
     "#endif\n"
-    "\t{ cpu_cpu_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) },",
+    "\t{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) },",
     "VSMT three-level sched_domain topology",
 )
 write(p, s)
@@ -432,6 +442,8 @@ checks = {
     "ratio_based_lane_mapping": read("kernel/sched/fair.c").count("preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;") == 3,
     "vsmt_domain_flag": "#define SD_VSMT" in read("include/linux/sched/topology.h"),
     "vsmt_pair_topology_mask": "cpu_vsmttopology_mask" in read("arch/arm64/kernel/topology.c"),
+    "vsmt_domain2_full_possible_mask": "return cpu_possible_mask;" in read("arch/arm64/kernel/topology.c"),
+    "vsmt_domain2_uses_full_mask": "{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) }" in read("kernel/sched/topology.c"),
     "vsmt_domain2_topology": "cpu_vsmtdomain_flags" in read("kernel/sched/topology.c"),
     "vsmt_domain2_name": "SD_INIT_NAME(VSMT)" in read("kernel/sched/topology.c"),
     "vsmt_topology_macro_continuation": " SD_SHARE_POWERDOMAIN | \\\n" in read("kernel/sched/topology.c"),
