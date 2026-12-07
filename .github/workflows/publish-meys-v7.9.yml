@@ -1,0 +1,45 @@
+name: Publish MEYS V7.9
+
+on:
+  push:
+    branches:
+      - release/meys-v7.9-clean
+    paths:
+      - '.github/workflows/publish-meys-v7.9.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download successful MEYS V7.9 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MEYS-V7.9
+          path: release-assets
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 47858665748
+
+      - name: Verify release package
+        run: |
+          set -Eeuo pipefail
+          test -s release-assets/MEYS-V7.9-AnyKernel3.zip
+          unzip -t release-assets/MEYS-V7.9-AnyKernel3.zip
+          test -s release-assets/MEYS-V7.9-AnyKernel3.zip.sha256
+          (cd release-assets && sha256sum -c MEYS-V7.9-AnyKernel3.zip.sha256)
+
+      - name: Publish latest GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          gh release create meys-v7.9 release-assets/MEYS-V7.9-AnyKernel3.zip release-assets/MEYS-V7.9-AnyKernel3.zip.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "MEYS V7.9" \
+            --notes "changelog: bugfix" \
+            --target 5da9498eafd853da8ea29ae476ef903b6f1a7c15 \
+            --latest
