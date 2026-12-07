@@ -14,7 +14,7 @@ At the default ratio 2, the policy is enabled from boot: tasks receive a stable 
 ## Scheduler integration
 
 - FAIR wakeup placement uses lane preference only when candidates are otherwise equivalent: idle-state exit latency remains the first criterion, and active CPUs are compared by load before the lane tie-break.
-- EEVDF retains virtual runtime as its primary ordering key. Lane identity is only a deterministic final tie-break for equal virtual runtimes and equal virtual deadlines.
+- EEVDF retains virtual runtime as its primary ordering key. Lane identity is only a deterministic final tie-break for equal virtual runtimes.
 - The task's lane identity follows it through ordinary migration. Existing affinity masks, EAS/HMP, capacity, utilization, per-CPU runqueues, cgroup hierarchy, and EEVDF weights remain authoritative.
 
 ## Deliberate non-goals
