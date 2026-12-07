@@ -1,5 +1,5 @@
-name: Fleux V12 stability isolation compatibility test
-run-name: Fleux V12 stability isolation (${{ github.event_name }})
+name: MEYS V7.7 VSMT experimental build
+run-name: MEYS V7.7 VSMT (${{ github.event_name }})
 on:
   push:
     branches:
@@ -34,7 +34,8 @@ jobs:
     timeout-minutes: 180
     env:
       SOURCE_REF: v12
-      BUILD_PROFILE: meys-v12-stability-no-sdcardfs
+      BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
+      BUILD_LABEL: MEYS-V7.7-VSMT
     steps:
       - name: Check out builder
         uses: actions/checkout@v4
@@ -63,7 +64,7 @@ jobs:
           echo "$RUNNER_TEMP/clang-r563880c/bin" >> "$GITHUB_PATH"
           echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
       - name: Build Fleux V12 with sdcardfs disabled
-        run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE"
+        run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
       - name: Package AnyKernel3 test ZIP
         env:
           AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
@@ -83,10 +84,10 @@ jobs:
           cp artifacts/projectid-compatibility-audit.txt artifacts/scheduler-modes-audit.txt "$AK_DIR/"
           cp artifacts/official-4.19.191-fs-mount-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt "$AK_DIR/"
           cp artifacts/modem-pm-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
-          cp artifacts/eevdf-layer1-audit.txt artifacts/eevdf-audit.txt "$AK_DIR/"
+          cp artifacts/eevdf-layer1-audit.txt artifacts/eevdf-audit.txt artifacts/vsmt-audit.txt "$AK_DIR/"
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/Meys-V12-Stability-NoSDCardFS-AnyKernel3.zip" \
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-VSMT-AnyKernel3.zip" \
               META-INF tools LICENSE README.md v12-stability-no-sdcardfs-test.md \
               anykernel.sh Image.gz-dtb kernel.config build-manifest.txt \
               hmp-storage-projectid-source.patch storage-projectid-audit.txt \
@@ -94,24 +95,24 @@ jobs:
               official-4.19.191-fs-mount-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt \
               modem-pm-audit.txt fuse-passthrough-cache-audit.txt eevdf-layer1-audit.txt eevdf-audit.txt
           )
-          unzip -t "$GITHUB_WORKSPACE/artifacts/Meys-V12-Stability-NoSDCardFS-AnyKernel3.zip"
+          unzip -t "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-VSMT-AnyKernel3.zip"
           sha256sum "$GITHUB_WORKSPACE/artifacts/Meys-V12-Stability-NoSDCardFS-AnyKernel3.zip" | tee artifacts/MEYS-V12-STABILITY-SHA256.txt
       - name: Publish experimental V12 prerelease
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: meys-v12-stability-no-sdcardfs-${{ github.run_number }}
-          name: Meys V12 stability isolation — build ${{ github.run_number }}
+          tag_name: meys-v7.7-vsmt-${{ github.run_number }}
+          name: MEYS V7.7 VSMT — experimental build ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           prerelease: true
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            Experimental Fleux V12 / Linux 4.19.325 kernel for Redmi Note 11S 4G / fleur / MT6781.
+            Experimental MEYS V7.7 build based on Fleux V12 / Linux 4.19.325 for Redmi Note 11S 4G / fleur / MT6781.
 
             Keeps CONFIG_CONFIGFS_FS enabled and explicitly disables CONFIG_SDCARD_FS to isolate the lock-screen freeze observed in the prior test. The pinned V12 source and existing FUSE passthrough, F2FS, Project ID, EEVDF, scheduler and modem layers are retained.
 
-            Expected device result: this diagnostic build boots with sdcardfs disabled. It does not fix Android/data; it isolates whether the prior sdcardfs enablement contributed to the freeze.
+            Expected device result: this diagnostic build boots with sdcardfs disabled. It does not fix Android/data; it keeps SDCardFS disabled as in the previous stability baseline. VSMT remains software-only and is not hardware SMT.
 
             No fstab, vold, userdata, F2FS superblock, permissions or SELinux labels are modified. No userdata reformat is performed. Keep a known-good boot image and recovery path.
           files: |
