@@ -98,14 +98,18 @@ helper = r"""
  */
 static bool sched_vsmt_preferred_cpu(struct task_struct *p, int cpu)
 {
-	int ratio, lane_count, preferred_cpu;
+	int mode, ratio, lane_count, preferred_cpu;
 
-	if (!READ_ONCE(sysctl_sched_vsmt_enable))
+	mode = READ_ONCE(sysctl_sched_vsmt_enable);
+	if (!mode)
 		return false;
 
 	ratio = clamp(READ_ONCE(sysctl_sched_vsmt_ratio), 2, 128);
 	lane_count = max_t(int, 1, min_t(int, 65535, nr_cpu_ids * ratio));
-	if (mode >= 2)\n\t\tpreferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;\n\telse\n\t\tpreferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;
+	if (mode == 2)
+		preferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;
+	else
+		preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;
 
 	return preferred_cpu == cpu;
 }
@@ -237,7 +241,7 @@ entries = """#ifdef CONFIG_SMP
 		.mode		= 0644,
 		.proc_handler	= proc_dointvec_minmax,
 		.extra1		= &zero,
-		.extra2		= &one,
+		.extra2		= &max_sched_vsmt_enable,
 	},
 	{
 		.procname	= "sched_vsmt_ratio",
