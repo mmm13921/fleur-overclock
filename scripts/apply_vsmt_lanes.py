@@ -121,7 +121,8 @@ static bool sched_vsmt_preferred_cpu(struct task_struct *p, int cpu)
 static bool sched_vsmt_entity_before(struct sched_entity *a,
 				     struct sched_entity *b)
 {
-	if (!entity_is_task(a) || !entity_is_task(b))
+	if (!READ_ONCE(sysctl_sched_vcore_enable) ||
+	    !entity_is_task(a) || !entity_is_task(b))
 		return false;
 
 	return task_of(a)->sched_vsmt_lane < task_of(b)->sched_vsmt_lane;
@@ -496,7 +497,7 @@ lines = [
     "vsmt_lane_count=nr_cpu_ids * ratio; 1024 lanes at ratio 128 on MT6781",
     "vsmt_task_identity=stable u16 lane assigned at fork",
     "vsmt_dynamic_ratio=existing lane IDs normalized against current ratio",
-    "vsmt_eevdf=vruntime primary key; lane deterministic tie-break on equal vruntime",
+    "vsmt_eevdf=mode0 stock comparator; modes1-2 vruntime primary and lane tie-break",
     "vsmt_cpu_placement=FAIR wakeup idle/active CPU tie-break only",
     "vsmt_sched_domains=mode0 stock domains; modes1-2 add physical-pair domain0 and full-system domain2",
     "vsmt_load_balance=mode0 stock; mode1 standard domain2; mode2 lane-aware domain2 detach with normal fallback",
