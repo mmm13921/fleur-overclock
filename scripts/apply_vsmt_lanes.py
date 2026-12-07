@@ -477,11 +477,11 @@ checks = {
     "vcore_mode0_domain2_disabled": "return cpumask_of(cpu);" in read("arch/arm64/kernel/topology.c"),
     "vcore_domain_rebuild_handler": "rebuild_sched_domains();" in read("kernel/sysctl.c"),
     "vcore_stock_die_domain_restored": "{ cpu_cpu_mask, SD_INIT_NAME(DIE) }" in read("kernel/sched/topology.c"),\n    "stock_mc_die_precede_vsmt": read("kernel/sched/topology.c").find("SD_INIT_NAME(MC)") < read("kernel/sched/topology.c").find("SD_INIT_NAME(DIE)") < read("kernel/sched/topology.c").find("SD_INIT_NAME(VSMT_PAIR)") < read("kernel/sched/topology.c").find("SD_INIT_NAME(VSMT)"),
-    "vcore_pair_dynamic_flags": "cpu_vsmttopology_flags" in read("kernel/sched/topology.c"),
+    "vcore_pair_dynamic_flags": "cpu_vsmttopology_flags" in read("kernel/sched/topology.c"),\n    "vcore_pair_flag_callback": "return READ_ONCE(sysctl_sched_vcore_enable) ? SD_VSMT_PAIR : 0;" in read("kernel/sched/topology.c"),
     "vsmt_domain2_uses_full_mask": "{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) }" in read("kernel/sched/topology.c"),
     "vsmt_domain2_topology": "cpu_vsmtdomain_flags" in read("kernel/sched/topology.c"),
     "vsmt_domain2_name": "SD_INIT_NAME(VSMT)" in read("kernel/sched/topology.c"),
-    "vsmt_topology_macro_continuation": " SD_SHARE_POWERDOMAIN | \\\n" in read("kernel/sched/topology.c"),
+    "vsmt_topology_macro_continuation": " SD_SHARE_POWERDOMAIN | SD_VSMT_PAIR | \\\n" in read("kernel/sched/topology.c"),
     "vsmt_lane_aware_lb_helper": "sched_vsmt_preferred_group" in read("kernel/sched/fair.c"),
     "vsmt_lane_aware_detach": "sched_vsmt_preferred_group(candidate, env)" in read("kernel/sched/fair.c"),
 }
