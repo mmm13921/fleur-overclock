@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/meys-v8.0-bpf
+      - fix/sugov-ext-linkage
     paths:
       - 'scripts/apply_vsmt_lanes.py'
       - 'scripts/apply_android_bpf.py'
@@ -105,7 +106,7 @@ jobs:
           retention-days: 30
 
       - name: Publish MEYS V8.0 as the latest release
-        if: success()
+        if: success() && github.ref == 'refs/heads/feature/meys-v8.0-bpf'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
