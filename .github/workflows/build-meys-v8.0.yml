@@ -1,5 +1,5 @@
 name: MEYS V8.1
-# Isolated SUGOV_EXT linkage validation branch.
+# MEYS V8.1: LLVM 23.1.7; schedutil remains the default governor.
 run-name: MEYS V8.1
 
 on:
