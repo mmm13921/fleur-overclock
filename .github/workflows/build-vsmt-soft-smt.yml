@@ -1,4 +1,5 @@
 name: MEYS V7.9 VSMT Domain2
+# Rebuild after VSMT domain-pruning correction.
 run-name: MEYS V7.9 VSMT Domain2 (${{ github.event_name }})
 
 on:
