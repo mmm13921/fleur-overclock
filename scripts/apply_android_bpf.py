@@ -88,18 +88,17 @@ if "# CONFIG_BPFILTER is not set" not in lines:
     raise SystemExit("BPFILTER must remain disabled; Android uses bpfloader, not bpfilter.")
 
 # Android 4.19 ARM64 requires JIT-only eBPF execution for its base config.
-# BPFILTER stays disabled; Android uses bpfloader rather than bpfilter.
 
 audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text(
     "result=PASS\n"
     "kernel_bpf_sources=present (4.19 native implementation; no foreign BPF core backport)\n"
     "android_loader=CONFIG_BPF_SYSCALL=y; CONFIG_CGROUP_BPF=y\n"
-    "jit=arm64 eBPF JIT enabled and default-on; interpreter fallback retained\n"
+    "jit=arm64 eBPF JIT enabled and JIT-only per Android 4.19 ARM64 requirements\n"
     "network_accounting=CONFIG_NETFILTER_XT_MATCH_BPF=y; CONFIG_INET_UDP_DIAG=y; CONFIG_NET_CLS_BPF=y; CONFIG_NET_CLS_ACT=y\n"
     "tracing=CONFIG_PERF_EVENTS=y; CONFIG_KPROBE_EVENTS=y; CONFIG_BPF_EVENTS=y\n"
     "stream_parser=CONFIG_BPF_STREAM_PARSER=y\n"
-    "security=CONFIG_BPF_UNPRIV_DEFAULT_OFF=y\n"
+    "security=CONFIG_BPF_UNPRIV_DEFAULT_OFF=y; BPFILTER disabled\n"
     "limitations=no BPF CO-RE/BTF promise; no Android userspace bpfloader or SELinux policy included\n"
     + "\n".join(required) + "\n"
 )
