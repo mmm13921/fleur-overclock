@@ -224,8 +224,7 @@ s = replace_once(
     "static int max_sched_granularity_ns = NSEC_PER_SEC;\t/* 1 second */\n",
     "static int max_sched_granularity_ns = NSEC_PER_SEC;\t/* 1 second */\n"
     "static int min_sched_vsmt_ratio = 2;\n"
-    "static int max_sched_vsmt_ratio = 128;\n"
-    "static int max_sched_vcore_enable = 2;\n",
+    "static int max_sched_vsmt_ratio = 128;\n",
     "VSMT ratio bounds",
 )
 s = replace_once(
