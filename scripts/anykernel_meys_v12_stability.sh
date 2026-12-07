@@ -1,7 +1,7 @@
 #!/sbin/sh
-# AnyKernel3 installer for the isolated Fleux V12 stability test.
+# AnyKernel3 installer for the MEYS V7.7 VSMT experimental build.
 properties() { '
-kernel.string=HMP-BUILD
+kernel.string=MEYS-V7.7-VSMT
 do.devicecheck=1
 do.modules=0
 do.systemless=1
@@ -17,10 +17,12 @@ RAMDISK_COMPRESSION=auto;
 PATCH_VBMETA_FLAG=auto;
 . tools/ak3-core.sh;
 ui_print " ";
-ui_print "HMP-BUILD";
+ui_print "MEYS-V7.7-VSMT";
 ui_print "Target: Redmi Note 11S 4G / POCO M4 Pro 4G / MT6781";
-ui_print "Kernel: HMP-BUILD";
-ui_print "Keeps CONFIGFS_FS enabled; CONFIG_SDCARD_FS disabled";
+ui_print "Kernel: MEYS-V7.7-VSMT";
+ui_print "VSMT software lanes: experimental / opt-in";
+ui_print "No synthetic CPUs or hardware SMT";
+ui_print "CONFIG_SDCARD_FS disabled";
 ui_print "Keeps FUSE passthrough and F2FS support";
 ui_print "Experimental: preserve a known-good boot image";
 ui_print " ";
