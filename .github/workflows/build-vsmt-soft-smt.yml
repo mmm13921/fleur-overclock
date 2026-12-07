@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: meys-vsmt-soft-smt-${{ github.ref }}
@@ -94,3 +94,12 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish MEYS V7.8 GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release create meys-v7.8 artifacts/MEYS-V7.8-AnyKernel3.zip artifacts/MEYS-V7.8-AnyKernel3.zip.sha256 \
+            --title "MEYS V7.8" \
+            --notes "changelog: software VSMT lanes; sched_vsmt_enable modes 0/1/2; software SMT2 lane pairing."
