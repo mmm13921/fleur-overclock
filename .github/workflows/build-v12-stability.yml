@@ -25,11 +25,11 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: meys-v12-stability-${{ github.ref }}
+  group: meys-v7.7-vsmt-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build-and-package:
-    name: Build Fleux V12 stability isolation kernel
+    name: Build MEYS V7.7 VSMT experimental kernel
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -65,7 +65,7 @@ jobs:
           echo "TOOLCHAIN_DIR=$RUNNER_TEMP/clang-r563880c" >> "$GITHUB_ENV"
       - name: Build Fleux V12 with sdcardfs disabled
         run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
-      - name: Package AnyKernel3 test ZIP
+      - name: Package MEYS V7.7 VSMT AnyKernel3 ZIP
         env:
           AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
         run: |
@@ -80,7 +80,7 @@ jobs:
           cp scripts/anykernel_meys_v12_stability.sh "$AK_DIR/anykernel.sh"
           cp README.md docs/v12-stability-no-sdcardfs-test.md "$AK_DIR/"
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt "$AK_DIR/"
-          cp artifacts/hmp-storage-projectid-source.patch artifacts/storage-projectid-audit.txt "$AK_DIR/"
+          cp artifacts/hmp-hybrid-source.patch artifacts/storage-projectid-audit.txt "$AK_DIR/"
           cp artifacts/projectid-compatibility-audit.txt artifacts/scheduler-modes-audit.txt "$AK_DIR/"
           cp artifacts/official-4.19.191-fs-mount-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt "$AK_DIR/"
           cp artifacts/modem-pm-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
@@ -90,14 +90,14 @@ jobs:
             zip -r9 "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-VSMT-AnyKernel3.zip" \
               META-INF tools LICENSE README.md v12-stability-no-sdcardfs-test.md \
               anykernel.sh Image.gz-dtb kernel.config build-manifest.txt \
-              hmp-storage-projectid-source.patch storage-projectid-audit.txt \
+              hmp-hybrid-source.patch storage-projectid-audit.txt \
               projectid-compatibility-audit.txt scheduler-modes-audit.txt \
               official-4.19.191-fs-mount-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt \
-              modem-pm-audit.txt fuse-passthrough-cache-audit.txt eevdf-layer1-audit.txt eevdf-audit.txt
+              modem-pm-audit.txt fuse-passthrough-cache-audit.txt eevdf-layer1-audit.txt eevdf-audit.txt vsmt-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-VSMT-AnyKernel3.zip"
-          sha256sum "$GITHUB_WORKSPACE/artifacts/Meys-V12-Stability-NoSDCardFS-AnyKernel3.zip" | tee artifacts/MEYS-V12-STABILITY-SHA256.txt
-      - name: Publish experimental V12 prerelease
+          sha256sum "$GITHUB_WORKSPACE/artifacts/MEYS-V7.7-VSMT-AnyKernel3.zip" | tee artifacts/MEYS-V7.7-VSMT-SHA256.txt
+      - name: Publish MEYS V7.7 VSMT prerelease
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
@@ -110,17 +110,17 @@ jobs:
           body: |
             Experimental MEYS V7.7 build based on Fleux V12 / Linux 4.19.325 for Redmi Note 11S 4G / fleur / MT6781.
 
-            Keeps CONFIG_CONFIGFS_FS enabled and explicitly disables CONFIG_SDCARD_FS to isolate the lock-screen freeze observed in the prior test. The pinned V12 source and existing FUSE passthrough, F2FS, Project ID, EEVDF, scheduler and modem layers are retained.
+            Keeps CONFIG_CONFIGFS_FS enabled and CONFIG_SDCARD_FS disabled. Retains the Fleux V12 source and established FUSE, F2FS, Project ID, EEVDF, WALT, HMP, capacity, GPU, scheduler and modem layers. VSMT here is experimental software-lane identity and wakeup placement only; it is not hardware SMT or a full lane-aware EEVDF scheduler.
 
-            Expected device result: this diagnostic build boots with sdcardfs disabled. It does not fix Android/data; it keeps SDCardFS disabled as in the previous stability baseline. VSMT remains software-only and is not hardware SMT.
+            Device boot and runtime validation remain required. Do not treat the current VSMT layer as full lane-aware EEVDF.
 
             No fstab, vold, userdata, F2FS superblock, permissions or SELinux labels are modified. No userdata reformat is performed. Keep a known-good boot image and recovery path.
           files: |
-            artifacts/Meys-V12-Stability-NoSDCardFS-AnyKernel3.zip
+            artifacts/MEYS-V7.7-VSMT-AnyKernel3.zip
             artifacts/Image.gz-dtb
             artifacts/kernel.config
             artifacts/build-manifest.txt
-            artifacts/hmp-storage-projectid-source.patch
+            artifacts/hmp-hybrid-source.patch
             artifacts/storage-projectid-audit.txt
             artifacts/projectid-compatibility-audit.txt
             artifacts/scheduler-modes-audit.txt
@@ -131,11 +131,12 @@ jobs:
             artifacts/fuse-passthrough-cache-audit.txt
             artifacts/eevdf-layer1-audit.txt
             artifacts/eevdf-audit.txt
-            artifacts/MEYS-V12-STABILITY-SHA256.txt
+            artifacts/vsmt-audit.txt
+            artifacts/MEYS-V7.7-VSMT-SHA256.txt
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: meys-v12-stability-no-sdcardfs-mt6781
+          name: meys-v7.7-vsmt-mt6781
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
