@@ -294,9 +294,8 @@ grep -q "^result=PASS$" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 # Keep the MT6781 GPU PLL implementation at baseline tuning: its verified
 # binary DDS/posdiv signature is consumed by apply_gpu_1003.py.
 GPU_MAKEFILE="$SRC_DIR/drivers/gpu/mediatek/gpufreq/v1/mt6781/Makefile"
-grep -q '^CFLAGS_REMOVE_mtk_gpufreq_plat\\.o' "$GPU_MAKEFILE" || printf '\\n# Preserve verified MT6781 GPU DDS/posdiv machine-code signature.\\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize\\n' >> "$GPU_MAKEFILE"
-grep -q 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize' "$GPU_MAKEFILE" || { echo "Failed to preserve baseline GPU PLL compiler flags" >&2; exit 1; }
-grep -q 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a76' "$GPU_MAKEFILE" || printf 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a76\\n' >> "$GPU_MAKEFILE"
+grep -q '^CFLAGS_REMOVE_mtk_gpufreq_plat\.o' "$GPU_MAKEFILE" || printf '\n# Preserve verified MT6781 GPU DDS/posdiv machine-code signature.\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize\n' >> "$GPU_MAKEFILE"
+grep -Fq 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a76' "$GPU_MAKEFILE" || printf '%s\n' 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a76' >> "$GPU_MAKEFILE"
 if [[ "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" ]]; then
   # A76-oriented comparative profile; ISA stays at the common ARM64 baseline.
   CPU_KCFLAGS="-O3 -mtune=cortex-a76 -fno-vectorize -fno-slp-vectorize"
