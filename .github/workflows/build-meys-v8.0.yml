@@ -108,7 +108,7 @@ jobs:
           retention-days: 30
 
       - name: Publish MEYS V8.1 as the latest release
-        if: success() && github.ref == 'refs/heads/feature/meys-v8.1-bpf'
+        if: false # Hold release until MEYS V8.1 passes device validation
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
