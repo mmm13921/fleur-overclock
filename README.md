@@ -2,39 +2,36 @@
 
 Custom Fleux-based kernel project for MediaTek MT6781 / Helio G96.
 
-## Latest experimental track — MEYS V8.0 / Android BPF
-
-- BPF implementation archive: [BPF/](BPF/README.md)
-- Successful BPF kernel build: [run 47862582480](https://github.com/mmm13921/fleur-overclock/actions/runs/47862582480)
-- BPF source commit: `67e2b37ae73fb5ead84d37d1899e92124d22c2c8`
-- V8.0 build branch: `feature/meys-v8.0-bpf`
-- V8.0 workflow: [build-meys-v8.0.yml](.github/workflows/build-meys-v8.0.yml)
-- V8.0 is a fresh compile based on the successful BPF-enabled V7.9 commit. Build/boot/runtime evidence must be tracked separately.
-
-The BPF kernel integration enables and audits supported Linux 4.19 BPF features. Android userspace components (bpfloader, ELF objects, bpffs setup and SELinux policy) remain ROM-side and require runtime validation.
-
-## Project knowledge
+## Project documentation
 
 - [Current project state](knowledge/current-state.md)
 - [Knowledge index](knowledge/README.md)
 - [Build baselines](knowledge/build-baselines.md)
 - [Build history](knowledge/history.md)
 - [Mandatory preflight](knowledge/preflight.md)
+- [Complete repository directory map](REPOSITORY-MAP.md)
 - [Documentation index](docs/README.md)
-- [Virtual-core design, patch snapshot and validation](virtual-core/README.md)
-- [VSMT software scheduler design and validation](VSMT/README.md)
-- [Patch archive](patches/README.md)
 - [Persistent debug archive](debug/README.md)
+- [Virtual Core experiment](virtual-core/README.md)
+- [VSMT software scheduler design](VSMT/README.md)
+- [Android BPF integration archive](BPF/README.md)
+- [EEVDF 6.18 research archive](eevdf-6.18/README.md)
+- [Patch archive](patches/README.md)
+- [RAM overclock research](RAM-OC/README.md)
 
-## Project rules
+## Evidence and change policy
 
 - Every kernel patch/change must be committed and followed by an experimental GitHub Actions build.
-- Keep source audit, compile, packaging, artifact upload, device boot and runtime validation as separate evidence levels.
+- Keep source audit, patch application, compile, AnyKernel3 packaging, artifact upload, device boot and runtime validation as separate evidence levels.
 - Preserve rollback points; never promote an experimental build without explicit user confirmation.
-- Preserve existing filesystem, Project ID, FUSE, modem, scheduler, WALT/HMP/EEVDF and GPU layers unless requested.
-- Current source reference: Fleux. **Based on Fleux** — https://github.com/daliboss/Fleux.
+- Preserve existing filesystem, Project ID, FUSE, modem, scheduler, WALT/HMP/EEVDF, GPU, thermal and voltage layers unless requested.
+- A README, patch archive or successful CI run is not proof that a feature is active or device-validated.
+- Historical records and raw debug logs are retained as evidence; update their index/status notes without rewriting original log contents.
+- VSMT is currently a design/specification archive only. It is not hardware SMT and no VSMT kernel implementation/build/runtime success is claimed.
 
-## Device
+## Device and source
 
 - Redmi Note 11S 4G / `fleur`; MediaTek MT6781 / Helio G96.
+- Physical topology: CPU0–5 Cortex-A55 LITTLE; CPU6–7 Cortex-A76 BIG.
 - HyperOS 1 / Android 13; Linux 4.19.325 kernel family.
+- Current source reference: Fleux. **Based on Fleux** — https://github.com/daliboss/Fleux.
