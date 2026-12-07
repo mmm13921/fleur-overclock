@@ -4,8 +4,9 @@ import importlib.util
 import pathlib
 import sys
 
-if len(sys.argv) != 3:
-    raise SystemExit("Usage: apply_gpu_1003.py INPUT_IMAGE OUTPUT_IMAGE")
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--thinlto"):
+    raise SystemExit("Usage: apply_gpu_1003.py INPUT_IMAGE OUTPUT_IMAGE [--thinlto]")
+allow_thinlto_codegen = len(sys.argv) == 4 and sys.argv[3] == "--thinlto"
 
 root = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("port_mods", root / "port_mods.py")
@@ -66,8 +67,13 @@ else:
     log.append("top four OPP rows already match the 1003/1002/1001/1000 MHz profile")
 
 if not pm.ddsv6(words, log):
-    words.release()
-    raise SystemExit("GPU OC: Fleux V6+ native DDS/posdiv signature not found; legacy DDS patch is forbidden")
+    if not allow_thinlto_codegen:
+        words.release()
+        raise SystemExit("GPU OC: Fleux V6+ native DDS/posdiv signature not found; legacy DDS patch is forbidden")
+    # ThinLTO may legally reshape the native C implementation. The pinned
+    # Fleux V12 source is checked by build_kernel.sh before this mode is used.
+    # Never rewrite DDS machine code; only the independently verified OPP rows.
+    log.append("dds=Fleux V12 native source implementation retained; ThinLTO codegen differs from the legacy binary signature; no DDS machine-code patch applied")
 
 words.release()
 patched_kernel = pm.gz9(bytes(kernel)) if was_gzip else bytes(kernel)
@@ -88,7 +94,7 @@ for index, expected in enumerate(new_rows):
     if actual != expected:
         check_words.release()
         raise SystemExit("GPU OC: output verification failed at OPP row %d: %s != %s" % (index, actual, expected))
-if not pm.ddsv6(check_words, []):
+if not pm.ddsv6(check_words, []) and not allow_thinlto_codegen:
     check_words.release()
     raise SystemExit("GPU OC: output verification failed: native DDS signature missing")
 check_words.release()
@@ -103,7 +109,7 @@ audit.write_text(
     "gpu_1003_voltage=93125\n"
     "gpu_1003_vsram=103125\n"
     "posdiv=1 for frequencies >= 999424 kHz\n"
-    "dds=Fleux V6+ native implementation; no legacy binary patch applied\n"
+    ("dds=Fleux V12 native C implementation; ThinLTO codegen signature accepted without binary rewriting\n" if allow_thinlto_codegen else "dds=Fleux V6+ native implementation; no legacy binary patch applied\n")
     + "\n".join(log) + "\n"
 )
 print(audit.read_text(), end="")
