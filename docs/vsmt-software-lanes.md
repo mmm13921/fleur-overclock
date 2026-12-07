@@ -1,26 +1,27 @@
-# MEYS V7.8 — Software VSMT lanes
+# MEYS V7.9 — Software VSMT lanes
 
-## V7.8 scope
+## Scope
 
-This feature is a software scheduling policy for the MT6781's existing eight CPUs. It is not hardware SMT, does not create execution units, and does not expose additional Linux CPUs.
+V7.9 extends the V7.8 software-lane policy into the real Linux 4.19 scheduler-domain hierarchy and FAIR load-balancing path. It does not create hardware SMT or extra execution resources.
 
 ## Runtime controls
 
-- `/proc/sys/kernel/sched_vsmt_enable`: 0 = off (default); 1 = basic software lane placement; 2 = software SMT2 mode, grouping lane identities in pairs per physical CPU for FAIR wakeup placement. This is a scheduler abstraction, not concurrent execution.
-- `/proc/sys/kernel/sched_vsmt_ratio`: defaults to 2; accepted range 2–128. At ratio 2, each physical CPU is assigned two software lane identities (two virtual scheduling contexts), but both contexts still share that CPU's single physical runqueue and execution unit. The logical lane namespace is bounded by `nr_cpu_ids * ratio`.
+- `/proc/sys/kernel/sched_vsmt_enable`: 0 = off (default); 1 = basic software lane placement; 2 = paired software-lane placement with Domain2 lane-aware balancing.
+- `/proc/sys/kernel/sched_vsmt_ratio`: default 2; accepted range 2–128.
+- Ratio 2 maps each pair of lane IDs to one physical CPU for preference calculations. All execution remains on the eight physical CPUs.
 
-At ratio 2, each physical CPU has two software lane identities. Set `sched_vsmt_enable` to 2 to select the SMT2-style paired-lane placement policy. The policy is opt-in; default is 0. Existing identities are normalized against the current ratio at placement time, so changing the ratio does not require walking or rewriting every task.
+## Scheduler and load balancing
 
-## Scheduler integration
+- FAIR wakeup placement retains the V7.8 lane tie-break behavior.
+- EEVDF keeps vruntime as its primary key; lane identity only breaks exact vruntime ties.
+- The scheduler topology has three levels: domain0 physical CPU pairs, domain1 firmware capacity cluster, and domain2 full-system VSMT balancing.
+- In mode 2, Domain2's FAIR detach path prefers tasks whose lane maps into the destination physical cluster. The scan is bounded; normal task detachment remains the fallback.
+- Affinity, task state, cache-hot protection, throttling, HMP/EAS, capacity, WALT accounting and physical runqueues remain authoritative.
 
-- FAIR wakeup placement uses lane preference only when candidates are otherwise equivalent: idle-state exit latency remains the first criterion, and active CPUs are compared by load before the lane tie-break.
-- EEVDF retains virtual runtime as its primary ordering key. Lane identity is only a deterministic final tie-break for equal virtual runtimes.
-- The task's lane identity follows it through ordinary migration. Existing affinity masks, EAS/HMP, capacity, utilization, per-CPU runqueues, cgroup hierarchy, and EEVDF weights remain authoritative.
+## Limits
 
-## Deliberate non-goals
-
-There are no independent hardware threads, per-lane physical runqueues, independent execution capacity, or lane-specific CPU utilization. The two virtual lanes cannot execute two tasks simultaneously on one physical core; they influence placement tie-breaks and EEVDF ordering only. Creating separate independent EEVDF runqueues would not create parallel execution resources on MT6781 and would risk breaking Linux's per-CPU runqueue, group scheduling, and fairness invariants. This implementation therefore uses shared physical runqueues and bounded software tie-breaks.
+Software lanes are scheduling tags. They cannot run two tasks simultaneously on one physical core and are not reported as Linux logical CPUs. Domain0's pair groups contain two independent physical CPUs; they do not represent hardware SMT siblings.
 
 ## Validation
 
-The build emits `vsmt-audit.txt`. A PASS confirms that the source hooks and sysctls were applied; it does not replace compiler validation, device boot testing, or runtime scheduler benchmarking.
+The build emits `vsmt-audit.txt` with source-integration checks. Device validation must separately confirm that domain0/domain1/domain2 appear with the expected CPU spans and that mode 2 changes task migration preference without breaking normal fallback balancing.
