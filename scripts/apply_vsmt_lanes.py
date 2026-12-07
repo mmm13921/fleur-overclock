@@ -32,7 +32,7 @@ s = replace_once(
     s,
     "extern unsigned int sysctl_sched_sync_hint_enable;\n",
     "extern unsigned int sysctl_sched_sync_hint_enable;\n"
-    "extern int sysctl_sched_vsmt_enable;\n"
+    "extern int sysctl_sched_vsmt_enable = 1;\n"
     "extern int sysctl_sched_vsmt_ratio;\n",
     "VSMT scheduler declarations",
 )
@@ -261,7 +261,7 @@ checks = {
     "fair_idle_placement": "sched_vsmt_preferred_cpu(p, i)" in read("kernel/sched/fair.c"),
     "eevdf_lane_ordering": "return sched_vsmt_entity_before(a, b);" in read("kernel/sched/fair.c"),
     "eevdf_picker_uses_lane_order": "entity_before(curr, best)" in read("kernel/sched/fair.c"),
-    "enable_sysctl": '"sched_vsmt_enable"' in read("kernel/sysctl.c"),
+    "enable_sysctl": '"sched_vsmt_enable"' in read("kernel/sysctl.c"),\n    "enable_default_on": "int sysctl_sched_vsmt_enable = 1;" in read("kernel/sched/fair.c"),
     "ratio_sysctl": '"sched_vsmt_ratio"' in read("kernel/sysctl.c"),
     "ratio_bounds": "max_sched_vsmt_ratio = 128" in read("kernel/sysctl.c"),
 }
@@ -270,7 +270,7 @@ if not all(checks.values()):
 
 lines = [
     "vsmt_model=software virtual lanes; not hardware SMT",
-    "vsmt_enable_default=0 (CPU placement opt-in)",
+    "vsmt_enable_default=1 (software lane policy enabled; runtime opt-out)",\n    "vsmt_ratio2_mode=two software lanes per physical CPU; shared physical runqueue; no simultaneous execution",
     "vsmt_ratio_default=2",
     "vsmt_ratio_range=2..128",
     "vsmt_lane_count=nr_cpu_ids * ratio; 1024 lanes at ratio 128 on MT6781",
