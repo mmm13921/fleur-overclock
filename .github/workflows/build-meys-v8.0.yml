@@ -39,25 +39,6 @@ jobs:
       - name: Checkout MEYS V8.0 source
         uses: actions/checkout@v4
 
-      - name: Publish BPF-enabled MEYS V7.9 release from verified run
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          BPF_COMMIT: 67e2b37ae73fb5ead84d37d1899e92124d22c2c8
-        run: |
-          set -Eeuo pipefail
-          mkdir -p "$RUNNER_TEMP/meys-v7.9-release"
-          gh run download 47862582480 --repo "$REPO" --name MEYS-V7.9 --dir "$RUNNER_TEMP/meys-v7.9-release"
-          ZIP_PATH="$(find "$RUNNER_TEMP/meys-v7.9-release" -type f -name 'MEYS-V7.9-AnyKernel3.zip' -print -quit)"
-          SHA_PATH="$(find "$RUNNER_TEMP/meys-v7.9-release" -type f -name 'MEYS-V7.9-AnyKernel3.zip.sha256' -print -quit)"
-          test -s "$ZIP_PATH"
-          test -s "$SHA_PATH"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "${BPF_COMMIT}:refs/tags/meys-v7.9" --force
-          gh release upload meys-v7.9 "$ZIP_PATH" "$SHA_PATH" --repo "$REPO" --clobber
-          gh release edit meys-v7.9 --repo "$REPO" --title "MEYS V7.9" --notes "changelog: bugfix"
-
       - name: Install build dependencies
         run: |
           set -Eeuo pipefail
@@ -119,3 +100,26 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish MEYS V8.0 as the latest release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG_NAME: meys-v8.0
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/meys-v8.0-release"
+          gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name MEYS-V8.0 --dir "$RUNNER_TEMP/meys-v8.0-release"
+          ZIP_PATH="$(find "$RUNNER_TEMP/meys-v8.0-release" -type f -name 'MEYS-V8.0-AnyKernel3.zip' -print -quit)"
+          SHA_PATH="$(find "$RUNNER_TEMP/meys-v8.0-release" -type f -name 'MEYS-V8.0-AnyKernel3.zip.sha256' -print -quit)"
+          test -s "$ZIP_PATH"
+          test -s "$SHA_PATH"
+          git tag -f "$TAG_NAME" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG_NAME" --force
+          if gh release view "$TAG_NAME" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --repo "$REPO" --clobber
+            gh release edit "$TAG_NAME" --repo "$REPO" --title "MEYS V8.0" --notes "changelog: BPF integration" --latest
+          else
+            gh release create "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --repo "$REPO" --title "MEYS V8.0" --notes "changelog: BPF integration" --latest
+          fi
