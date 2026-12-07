@@ -277,16 +277,16 @@ entries = """#ifdef CONFIG_SMP
 s = replace_once(s, needle, entries, "VSMT sysctl entries")
 write(p, s)
 
-# Add a real third sched_domain level for VSMT. The lowest level groups
-# pairs of physical CPUs for local balancing, the existing MC level keeps
-# LITTLE/BIG cluster boundaries, and the top VSMT level spans the full system.
+# Preserve the stock MC and DIE sched_domain levels first. VSMT pair and
+# full-system levels are appended above them only in modes 1 and 2.
 p = "include/linux/sched/topology.h"
 s = read(p)
 s = replace_once(
     s,
     "#define SD_NUMA\t\t\t0x4000\t/* cross-node balancing */\n",
     "#define SD_NUMA\t\t\t0x4000\t/* cross-node balancing */\n"
-    "#define SD_VSMT\t\t0x8000\t/* MEYS software-lane domain */\n"
+    "#define SD_VSMT\t\t0x8000\t/* MEYS full VSMT balancing domain */\n"
+    "#define SD_VSMT_PAIR\t0x10000\t/* MEYS local physical-pair domain */\n"
     "extern const struct cpumask *cpu_vsmttopology_mask(int cpu);\n"
     "extern const struct cpumask *cpu_vsmtdomain_mask(int cpu);\n"
     "extern int sysctl_sched_vcore_enable;\n",
