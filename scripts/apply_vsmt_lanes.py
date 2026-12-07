@@ -258,6 +258,160 @@ entries = """#ifdef CONFIG_SMP
 s = replace_once(s, needle, entries, "VSMT sysctl entries")
 write(p, s)
 
+# Add a real third sched_domain level for VSMT. The lowest level groups
+# pairs of physical CPUs for local balancing, the existing MC level keeps
+# LITTLE/BIG cluster boundaries, and the top VSMT level spans the full system.
+p = "include/linux/sched/topology.h"
+s = read(p)
+s = replace_once(
+    s,
+    "#define SD_NUMA\\t\\t\\t0x4000\\t/* cross-node balancing */\\n",
+    "#define SD_NUMA\\t\\t\\t0x4000\\t/* cross-node balancing */\\n"
+    "#define SD_VSMT\\t\\t0x8000\\t/* MEYS software-lane domain */\\n"
+    "extern const struct cpumask *cpu_vsmttopology_mask(int cpu);\\n",
+    "VSMT domain flag and topology declaration",
+)
+write(p, s)
+
+p = "arch/arm64/kernel/topology.c"
+s = read(p)
+s = replace_once(
+    s,
+    "const struct cpumask *cpu_coregroup_mask(int cpu)\\n{",
+    "/*\\n"
+    " * MEYS local balancing groups: adjacent physical CPUs of the same\\n"
+    " * firmware package. These are ordinary independent CPUs, not SMT\\n"
+    " * siblings; the mask only adds a pairwise scheduler balancing level.\\n"
+    " */\\n"
+    "static DEFINE_PER_CPU(cpumask_t, cpu_vsmttopology_masks);\\n"
+    "const struct cpumask *cpu_vsmttopology_mask(int cpu)\\n"
+    "{\\n"
+    "\tcpumask_t *mask = &per_cpu(cpu_vsmttopology_masks, cpu);\\n"
+    "\tint first = cpu & ~1;\\n"
+    "\tint sibling = first + 1;\\n"
+    "\n"
+    "\tcpumask_clear(mask);\\n"
+    "\tcpumask_set_cpu(first, mask);\\n"
+    "\tif (sibling < nr_cpu_ids && cpu_possible(sibling) &&\\n"
+    "\t    cpu_topology[first].package_id == cpu_topology[sibling].package_id)\\n"
+    "\t\tcpumask_set_cpu(sibling, mask);\\n"
+    "\n"
+    "\treturn mask;\\n"
+    "}\\n"
+    "\n"
+    "const struct cpumask *cpu_coregroup_mask(int cpu)\\n{",
+    "VSMT physical-pair topology mask",
+)
+write(p, s)
+
+p = "kernel/sched/topology.c"
+s = read(p)
+s = replace_once(
+    s,
+    " SD_SHARE_POWERDOMAIN)\\n",
+    " SD_SHARE_POWERDOMAIN |\\n"
+    "\t SD_VSMT)\\n",
+    "VSMT topology flag allow-list",
+)
+s = replace_once(
+    s,
+    "/*\\n * Topology list, bottom-up.\\n */\\n"
+    "static struct sched_domain_topology_level default_topology[] = {\\n",
+    "/*\\n"
+    " * VSMT is a real top-level balancing domain. With CONFIG_SCHED_SMT\\n"
+    " * disabled on MT6781, the order is: physical pairs, capacity cluster,\\n"
+    " * then the full-system VSMT domain (domain2).\\n"
+    " */\\n"
+    "static int cpu_vsmtdomain_flags(void)\\n"
+    "{\\n"
+    "\treturn SD_VSMT;\\n"
+    "}\\n"
+    "\n"
+    "/*\\n * Topology list, bottom-up.\\n */\\n"
+    "static struct sched_domain_topology_level default_topology[] = {\\n",
+    "VSMT domain topology callback",
+)
+s = replace_once(
+    s,
+    "#ifdef CONFIG_SCHED_MC\\n"
+    "\t{ cpu_coregroup_mask, cpu_core_flags, SD_INIT_NAME(MC) },\\n"
+    "#endif\\n"
+    "\t{ cpu_cpu_mask, SD_INIT_NAME(DIE) },",
+    "\t{ cpu_vsmttopology_mask, SD_INIT_NAME(VSMT_PAIR) },\\n"
+    "#ifdef CONFIG_SCHED_MC\\n"
+    "\t{ cpu_coregroup_mask, cpu_core_flags, SD_INIT_NAME(MC) },\\n"
+    "#endif\\n"
+    "\t{ cpu_cpu_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) },",
+    "VSMT three-level sched_domain topology",
+)
+write(p, s)
+
+p = "kernel/sched/fair.c"
+s = read(p)
+vsmt_lb_helper = r"""
+/*
+ * In the VSMT top domain, prefer detaching FAIR tasks whose software lane
+ * maps into the destination physical cluster. This is only a selection
+ * preference: cpus_allowed, cache-hot checks, task state and physical CPU
+ * capacity remain authoritative. If no preferred task is found, the normal
+ * detach order is used.
+ */
+static bool sched_vsmt_preferred_group(struct task_struct *p,
+                                      struct lb_env *env)
+{
+	int ratio, lane_count, preferred_cpu;
+
+	if (!(env->sd->flags & SD_VSMT) ||
+	    READ_ONCE(sysctl_sched_vsmt_enable) != 2)
+		return false;
+
+	ratio = clamp(READ_ONCE(sysctl_sched_vsmt_ratio), 2, 128);
+	lane_count = max_t(int, 1, min_t(int, 65535, nr_cpu_ids * ratio));
+	preferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;
+
+	return cpumask_test_cpu(preferred_cpu, env->dst_grpmask);
+}
+
+"""
+s = replace_once(
+    s,
+    "static int detach_tasks(struct lb_env *env)\\n{",
+    vsmt_lb_helper + "static int detach_tasks(struct lb_env *env)\\n{",
+    "VSMT lane-aware load-balance helper",
+)
+s = replace_once(
+    s,
+    "\tstruct task_struct *p;\\n"
+    "\tunsigned long load;\\n"
+    "\tint detached = 0;\\n",
+    "\tstruct task_struct *p, *candidate;\\n"
+    "\tunsigned long load;\\n"
+    "\tint detached = 0, scanned;\\n",
+    "VSMT load-balance candidate state",
+)
+s = replace_once(
+    s,
+    "\t\tp = list_last_entry(tasks, struct task_struct, se.group_node);\\n",
+    "\t\tp = NULL;\\n"
+    "\t\tif ((env->sd->flags & SD_VSMT) &&\\n"
+    "\t\t    READ_ONCE(sysctl_sched_vsmt_enable) == 2) {\\n"
+    "\t\t\tscanned = 0;\\n"
+    "\t\t\tlist_for_each_entry_reverse(candidate, tasks, se.group_node) {\\n"
+    "\t\t\t\tif (scanned++ >= sched_nr_migrate_break)\\n"
+    "\t\t\t\t\tbreak;\\n"
+    "\t\t\t\tif (sched_vsmt_preferred_group(candidate, env) &&\\n"
+    "\t\t\t\t    cpumask_test_cpu(env->dst_cpu, &candidate->cpus_allowed)) {\\n"
+    "\t\t\t\t\tp = candidate;\\n"
+    "\t\t\t\t\tbreak;\\n"
+    "\t\t\t\t}\\n"
+    "\t\t\t}\\n"
+    "\t\t}\\n"
+    "\t\tif (!p)\\n"
+    "\t\t\tp = list_last_entry(tasks, struct task_struct, se.group_node);\\n",
+    "VSMT lane-aware detach selection",
+)
+write(p, s)
+
 # Fail-closed audit of every implemented integration point.
 checks = {
     "task_struct_lane": "sched_vsmt_lane" in read("include/linux/sched.h"),
@@ -272,6 +426,12 @@ checks = {
     "ratio_sysctl": '"sched_vsmt_ratio"' in read("kernel/sysctl.c"),
     "ratio_bounds": "max_sched_vsmt_ratio = 128" in read("kernel/sysctl.c"),
     "mode2_smt_lane_mapping": "preferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;" in read("kernel/sched/fair.c"),
+    "vsmt_domain_flag": "#define SD_VSMT" in read("include/linux/sched/topology.h"),
+    "vsmt_pair_topology_mask": "cpu_vsmttopology_mask" in read("arch/arm64/kernel/topology.c"),
+    "vsmt_domain2_topology": "cpu_vsmtdomain_flags" in read("kernel/sched/topology.c"),
+    "vsmt_domain2_name": "SD_INIT_NAME(VSMT)" in read("kernel/sched/topology.c"),
+    "vsmt_lane_aware_lb_helper": "sched_vsmt_preferred_group" in read("kernel/sched/fair.c"),
+    "vsmt_lane_aware_detach": "sched_vsmt_preferred_group(candidate, env)" in read("kernel/sched/fair.c"),
 }
 if not all(checks.values()):
     raise SystemExit("VSMT audit failed: " + repr(checks))
@@ -287,7 +447,9 @@ lines = [
     "vsmt_dynamic_ratio=existing lane IDs normalized against current ratio",
     "vsmt_eevdf=vruntime primary key; lane deterministic tie-break on equal vruntime",
     "vsmt_cpu_placement=FAIR wakeup idle/active CPU tie-break only",
-    "vsmt_migration=lane identity follows task; standard scheduler migration and balancing retained",
+    "vsmt_sched_domains=domain0 physical CPU pairs; domain1 capacity cluster; domain2 full-system VSMT domain",
+    "vsmt_load_balance=domain2 prefers mode-2 lane tasks mapped to destination cluster; bounded scan and normal fallback",
+    "vsmt_migration=lane identity follows task; physical migration remains standard scheduler migration",
     "vsmt_cgroups=normal EEVDF entity hierarchy and weights retained; no per-lane weight bypass",
     "vsmt_runqueues=shared physical per-CPU runqueues; no synthetic independent execution queues",
     "vsmt_cpu_ids=unchanged; no synthetic logical CPUs",
