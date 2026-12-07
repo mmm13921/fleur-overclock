@@ -1,6 +1,6 @@
 name: MEYS V8.1 CPU COMPILER STACK TEST
 # MEYS V8.1 CPU COMPILER TEST: LLVM 23.1.7; experimental compiler optimization profile.
-# Experimental retry includes GPU PLL object isolation for binary patch compatibility.
+# Compiler stack retry: corrected Makefile newline escaping and retained GPU PLL isolation.
 run-name: MEYS V8.1 CPU COMPILER STACK TEST
 
 on:
