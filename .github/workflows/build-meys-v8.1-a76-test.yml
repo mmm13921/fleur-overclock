@@ -1,5 +1,6 @@
 name: MEYS V8.1 A76 TEST
 # MEYS V8.1 A76 TEST: LLVM 23.1.7; schedutil remains the default governor.
+# Experimental retry includes GPU PLL object isolation for binary patch compatibility.
 run-name: MEYS V8.1 A76 TEST
 
 on:
