@@ -1,3 +1,14 @@
+# Build baseline update — 2026-12-07
+
+## MEYS V7.9 / V8.0 BPF status — 2026-12-07
+
+- BPF-enabled V7.9 source: branch `feature/android-bpf-v7.9`, commit `67e2b37ae73fb5ead84d37d1899e92124d22c2c8`.
+- Successful Actions run: [47862582480](https://github.com/mmm13921/fleur-overclock/actions/runs/47862582480); conclusion `success`; BPF config audit passed; artifact `MEYS-V7.9` uploaded.
+- Fresh V8.0 branch: `feature/meys-v8.0-bpf`, based on the exact successful BPF commit. Workflow: [build-meys-v8.0.yml](../../.github/workflows/build-meys-v8.0.yml).
+- V8.0 compile/package outcome is pending its new Actions run.
+- CI success does not establish device boot or Android userspace BPF runtime. ROM-side bpfloader, ELF objects, bpffs setup/pinning and SELinux policy remain separate.
+- Technical archive: [BPF/README.md](../../BPF/README.md).
+
 # Build baseline update — 2026-12-02
 
 ## V7.3 experimental candidate (not promoted)
