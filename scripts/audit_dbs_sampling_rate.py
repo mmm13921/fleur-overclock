@@ -13,6 +13,21 @@ ondemand = (root / "drivers/cpufreq/cpufreq_ondemand.c").read_text()
 kconfig = (root / "drivers/cpufreq/Kconfig").read_text()
 makefile = (root / "drivers/cpufreq/Makefile").read_text()
 
+
+def selected_default_governor(config_text):
+    sugov_ext_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" in config_text
+    schedutil_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" in config_text
+    if sugov_ext_default:
+        if "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y" not in config_text:
+            raise SystemExit("SUGOV_EXT is selected as default but its implementation is not built in")
+        if schedutil_default:
+            raise SystemExit("SUGOV_EXT and schedutil cannot both be selected as default")
+        return "sugov_ext"
+    if schedutil_default:
+        return "schedutil"
+    raise SystemExit("No supported default CPUFreq governor survived olddefconfig")
+
+
 def body(source, pattern, label):
     match = re.search(pattern, source, re.M)
     if not match:
@@ -28,16 +43,17 @@ def body(source, pattern, label):
                 return source[match.start():i + 1]
     raise SystemExit(f"{label}: unterminated function")
 
-store = body(common, r"ssize_t\s+store_sampling_rate\s*\(", "store_sampling_rate")
-update = body(common, r"unsigned\s+int\s+dbs_update\s*\(", "dbs_update")
-od_update = body(ondemand, r"static\s+unsigned\s+int\s+od_dbs_update\s*\(", "od_dbs_update")
-bias = body(ondemand, r"static\s+unsigned\s+int\s+generic_powersave_bias_target\s*\(", "generic_powersave_bias_target")
+
+store = body(common, r"ssize_t\\s+store_sampling_rate\\s*\\(", "store_sampling_rate")
+update = body(common, r"unsigned\\s+int\\s+dbs_update\\s*\\(", "dbs_update")
+od_update = body(ondemand, r"static\\s+unsigned\\s+int\\s+od_dbs_update\\s*\\(", "od_dbs_update")
+bias = body(ondemand, r"static\\s+unsigned\\s+int\\s+generic_powersave_bias_target\\s*\\(", "generic_powersave_bias_target")
 
 if "kstrtouint(buf, 10, &sampling_interval)" not in store:
     raise SystemExit("sampling_rate must parse unsigned decimal values including zero")
 if "sampling_interval < CPUFREQ_DBS_MIN_SAMPLING_INTERVAL" in store:
     raise SystemExit("sampling_rate minimum restriction remains")
-if not re.search(r"if\s*\(\s*!sampling_rate\s*\)\s*sampling_rate\s*=\s*1\s*;", update):
+if not re.search(r"if\\s*\\(\\s*!sampling_rate\\s*\\)\\s*sampling_rate\\s*=\\s*1\\s*;", update):
     raise SystemExit("zero sampling_rate safe divisor is missing")
 if "UINT_MAX / 2" not in update or "UINT_MAX / policy_dbs->rate_mult" not in update:
     raise SystemExit("dbs_update overflow saturation is missing")
@@ -52,7 +68,7 @@ for symbol, source_name in (
     ("CPU_FREQ_GOV_CONSERVATIVE", "cpufreq_conservative.c"),
     ("CPU_FREQ_GOV_ONDEMAND", "cpufreq_ondemand.c"),
 ):
-    if not re.search(rf"(?m)^config {symbol}\s*$", kconfig):
+    if not re.search(rf"(?m)^config {symbol}\\s*$", kconfig):
         raise SystemExit(f"{symbol} Kconfig entry missing")
     expected_object = f"obj-$(CONFIG_{symbol})+={source_name[:-2]}.o"
     normalized_makefile = [line.strip().replace(" ", "").replace(chr(9), "") for line in makefile.splitlines()]
@@ -61,12 +77,11 @@ for symbol, source_name in (
     if f"CONFIG_{symbol}=y" not in config:
         raise SystemExit(f"CONFIG_{symbol}=y did not survive olddefconfig")
 
-if "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" not in config:
-    raise SystemExit("schedutil must remain the default governor")
+default_governor = selected_default_governor(config)
 if "CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y" in config or "CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND=y" in config:
-    raise SystemExit("Conservative and Ondemand must not replace schedutil as the default")
+    raise SystemExit("Conservative and Ondemand must not replace the selected default governor")
 
-text = """Fleux V12 DBS sampling-rate audit
+text = f"""Fleux V12 DBS sampling-rate audit
 governors=conservative,ondemand
 sampling_rate_range=0..UINT_MAX
 sampling_rate_minimum=none in userspace store interface
@@ -75,7 +90,7 @@ zero=accepted; zero-delay update-util triggering with 1us safe arithmetic diviso
 overflow_guards=dbs_update multiplier; ondemand delay; ondemand powersave-bias intermediate
 conservative=built-in
 ondemand=built-in
-default_governor=schedutil
+default_governor={default_governor}
 result=PASS
 """
 audit.parent.mkdir(parents=True, exist_ok=True)
