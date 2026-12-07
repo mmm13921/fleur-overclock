@@ -6,10 +6,10 @@ This feature is a software scheduling policy for the MT6781's existing eight CPU
 
 ## Runtime controls
 
-- `/proc/sys/kernel/sched_vsmt_enable`: 0 by default; enables the lane-based CPU-placement tie-break for FAIR wakeups.
-- `/proc/sys/kernel/sched_vsmt_ratio`: defaults to 2; accepted range 2–128. The logical lane namespace is bounded by `nr_cpu_ids * ratio`.
+- `/proc/sys/kernel/sched_vsmt_enable`: 1 by default; enables the software lane policy and lane-based CPU-placement tie-break for FAIR wakeups. Set it to 0 to disable placement hints.
+- `/proc/sys/kernel/sched_vsmt_ratio`: defaults to 2; accepted range 2–128. At ratio 2, each physical CPU is assigned two software lane identities (two virtual scheduling contexts), but both contexts still share that CPU's single physical runqueue and execution unit. The logical lane namespace is bounded by `nr_cpu_ids * ratio`.
 
-Tasks receive a stable 16-bit lane identity at fork. Existing identities are normalized against the current ratio at placement time, so changing the ratio does not require walking or rewriting every task.
+At the default ratio 2, the policy is enabled from boot: tasks receive a stable 16-bit lane identity at fork and are mapped into two software lanes per physical CPU. This is a scheduling/placement abstraction, not simultaneous multithreading. Existing identities are normalized against the current ratio at placement time, so changing the ratio does not require walking or rewriting every task.
 
 ## Scheduler integration
 
@@ -19,7 +19,7 @@ Tasks receive a stable 16-bit lane identity at fork. Existing identities are nor
 
 ## Deliberate non-goals
 
-There are no independent hardware threads, per-lane physical runqueues, independent execution capacity, or lane-specific CPU utilization. Creating separate independent EEVDF runqueues would not create parallel execution resources on MT6781 and would risk breaking Linux's per-CPU runqueue, group scheduling, and fairness invariants. This implementation therefore uses shared physical runqueues and bounded software tie-breaks.
+There are no independent hardware threads, per-lane physical runqueues, independent execution capacity, or lane-specific CPU utilization. The two virtual lanes cannot execute two tasks simultaneously on one physical core; they influence placement tie-breaks and EEVDF ordering only. Creating separate independent EEVDF runqueues would not create parallel execution resources on MT6781 and would risk breaking Linux's per-CPU runqueue, group scheduling, and fairness invariants. This implementation therefore uses shared physical runqueues and bounded software tie-breaks.
 
 ## Validation
 
