@@ -4,7 +4,7 @@
 
 - Device: Redmi Note 11S 4G / MediaTek MT6781.
 - Kernel source: Fleux V12, Linux 4.19.325.
-- Project baseline: `meys-v7.7` at `64809a276e936a89ead0280c642e5bc8ff74fc0b`.
+- Project baseline: MEYS V7.8 build commit `59b91f889b88de3cbd59b4a532136a5f2dc21dd9` (the release artifact was compiled from this commit).
 - Physical CPUs remain CPU0–CPU7. Do not change `CONFIG_NR_CPUS`, CPU IDs, device-tree topology, cpufreq policies, thermal masks, IRQ masks, or CPU capacity to simulate extra CPUs.
 
 ## Research result
@@ -58,4 +58,4 @@ Before enabling a runtime feature, the implementation must pass:
 
 ## Current status
 
-This commit records the source audit and implementation contract only. It does not claim that VSMT is implemented. The next code change must introduce and test a bounded software lane scheduler without exposing fake CPUs or changing unrelated MEYS features.
+MEYS V7.8 provides task lane IDs, FAIR wakeup tie-breaks and EEVDF equal-vruntime tie-breaks. The V7.9 experiment adds a physical-pair balancing level, preserves the existing capacity-cluster level, marks the full-system top level as SD_VSMT (domain2), and adds bounded mode-2 lane-aware FAIR task selection in that domain. These changes remain experimental until the exact Fleux V12 build, runtime domain-tree inspection and device stress tests pass.
