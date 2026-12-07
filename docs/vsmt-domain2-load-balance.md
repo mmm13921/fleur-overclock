@@ -26,9 +26,10 @@ When `sched_vsmt_enable=2`:
 
 1. The normal load balancer still computes physical group/runqueue load and imbalance.
 2. During FAIR task detachment in Domain2, the scheduler scans a bounded number of candidates.
-3. It prefers a task whose software lane maps to the destination physical cluster and whose affinity includes the destination CPU.
+3. It prefers a task whose software lane maps to the destination physical cluster using the configured `sched_vsmt_ratio` (never a hard-coded factor of two), and whose affinity includes the destination CPU.
 4. Existing `can_migrate_task()` checks remain authoritative, including running-task, cache-hot, cpuset/affinity and throttling checks.
-5. If no preferred candidate is found, the normal detach order is used. This avoids blocking balancing or starving migration.
+5. A rejected candidate follows the kernel's normal `next` path and is moved to the head of the source task list. Reverse scanning therefore advances to other candidates instead of repeatedly selecting the same rejected task.
+6. If no preferred candidate is found within the bounded scan, the normal detach order is used. This keeps balancing bounded and preserves fallback migration.
 
 Modes 0 and 1 retain the normal Domain2 detach order. The domain exists in the topology regardless of mode, but lane-aware candidate preference is active only in mode 2.
 
