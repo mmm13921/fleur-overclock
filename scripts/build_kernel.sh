@@ -60,7 +60,7 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     ;;
 esac
 if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" ]]; then
-  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-VSMT" || "$BUILD_LABEL" == "MEYS-V7.8" || "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V7.9" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
+  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-VSMT" || "$BUILD_LABEL" == "MEYS-V7.8" || "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V7.9" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
@@ -176,7 +176,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 "$WORKSPACE/scripts/apply_capacity_margin_governor_independent.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-governor-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-governor-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_sugov_ext.py"
   python3 "$WORKSPACE/scripts/apply_sugov_ext.py" "$SRC_DIR" "$ARTIFACT_DIR/sugov-ext-patch-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/sugov-ext-patch-audit.txt"
@@ -225,7 +225,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "m
     "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_WALT
   fi
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_SUGOV_EXT
 fi
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
@@ -235,7 +235,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimi
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_ONDEMAND
 fi
 make -C "$SRC_DIR" O="$OUT_DIR" olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" ]]; then
   grep -qx "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y" "$OUT_DIR/.config" || { echo "SUGOV_EXT was requested but did not survive olddefconfig." >&2; exit 1; }
 fi
 if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" ]]; then
@@ -294,9 +294,9 @@ grep -q "^result=PASS$" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 # Keep the MT6781 GPU PLL implementation at baseline tuning: its verified
 # binary DDS/posdiv signature is consumed by apply_gpu_1003.py.
 GPU_MAKEFILE="$SRC_DIR/drivers/gpu/mediatek/gpufreq/v1/mt6781/Makefile"
-grep -q '^CFLAGS_REMOVE_mtk_gpufreq_plat\.o' "$GPU_MAKEFILE" || printf '\n# Preserve verified MT6781 GPU DDS/posdiv machine-code signature.\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a55\n' >> "$GPU_MAKEFILE"
-grep -q 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a55' "$GPU_MAKEFILE" || { echo "Failed to isolate GPU PLL object from A55 tuning" >&2; exit 1; }
-KCFLAGS="-mtune=cortex-a55" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+grep -q '^CFLAGS_REMOVE_mtk_gpufreq_plat\.o' "$GPU_MAKEFILE" || printf '\n# Preserve verified MT6781 GPU DDS/posdiv machine-code signature.\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55\n' >> "$GPU_MAKEFILE"
+grep -q 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55' "$GPU_MAKEFILE" || { echo "Failed to isolate GPU PLL object from A55 tuning" >&2; exit 1; }
+KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 IMAGE="$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
 if [[ ! -s "$IMAGE" ]]; then
   echo "Expected output missing or empty: $IMAGE" >&2
@@ -310,6 +310,7 @@ python3 "$WORKSPACE/scripts/apply_gpu_1003.py" "$ARTIFACT_DIR/Image.gz-dtb" "$AR
 mv "$ARTIFACT_DIR/Image.gz-dtb.audit" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 printf "%s\n" "compiler_tuning=-mtune=cortex-a55" "scope=global kernel C translation units except MT6781 GPU PLL object, kept baseline to preserve verified DDS/posdiv binary signature" "isa=unchanged; no -mcpu or -march override" "validation=compare IPC, cycles, throughput, latency, thermals, power and stability at matched frequency/workload" > "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt"
+printf "%s\\n" "optimization_level=-O3 (experimental override of kernel -O2)" "loop_optimization=Clang O3 loop unrolling and loop transformations; vectorization explicitly disabled to avoid implicit SIMD in kernel code" "inlining=Clang O3 inliner heuristics" "register_allocation=LLVM optimized backend register allocation at O3" "instruction_scheduling=Cortex-A55 tuning model" "lto=not enabled; Linux 4.19 tree lacks the required Clang LTO Kbuild integration/configuration" "pgo_autofdo_propeller=not enabled; no instrumented training profile or supported integration in this 4.19 build" "a76_tuning=separate previously boot-tested build; A55 and A76 -mtune flags cannot both control one shared translation unit" "gpu_pll=baseline compiler options preserved for verified DDS/posdiv signature" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
 cp "$OUT_DIR/.config" "$ARTIFACT_DIR/kernel.config"
 cp "$OUT_DIR/hyperos-filesystem-audit.txt" "$ARTIFACT_DIR/hyperos-filesystem-audit.txt"
 git -C "$SRC_DIR" diff HEAD --binary > "$ARTIFACT_DIR/hmp-hybrid-source.patch"
@@ -383,7 +384,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "f2fs_projectid=unmodified Xiaomi sea-t-oss 4.19.191 native F2FS project-ID implementation"
   echo "f2fs_project_quota=real quota transfer and inode persistence; requires on-disk EXTRA_ATTR and PRJQUOTA"
   echo "android13_mediaprovider_bridge=not built or included in this kernel-only stability test"
-  echo "toolchain=kernel.org LLVM/Clang 23.1.7 x86_64"
+  echo "compiler_optimization=experimental -O3; loop unrolling/inlining/register allocation; vectorization disabled; see compiler-optimization-audit.txt"\n  echo "toolchain=kernel.org LLVM/Clang 23.1.7 x86_64"
   echo "compiler=$CLANG_VERSION"
   echo "kernel_image=Image.gz-dtb"
   echo "flashable_zip=AnyKernel3"
@@ -391,7 +392,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
-  sha256sum "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt" "$ARTIFACT_DIR/bpf-android-audit.txt" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/fs-414-port-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
+  sha256sum "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt" "$ARTIFACT_DIR/compiler-optimization-audit.txt" "$ARTIFACT_DIR/bpf-android-audit.txt" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/fs-414-port-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/conservative-governor-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/conservative-governor-audit.txt"; fi
