@@ -1,0 +1,27 @@
+From 67e2b37ae73fb5ead84d37d1899e92124d22c2c8 Mon Sep 17 00:00:00 2001
+From: MEYS Kernel Project <kernel@localhost>
+Date: Mon, 7 Dec 2026 16:07:54 +0000
+Subject: [PATCH] net: skmsg: initialize socket protocol pointer for BPF parser
+
+Fleux V12's BPF stream-parser path needs the socket protocol pointer
+available before saved protocol callbacks are accessed.
+
+Keep the change local to sk_psock_init() and use READ_ONCE() when
+reading sk->sk_prot.
+
+This is a narrow compatibility fix; it is not a BPF core backport.
+
+---
+ net/core/skmsg.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/net/core/skmsg.c b/net/core/skmsg.c
+--- a/net/core/skmsg.c
++++ b/net/core/skmsg.c
+@@ -1,3 +1,4 @@
+ struct sk_psock *sk_psock_init(struct sock *sk, int node)
+ {
++	struct proto *prot = READ_ONCE(sk->sk_prot);
+ 
+-- 
+2.43.0
