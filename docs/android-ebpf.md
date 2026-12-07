@@ -39,3 +39,8 @@ dmesg | grep -iE 'bpf|ebpf'
 ```
 
 On Android, inspect `logcat -b all | grep -i bpf` for loader/verifier errors. Successful compilation and config audit do not prove that a particular ROM's BPF objects load successfully; that requires a real boot with that ROM.
+
+
+## MEYS V8.0 build
+
+This document is included in the MEYS V8.0 AnyKernel3 package. The V8.0 workflow publishes its verified ZIP as the repository's latest release only after the build and artifact checks pass.
