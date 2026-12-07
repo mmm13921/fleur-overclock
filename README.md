@@ -22,6 +22,7 @@ The BPF kernel integration enables and audits supported Linux 4.19 BPF features.
 - [Mandatory preflight](knowledge/preflight.md)
 - [Documentation index](docs/README.md)
 - [Virtual-core design, patch snapshot and validation](virtual-core/README.md)
+- [VSMT software scheduler design and validation](VSMT/README.md)
 - [Patch archive](patches/README.md)
 - [Persistent debug archive](debug/README.md)
 

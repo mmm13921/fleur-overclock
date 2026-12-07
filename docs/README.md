@@ -1,4 +1,4 @@
-> **وضعیت پروژه 2026-12-02:** نامزد جاری MEYS V7.3 روی شاخه `fs-4.14-port`، run [46765745472](https://github.com/mmm13921/fleur-overclock/actions/runs/46765745472)، commit `f6e4a834` است؛ آخرین بررسی در مرحله کامپایل بود و هنوز artifact یا تأیید بوت ثبت نشده. این README فهرست حوزه‌ای/تاریخی است و به‌تنهایی فعال بودن تمام فایل‌های پوشه را اثبات نمی‌کند. مرجع جامع: [knowledge/current-state.md](../knowledge/current-state.md).
+> **وضعیت پروژه 2026-12-07:** مرجع وضعیت جاری [knowledge/current-state.md](../knowledge/current-state.md) است. این فهرست حوزه‌ای/تاریخی است و به‌تنهایی فعال بودن تمام patchها را اثبات نمی‌کند.
 
 ---
 
@@ -17,15 +17,21 @@
 
 Build and runtime claims are labeled by their evidence level; CI success is not device boot validation.
 
-
 ## Virtual CPU / Virtual Core
 
 - [MEYS Virtual Core overview](../virtual-core/README.md): 16 virtual display/accounting IDs mapped onto 8 physical MT6781 CPUs.
 - [Architecture and mapping](../virtual-core/architecture.md): two aliases per physical CPU; 12 LITTLE and 4 BIG IDs.
-- [Interface coverage](../virtual-core/interfaces.md): implemented procfs reporting versus unimplemented sysfs, cpufreq and cpuset aliasing.
+- [Interface coverage](../virtual-core/interfaces.md): procfs reporting versus physical sysfs, cpufreq and cpuset boundaries.
 - [Build history](../virtual-core/build-history.md): commits and CI evidence.
 - [Device validation](../virtual-core/validation.md): read-only checks and runtime test plan.
 
+## VSMT — Software Virtual SMT
+
+- [VSMT overview and status](../VSMT/README.md): proposed scheduler-level logical lanes; explicitly not hardware SMT.
+- [Architecture](../VSMT/architecture.md): physical CPU topology, lane model and capacity invariant.
+- [Interfaces](../VSMT/interfaces.md): proposed `sched_vsmt_enable` and `sched_vsmt_nr` ABI.
+- [Scheduler integration matrix](../VSMT/integration.md): CFS/EEVDF, WALT, HMP/EAS, RT/DL, migration and hotplug review.
+- [Validation plan](../VSMT/validation.md): source, build and device acceptance gates.
 
 ## Android BPF
 
