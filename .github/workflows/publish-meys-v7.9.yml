@@ -1,3 +1,4 @@
+# Release automation for the already successful MEYS V7.9 build.
 name: Publish MEYS V7.9
 
 on:
