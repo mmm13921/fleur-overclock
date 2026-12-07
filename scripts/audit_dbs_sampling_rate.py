@@ -15,15 +15,15 @@ makefile = (root / "drivers/cpufreq/Makefile").read_text()
 
 
 def selected_default_governor(config_text):
-    sugov_ext_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" in config_text
-    schedutil_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" in config_text
-    if sugov_ext_default:
+    ext_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" in config_text
+    sched_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" in config_text
+    if ext_default:
         if "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y" not in config_text:
-            raise SystemExit("SUGOV_EXT is selected as default but its implementation is not built in")
-        if schedutil_default:
-            raise SystemExit("SUGOV_EXT and schedutil cannot both be selected as default")
+            raise SystemExit("SUGOV_EXT default selected without its built-in implementation")
+        if sched_default:
+            raise SystemExit("SUGOV_EXT and schedutil cannot both be default")
         return "sugov_ext"
-    if schedutil_default:
+    if sched_default:
         return "schedutil"
     raise SystemExit("No supported default CPUFreq governor survived olddefconfig")
 
@@ -44,16 +44,16 @@ def body(source, pattern, label):
     raise SystemExit(f"{label}: unterminated function")
 
 
-store = body(common, r"ssize_t\\s+store_sampling_rate\\s*\\(", "store_sampling_rate")
-update = body(common, r"unsigned\\s+int\\s+dbs_update\\s*\\(", "dbs_update")
-od_update = body(ondemand, r"static\\s+unsigned\\s+int\\s+od_dbs_update\\s*\\(", "od_dbs_update")
-bias = body(ondemand, r"static\\s+unsigned\\s+int\\s+generic_powersave_bias_target\\s*\\(", "generic_powersave_bias_target")
+store = body(common, r"ssize_t\s+store_sampling_rate\s*\(", "store_sampling_rate")
+update = body(common, r"unsigned\s+int\s+dbs_update\s*\(", "dbs_update")
+od_update = body(ondemand, r"static\s+unsigned\s+int\s+od_dbs_update\s*\(", "od_dbs_update")
+bias = body(ondemand, r"static\s+unsigned\s+int\s+generic_powersave_bias_target\s*\(", "generic_powersave_bias_target")
 
 if "kstrtouint(buf, 10, &sampling_interval)" not in store:
     raise SystemExit("sampling_rate must parse unsigned decimal values including zero")
 if "sampling_interval < CPUFREQ_DBS_MIN_SAMPLING_INTERVAL" in store:
     raise SystemExit("sampling_rate minimum restriction remains")
-if not re.search(r"if\\s*\\(\\s*!sampling_rate\\s*\\)\\s*sampling_rate\\s*=\\s*1\\s*;", update):
+if not re.search(r"if\s*\(\s*!sampling_rate\s*\)\s*sampling_rate\s*=\s*1\s*;", update):
     raise SystemExit("zero sampling_rate safe divisor is missing")
 if "UINT_MAX / 2" not in update or "UINT_MAX / policy_dbs->rate_mult" not in update:
     raise SystemExit("dbs_update overflow saturation is missing")
@@ -68,7 +68,7 @@ for symbol, source_name in (
     ("CPU_FREQ_GOV_CONSERVATIVE", "cpufreq_conservative.c"),
     ("CPU_FREQ_GOV_ONDEMAND", "cpufreq_ondemand.c"),
 ):
-    if not re.search(rf"(?m)^config {symbol}\\s*$", kconfig):
+    if not re.search(rf"(?m)^config {symbol}\s*$", kconfig):
         raise SystemExit(f"{symbol} Kconfig entry missing")
     expected_object = f"obj-$(CONFIG_{symbol})+={source_name[:-2]}.o"
     normalized_makefile = [line.strip().replace(" ", "").replace(chr(9), "") for line in makefile.splitlines()]
