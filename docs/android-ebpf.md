@@ -2,13 +2,14 @@
 
 ## Scope
 
-This build enables the native Linux 4.19 eBPF implementation already present in Fleux V12. It does not import a newer kernel's BPF core or replace the verifier/JIT. The build patch is configuration-focused and keeps the existing kernel source and ABI baseline intact.
+This build enables the native Linux 4.19 eBPF implementation already present in Fleux V12. It does not import a newer kernel's BPF core or replace the verifier/JIT. The build patch is configuration-focused and keeps the existing kernel source and ABI baseline intact. The ARM64 JIT-only setting follows Android's 4.19 conditional requirements.
 
 ## Enabled capabilities
 
 - BPF syscall, maps, verifier and program loading
 - cgroup-attached eBPF programs
-- ARM64 eBPF JIT, default-on, with the interpreter fallback retained
+- ARM64 eBPF JIT and JIT-only execution, matching the Android 4.19 ARM64 conditional config
+- BPF traffic classifier/action support (`NET_CLS_BPF`, `NET_CLS_ACT`)
 - BPF perf-event and kprobe tracing
 - BPF stream parser support
 - Android network-accounting prerequisites: BPF netfilter match and UDP socket diagnostics
@@ -18,7 +19,7 @@ The build fails if any required option is removed by Kconfig dependency resoluti
 
 ## Deliberately not enabled
 
-- `CONFIG_BPF_JIT_ALWAYS_ON`: not forced, so the interpreter fallback remains available on this older vendor kernel
+- BPFILTER: remains disabled; Android's BPF loader does not require the userspace bpfilter daemon
 - BPF LSM: not needed for Android's standard BPF loader and would expand the security-hook surface
 - BTF/CO-RE compatibility: this 4.19 vendor kernel is not being represented as a modern CO-RE kernel
 - Userspace `bpfloader`, `libbpf_android`, system image objects under `/system/etc/bpf`, and SELinux policy: these belong to the ROM, not the kernel AnyKernel ZIP
