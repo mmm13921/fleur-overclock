@@ -35,7 +35,7 @@ ext = src.replace('"cpufreq_schedutil_plus.c"', '"cpufreq_sugov_ext_plus.c"')
 ext = re.sub(r'\bschedutil_cpu_util\b', 'sugov_ext_schedutil_cpu_util', ext)
 ext = re.sub(r'\bschedutil_set_', 'sugov_ext_set_', ext)
 ext = re.sub(r'\bschedutil_gov\b', 'sugov_ext_gov', ext)
-ext = re.sub(r'\bsugov(?=_|[A-Za-z])', 'sugov_ext', ext)
+ext = re.sub(r'\bsugov(?!_ext_)(?=_|[A-Za-z])', 'sugov_ext', ext)
 ext = re.sub(r'\bto_sugov_tunables\b', 'to_sugov_ext_tunables', ext)
 
 # EAS callback in cpufreq_schedutil.c references this governor across translation units.
