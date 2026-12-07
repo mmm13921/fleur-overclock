@@ -85,8 +85,8 @@ s = replace_once(
     s,
     "unsigned int sysctl_sched_sync_hint_enable = 1;\n",
     "unsigned int sysctl_sched_sync_hint_enable = 1;\n"
-    "/* Software virtual-lane policy; enabled by default, runtime opt-out. */\n"
-    "int sysctl_sched_vsmt_enable = 1;\n"
+    "/* 0=off, 1=basic lanes, 2=software SMT2 lane placement. */\n"
+    "int sysctl_sched_vsmt_enable = 0;\n"
     "int sysctl_sched_vsmt_ratio = 2;\n",
     "VSMT controls",
 )
@@ -105,7 +105,7 @@ static bool sched_vsmt_preferred_cpu(struct task_struct *p, int cpu)
 
 	ratio = clamp(READ_ONCE(sysctl_sched_vsmt_ratio), 2, 128);
 	lane_count = max_t(int, 1, min_t(int, 65535, nr_cpu_ids * ratio));
-	preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;
+	if (mode >= 2)\n\t\tpreferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;\n\telse\n\t\tpreferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;
 
 	return preferred_cpu == cpu;
 }
@@ -213,7 +213,8 @@ s = replace_once(
     "static int max_sched_granularity_ns = NSEC_PER_SEC;\t/* 1 second */\n",
     "static int max_sched_granularity_ns = NSEC_PER_SEC;\t/* 1 second */\n"
     "static int min_sched_vsmt_ratio = 2;\n"
-    "static int max_sched_vsmt_ratio = 128;\n",
+    "static int max_sched_vsmt_ratio = 128;\n"
+    "static int max_sched_vsmt_enable = 2;\n",
     "VSMT ratio bounds",
 )
 s = replace_once(
@@ -262,16 +263,19 @@ checks = {
     "eevdf_lane_ordering": "return sched_vsmt_entity_before(a, b);" in read("kernel/sched/fair.c"),
     "eevdf_picker_uses_lane_order": "entity_before(curr, best)" in read("kernel/sched/fair.c"),
     "enable_sysctl": '"sched_vsmt_enable"' in read("kernel/sysctl.c"),
-    "enable_default_on": "int sysctl_sched_vsmt_enable = 1;" in read("kernel/sched/fair.c"),
+    "enable_mode2_bound": "max_sched_vsmt_enable = 2" in read("kernel/sysctl.c"),
+    "enable_default_off": "int sysctl_sched_vsmt_enable = 0;" in read("kernel/sched/fair.c"),
     "ratio_sysctl": '"sched_vsmt_ratio"' in read("kernel/sysctl.c"),
     "ratio_bounds": "max_sched_vsmt_ratio = 128" in read("kernel/sysctl.c"),
+    "mode2_smt_lane_mapping": "preferred_cpu = (p->sched_vsmt_lane % lane_count / 2) % nr_cpu_ids;" in read("kernel/sched/fair.c"),
 }
 if not all(checks.values()):
     raise SystemExit("VSMT audit failed: " + repr(checks))
 
 lines = [
     "vsmt_model=software virtual lanes; not hardware SMT",
-    "vsmt_enable_default=1 (software lane policy enabled; runtime opt-out)",\n    "vsmt_ratio2_mode=two software lanes per physical CPU; shared physical runqueue; no simultaneous execution",
+    "vsmt_enable_default=0 (off); 1=basic lanes; 2=software SMT2 mode",
+    "vsmt_ratio2_mode=two software lanes per physical CPU; shared physical runqueue; no simultaneous execution",
     "vsmt_ratio_default=2",
     "vsmt_ratio_range=2..128",
     "vsmt_lane_count=nr_cpu_ids * ratio; 1024 lanes at ratio 128 on MT6781",
