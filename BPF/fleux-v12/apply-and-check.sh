@@ -18,6 +18,9 @@ FRAGMENT="$KIT/bpf.config"
 
 if grep -Fq 'struct proto *prot = READ_ONCE(sk->sk_prot);' "$SRC/net/core/skmsg.c"; then
     echo "skmsg compatibility declaration already present; skipping source patch"
+elif grep -Fq 'struct proto *prot;' "$SRC/net/core/skmsg.c"; then
+    echo "Found a different sk_psock_init() declaration style. Refusing an automatic edit; inspect the function and adapt the patch for this exact source." >&2
+    exit 1
 elif git -C "$SRC" apply --check "$PATCH"; then
     git -C "$SRC" apply "$PATCH"
 else
