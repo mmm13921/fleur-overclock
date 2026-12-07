@@ -261,7 +261,8 @@ checks = {
     "fair_idle_placement": "sched_vsmt_preferred_cpu(p, i)" in read("kernel/sched/fair.c"),
     "eevdf_lane_ordering": "return sched_vsmt_entity_before(a, b);" in read("kernel/sched/fair.c"),
     "eevdf_picker_uses_lane_order": "entity_before(curr, best)" in read("kernel/sched/fair.c"),
-    "enable_sysctl": '"sched_vsmt_enable"' in read("kernel/sysctl.c"),\n    "enable_default_on": "int sysctl_sched_vsmt_enable = 1;" in read("kernel/sched/fair.c"),
+    "enable_sysctl": '"sched_vsmt_enable"' in read("kernel/sysctl.c"),
+    "enable_default_on": "int sysctl_sched_vsmt_enable = 1;" in read("kernel/sched/fair.c"),
     "ratio_sysctl": '"sched_vsmt_ratio"' in read("kernel/sysctl.c"),
     "ratio_bounds": "max_sched_vsmt_ratio = 128" in read("kernel/sysctl.c"),
 }
