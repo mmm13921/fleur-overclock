@@ -1,11 +1,10 @@
-name: MEYS V7.9 VSMT Domain2
-# Rebuild after VSMT domain-pruning correction.
-run-name: MEYS V7.9 VSMT Domain2 (${{ github.event_name }})
+name: MEYS V7.9
+run-name: MEYS V7.9
 
 on:
   push:
     branches:
-      - feature/vsmt-domain2-load-balance
+      - release/meys-v7.9-clean
     paths:
       - 'scripts/apply_vsmt_lanes.py'
       - 'scripts/apply_tunable_limits.py'
@@ -25,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build MEYS V7.9 VSMT Domain2
+    name: Build MEYS V7.9
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -33,7 +32,7 @@ jobs:
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
       BUILD_LABEL: MEYS-V7.9
     steps:
-      - name: Checkout experimental VSMT branch
+      - name: Checkout MEYS V7.9 source
         uses: actions/checkout@v4
 
       - name: Install build dependencies
@@ -93,7 +92,7 @@ jobs:
       - name: Upload kernel, AnyKernel3 ZIP and audits
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V7.9-VSMT-DOMAIN2
+          name: MEYS-V7.9
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
