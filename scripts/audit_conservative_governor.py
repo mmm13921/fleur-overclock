@@ -14,22 +14,22 @@ source_path = root / "drivers/cpufreq/cpufreq_conservative.c"
 
 
 def selected_default_governor(config_text):
-    sugov_ext_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" in config_text
-    schedutil_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" in config_text
-    if sugov_ext_default:
+    ext_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" in config_text
+    sched_default = "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" in config_text
+    if ext_default:
         if "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y" not in config_text:
-            raise SystemExit("SUGOV_EXT is selected as default but its implementation is not built in")
-        if schedutil_default:
-            raise SystemExit("SUGOV_EXT and schedutil cannot both be selected as default")
+            raise SystemExit("SUGOV_EXT default selected without its built-in implementation")
+        if sched_default:
+            raise SystemExit("SUGOV_EXT and schedutil cannot both be default")
         return "sugov_ext"
-    if schedutil_default:
+    if sched_default:
         return "schedutil"
     raise SystemExit("No supported default CPUFreq governor survived olddefconfig")
 
 
-if not re.search(r"(?m)^config CPU_FREQ_GOV_CONSERVATIVE\\s*$", kconfig):
+if not re.search(r"(?m)^config CPU_FREQ_GOV_CONSERVATIVE\s*$", kconfig):
     raise SystemExit("Conservative Kconfig entry is missing")
-if not re.search(r"(?m)^\\s*obj-\\$\\(CONFIG_CPU_FREQ_GOV_CONSERVATIVE\\)\\s*\\+=\\s*cpufreq_conservative\\.o\\s*$", makefile):
+if not re.search(r"(?m)^\s*obj-\$\(CONFIG_CPU_FREQ_GOV_CONSERVATIVE\)\s*\+=\s*cpufreq_conservative\.o\s*$", makefile):
     raise SystemExit("Conservative governor Makefile object wiring is missing")
 if not source_path.is_file() or source_path.stat().st_size < 1000:
     raise SystemExit("Native cpufreq_conservative.c source is missing or unexpectedly small")
