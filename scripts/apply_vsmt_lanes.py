@@ -133,8 +133,8 @@ old_idle = """			} else if ((!idle || idle->exit_latency == min_exit_latency) &&
 				   rq->idle_stamp > latest_idle_timestamp) {
 				/*
 				 * If equal or no active idle state, then
-				 * the most recently idled CPU might
-				 * have a warmer cache.
+				 * the most recently idled CPU might have
+				 * a warmer cache.
 				 */
 				latest_idle_timestamp = rq->idle_stamp;
 				shallowest_idle_cpu = i;
