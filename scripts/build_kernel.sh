@@ -294,8 +294,8 @@ grep -q "^result=PASS$" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 # Keep the MT6781 GPU PLL implementation at baseline tuning: its verified
 # binary DDS/posdiv signature is consumed by apply_gpu_1003.py.
 GPU_MAKEFILE="$SRC_DIR/drivers/gpu/mediatek/gpufreq/v1/mt6781/Makefile"
-grep -q '^CFLAGS_REMOVE_mtk_gpufreq_plat\.o' "$GPU_MAKEFILE" || printf '\n# Preserve verified MT6781 GPU DDS/posdiv machine-code signature.\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55\n' >> "$GPU_MAKEFILE"
-grep -q 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55' "$GPU_MAKEFILE" || { echo "Failed to isolate GPU PLL object from A55 tuning" >&2; exit 1; }
+grep -q '^CFLAGS_REMOVE_mtk_gpufreq_plat\.o' "$GPU_MAKEFILE" || printf '\n# Preserve verified MT6781 GPU DDS/posdiv machine-code signature.\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize\n' >> "$GPU_MAKEFILE"
+grep -q 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize' "$GPU_MAKEFILE" || { echo "Failed to isolate GPU PLL object from A55 tuning" >&2; exit 1; }
 KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 IMAGE="$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
 if [[ ! -s "$IMAGE" ]]; then
