@@ -63,9 +63,11 @@ if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt67
   LOCALVERSION="-$BUILD_LABEL"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
-  echo "Set TOOLCHAIN_DIR to the extracted Android Clang r563880c directory." >&2
+  echo "Set TOOLCHAIN_DIR to the extracted LLVM 23.1.7 directory." >&2
   exit 2
 fi
+TOOLCHAIN_VERSION="$("$TOOLCHAIN_DIR/bin/clang" --version | head -n 1)"
+[[ "$TOOLCHAIN_VERSION" == *"23.1.7"* ]] || { echo "Expected LLVM/Clang 23.1.7, got: $TOOLCHAIN_VERSION" >&2; exit 2; }
 if [[ -e "$SRC_DIR" || -e "$OUT_DIR" ]]; then
   echo "Source or output directory already exists; use a clean runner workspace." >&2
   exit 2
@@ -371,7 +373,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "f2fs_projectid=unmodified Xiaomi sea-t-oss 4.19.191 native F2FS project-ID implementation"
   echo "f2fs_project_quota=real quota transfer and inode persistence; requires on-disk EXTRA_ATTR and PRJQUOTA"
   echo "android13_mediaprovider_bridge=not built or included in this kernel-only stability test"
-  echo "toolchain=Android LLVM clang-r563880c"
+  echo "toolchain=kernel.org LLVM/Clang 23.1.7 x86_64"
   echo "compiler=$CLANG_VERSION"
   echo "kernel_image=Image.gz-dtb"
   echo "flashable_zip=AnyKernel3"
