@@ -332,7 +332,15 @@ fi
 cp "$IMAGE" "$ARTIFACT_DIR/Image.gz-dtb"
 # Apply the verified MT6781 Mali-G57 1003 MHz top-OPP patch to the built image.
 python3 -m py_compile "$WORKSPACE/scripts/port_mods.py" "$WORKSPACE/scripts/apply_gpu_1003.py"
-python3 "$WORKSPACE/scripts/apply_gpu_1003.py" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/Image.gz-dtb"
+if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+  GPU_SOURCE="$SRC_DIR/drivers/gpu/mediatek/gpufreq/v1/mt6781/mtk_gpufreq_plat.c"
+  grep -Fq "freq_khz <= POSDIV_2_MAX_FREQ" "$GPU_SOURCE" || { echo "Pinned Fleux V12 native GPU DDS range implementation is missing." >&2; exit 1; }
+  grep -Fq "dds = (((freq_khz / TO_MHZ_HEAD *" "$GPU_SOURCE" || { echo "Pinned Fleux V12 native GPU DDS calculation is missing." >&2; exit 1; }
+  grep -Fq "__mt_gpufreq_get_posdiv_power(freq_new)" "$GPU_SOURCE" || { echo "Pinned Fleux V12 native GPU posdiv selection is missing." >&2; exit 1; }
+  python3 "$WORKSPACE/scripts/apply_gpu_1003.py" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/Image.gz-dtb" --thinlto
+else
+  python3 "$WORKSPACE/scripts/apply_gpu_1003.py" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/Image.gz-dtb"
+fi
 mv "$ARTIFACT_DIR/Image.gz-dtb.audit" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 printf "%s\n" "compiler_tuning=$CPU_KCFLAGS" "scope=global kernel C translation units except MT6781 GPU PLL object, kept baseline to preserve verified DDS/posdiv binary signature" "isa=unchanged; no -mcpu or -march override" "validation=compare IPC, cycles, throughput, latency, thermals, power and stability at matched frequency/workload" > "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt"
