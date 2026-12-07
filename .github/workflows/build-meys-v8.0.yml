@@ -13,6 +13,8 @@ on:
       - 'scripts/apply_android_bpf.py'
       - 'scripts/apply_sugov_ext.py'
       - 'scripts/audit_sugov_ext.py'
+      - 'scripts/audit_conservative_governor.py'
+      - 'scripts/audit_dbs_sampling_rate.py'
       - 'docs/android-ebpf.md'
       - 'scripts/apply_tunable_limits.py'
       - 'scripts/build_kernel.sh'
