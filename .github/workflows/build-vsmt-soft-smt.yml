@@ -8,6 +8,7 @@ on:
     paths:
       - 'scripts/apply_vsmt_lanes.py'
       - 'scripts/build_kernel.sh'
+      - 'scripts/anykernel_meys_v12_stability.sh'
       - 'docs/vsmt-software-lanes.md'
       - '.github/workflows/build-vsmt-soft-smt.yml'
   workflow_dispatch:
