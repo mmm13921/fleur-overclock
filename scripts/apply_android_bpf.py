@@ -20,8 +20,8 @@ skmsg = src / "net" / "core" / "skmsg.c"
 if not skmsg.is_file():
     raise SystemExit("net/core/skmsg.c is missing; cannot enable BPF stream parser safely")
 skmsg_text = skmsg.read_text()
-func = "struct sk_psock *sk_psock_init(struct sock *sk, int node)\\n{\\n"
-decl = "\\tstruct proto *prot = READ_ONCE(sk->sk_prot);\\n"
+func = "struct sk_psock *sk_psock_init(struct sock *sk, int node)\n{\n"
+decl = "\tstruct proto *prot = READ_ONCE(sk->sk_prot);\n"
 if "psock->saved_destroy = prot->destroy;" not in skmsg_text:
     raise SystemExit("Unexpected sk_psock_init implementation; refusing an unsafe source rewrite")
 if func not in skmsg_text:
