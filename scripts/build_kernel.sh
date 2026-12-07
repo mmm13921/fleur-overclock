@@ -1,4 +1,5 @@
 set -Eeuo pipefail
+# MEYS V8.1 toolchain is pinned to kernel.org LLVM/Clang 23.1.7.
 SOURCE_REF="${1:-v12}"
 BUILD_PROFILE="${2:-meys-v12-android-data-sdcardfs}"
 BUILD_LABEL="${3:-}"
