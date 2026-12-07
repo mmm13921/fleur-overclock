@@ -242,3 +242,13 @@ Historical verified checkpoint:
 - Build #335, [run 47677300372](https://github.com/mmm13921/fleur-overclock/actions/runs/47677300372), completed successfully and the user reported successful boot for that revision.
 - Latest checked source commit: `f0c9229f13928a1877fd18a039e48df2594af15d`. Build #339, [run 47679645654](https://github.com/mmm13921/fleur-overclock/actions/runs/47679645654), was still `in_progress` at kernel compilation when checked; AnyKernel packaging and artifact upload were pending. Do not report the latest patch set as built successfully until the run completes and the artifact is verified.
 - This virtual-core track is experimental and does not supersede the user's explicitly confirmed stable kernel baseline until the latest build is booted and runtime-tested.
+
+
+## VSMT documentation status — 2026-12-07
+
+- Added the standalone [VSMT design archive](../VSMT/README.md) on main.
+- VSMT is a proposed software scheduler abstraction using logical placement lanes over the existing eight physical MT6781 CPUs; it is not hardware SMT and does not create additional execution capacity.
+- Proposed controls: `sched_vsmt_enable` and `sched_vsmt_nr`. They are documentation/specification only and are not confirmed as present in the current kernel.
+- No VSMT scheduler code, patcher, audit, build workflow, experimental build, device boot or runtime result is claimed by this documentation update.
+- The separate [Virtual Core experiment](../virtual-core/README.md) remains a procfs/display-accounting project and must not be conflated with VSMT.
+- Existing HMP/EAS, WALT, EEVDF, physical capacity, affinity/cpuset, RT/DL, hotplug, modem, storage and GPU layers must remain unchanged while VSMT is designed and integrated.

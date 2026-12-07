@@ -126,3 +126,15 @@
 - [ ] maskهای واقعی `cpu_possible/present/online/active` را برای CPU8–15 دستکاری نکن.
 - [ ] cpuset/affinity write path را بدون ترجمهٔ دقیق virtual-to-physical تغییر نده.
 - [ ] نتیجهٔ CI، ZIP integrity، بوت و runtime app visibility را جداگانه ثبت کن.
+
+
+## VSMT preflight — 2026-12-07
+
+- [ ] Read [VSMT overview](../VSMT/README.md), [architecture](../VSMT/architecture.md), [integration matrix](../VSMT/integration.md) and [validation plan](../VSMT/validation.md).
+- [ ] Treat VSMT as scheduler metadata/placement policy over eight physical CPUs, never as hardware SMT or extra CPU capacity.
+- [ ] Keep physical CPU masks, topology, cpufreq policies and capacity accounting unchanged.
+- [ ] Verify the exact Fleux V12 scheduler structures, callbacks and locking before adding any hook; do not guess anchors or transplant newer-kernel APIs.
+- [ ] Define and validate the ABI, defaults and bounds for `sched_vsmt_enable` and `sched_vsmt_nr`; avoid collisions with Virtual Core's `sched_vcore_enable` and `sched_nr_cpu`.
+- [ ] Preserve CFS/EEVDF, PELT/WALT, HMP/EAS, RT/DL, affinity/cpuset, hotplug and isolation invariants.
+- [ ] Add fail-fast patcher + matching source audit + isolated experimental workflow; commit every change and run a new Actions build.
+- [ ] Record source audit, compile, package, artifact, boot and runtime validation independently. Documentation-only status must never be reported as implementation.

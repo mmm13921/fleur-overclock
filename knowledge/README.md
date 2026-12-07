@@ -99,3 +99,13 @@ Build #339 در آخرین بررسی هنوز در حال کامپایل بود
 - Successful BPF build: [run 47862582480](https://github.com/mmm13921/fleur-overclock/actions/runs/47862582480), commit `67e2b37ae73fb5ead84d37d1899e92124d22c2c8`.
 - Fresh V8.0 build branch: `feature/meys-v8.0-bpf`; [workflow](../.github/workflows/build-meys-v8.0.yml).
 - Kernel-side audit passed; Android runtime and device boot remain unverified.
+
+
+## MEYS VSMT — 2026-12-07
+
+- [VSMT design and status](../VSMT/README.md): scheduler-level software lanes, not hardware SMT.
+- [Architecture and capacity invariant](../VSMT/architecture.md).
+- [Proposed controls](../VSMT/interfaces.md): `sched_vsmt_enable` and `sched_vsmt_nr`; neither is implemented/verified on main.
+- [Scheduler integration matrix](../VSMT/integration.md): CFS/EEVDF, wakeup, migration, WALT, HMP/EAS, RT/DL and hotplug.
+- [Validation gates](../VSMT/validation.md).
+- This documentation commit does not implement kernel code, register a patcher/workflow, or claim a build/runtime result.
