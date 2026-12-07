@@ -168,12 +168,17 @@ if "extern void (*cpufreq_notifier_fp)" not in ext or "EXPORT_SYMBOL(cpufreq_not
     raise SystemExit("SUGOV_EXT: shared FPSGO notifier linkage is invalid")
 
 # Update the one EAS callback owned by schedutil to recognize either governor.
-callback_old = "if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov) {"
-callback_new = ("if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov ||\n"
-                "\t    old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov) {")
-if src.count(callback_old) != 1:
-    raise SystemExit("SUGOV_EXT: EAS callback anchor mismatch")
-main_new = src.replace(callback_old, callback_new, 1)
+callback_pattern = (
+    r"if\\s*\\(\\s*old_gov\\s*==\\s*&schedutil_gov\\s*\\|\\|\\s*"
+    r"policy->governor\\s*==\\s*&schedutil_gov\\s*\\)\\s*\\{"
+)
+callback_new = (
+    "if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov ||\\n"
+    "\\t    old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov) {"
+)
+main_new, callback_count = re.subn(callback_pattern, lambda _: callback_new, src, count=1)
+if callback_count != 1:
+    raise SystemExit("SUGOV_EXT: EAS callback anchor mismatch; inspect Fleux V12 callback condition")
 extern_anchor = "void sched_cpufreq_governor_change(struct cpufreq_policy *policy,"
 if main_new.count(extern_anchor) != 1:
     raise SystemExit("SUGOV_EXT: EAS callback declaration anchor mismatch")
