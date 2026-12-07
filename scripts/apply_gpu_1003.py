@@ -109,7 +109,7 @@ audit.write_text(
     "gpu_1003_voltage=93125\n"
     "gpu_1003_vsram=103125\n"
     "posdiv=1 for frequencies >= 999424 kHz\n"
-    ("dds=Fleux V12 native C implementation; ThinLTO codegen signature accepted without binary rewriting\n" if allow_thinlto_codegen else "dds=Fleux V6+ native implementation; no legacy binary patch applied\n")
+    + ("dds=Fleux V12 native C implementation; ThinLTO codegen signature accepted without binary rewriting\n" if allow_thinlto_codegen else "dds=Fleux V6+ native implementation; no legacy binary patch applied\n")
     + "\n".join(log) + "\n"
 )
 print(audit.read_text(), end="")
