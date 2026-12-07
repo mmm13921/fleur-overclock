@@ -32,7 +32,7 @@ s = replace_once(
     s,
     "extern unsigned int sysctl_sched_sync_hint_enable;\n",
     "extern unsigned int sysctl_sched_sync_hint_enable;\n"
-    "extern int sysctl_sched_vsmt_enable;\n"
+    "extern int sysctl_sched_vcore_enable;\n"
     "extern int sysctl_sched_vsmt_ratio;\n",
     "VSMT scheduler declarations",
 )
@@ -86,7 +86,7 @@ s = replace_once(
     "unsigned int sysctl_sched_sync_hint_enable = 1;\n",
     "unsigned int sysctl_sched_sync_hint_enable = 1;\n"
     "/* 0=off, 1=basic lanes, 2=software SMT2 lane placement. */\n"
-    "int sysctl_sched_vsmt_enable = 0;\n"
+    "int sysctl_sched_vcore_enable = 0;\n"
     "int sysctl_sched_vsmt_ratio = 2;\n",
     "VSMT controls",
 )
@@ -100,7 +100,7 @@ static bool sched_vsmt_preferred_cpu(struct task_struct *p, int cpu)
 {
 	int mode, ratio, lane_count, preferred_cpu;
 
-	mode = READ_ONCE(sysctl_sched_vsmt_enable);
+	mode = READ_ONCE(sysctl_sched_vcore_enable);
 	if (!mode)
 		return false;
 
@@ -214,18 +214,36 @@ p = "kernel/sysctl.c"
 s = read(p)
 s = replace_once(
     s,
+    "#include <linux/sched/sysctl.h>\n",
+    "#include <linux/sched/sysctl.h>\n#include <linux/cpuset.h>\n",
+    "VCore sched-domain rebuild declaration",
+)
+s = replace_once(
+    s,
     "static int max_sched_granularity_ns = NSEC_PER_SEC;\t/* 1 second */\n",
     "static int max_sched_granularity_ns = NSEC_PER_SEC;\t/* 1 second */\n"
     "static int min_sched_vsmt_ratio = 2;\n"
     "static int max_sched_vsmt_ratio = 128;\n"
-    "static int max_sched_vsmt_enable = 2;\n",
+    "static int max_sched_vcore_enable = 2;\n",
     "VSMT ratio bounds",
 )
 s = replace_once(
     s,
     "static struct ctl_table kern_table[] = {\n",
-    "extern int sysctl_sched_vsmt_enable;\n"
-    "extern int sysctl_sched_vsmt_ratio;\n\n"
+    "extern int sysctl_sched_vcore_enable;\n"
+    "extern int sysctl_sched_vsmt_ratio;\n"
+    "static int min_sched_vcore_enable = 0;\n"
+    "static int max_sched_vcore_enable = 2;\n"
+    "static int proc_sched_vcore_enable(struct ctl_table *table, int write,\n"
+    "\t\t\t\t   void *buffer, size_t *lenp, loff_t *ppos)\n"
+    "{\n"
+    "\tint old_value = READ_ONCE(sysctl_sched_vcore_enable);\n"
+    "\tint ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);\n"
+    "\n"
+    "\tif (!ret && write && old_value != READ_ONCE(sysctl_sched_vcore_enable))\n"
+    "\t\trebuild_sched_domains();\n"
+    "\treturn ret;\n"
+    "}\n\n"
     "static struct ctl_table kern_table[] = {\n",
     "VSMT sysctl declarations",
 )
@@ -235,13 +253,13 @@ needle = """#ifdef CONFIG_SMP
 """
 entries = """#ifdef CONFIG_SMP
 	{
-		.procname	= "sched_vsmt_enable",
-		.data		= &sysctl_sched_vsmt_enable,
+		.procname	= "sched_vcore_enable",
+		.data		= &sysctl_sched_vcore_enable,
 		.maxlen		= sizeof(int),
 		.mode		= 0644,
-		.proc_handler	= proc_dointvec_minmax,
-		.extra1		= &zero,
-		.extra2		= &max_sched_vsmt_enable,
+		.proc_handler	= proc_sched_vcore_enable,
+		.extra1		= &min_sched_vcore_enable,
+		.extra2		= &max_sched_vcore_enable,
 	},
 	{
 		.procname	= "sched_vsmt_ratio",
@@ -269,7 +287,8 @@ s = replace_once(
     "#define SD_NUMA\t\t\t0x4000\t/* cross-node balancing */\n"
     "#define SD_VSMT\t\t0x8000\t/* MEYS software-lane domain */\n"
     "extern const struct cpumask *cpu_vsmttopology_mask(int cpu);\n"
-    "extern const struct cpumask *cpu_vsmtdomain_mask(int cpu);\n",
+    "extern const struct cpumask *cpu_vsmtdomain_mask(int cpu);\n"
+    "extern int sysctl_sched_vcore_enable;\n",
     "VSMT domain flag and topology declaration",
 )
 write(p, s)
@@ -291,6 +310,8 @@ s = replace_once(
     "\tint first = cpu & ~1;\n"
     "\tint sibling;\n"
     "\n"
+    "\tif (!READ_ONCE(sysctl_sched_vcore_enable))\n"
+    "\t\treturn cpumask_of(cpu);\n"
     "\tif (!cpu_possible(first))\n"
     "\t\tfirst = cpu;\n"
     "\tsibling = first ^ 1;\n"
@@ -310,6 +331,8 @@ s = replace_once(
     " */\n"
     "const struct cpumask *cpu_vsmtdomain_mask(int cpu)\n"
     "{\n"
+    "\tif (!READ_ONCE(sysctl_sched_vcore_enable))\n"
+    "\t\treturn cpumask_of(cpu);\n"
     "\treturn cpu_possible_mask;\n"
     "}\n"
     "\n"
@@ -336,9 +359,14 @@ s = replace_once(
     " * SMT level is pruned on this non-SMT device, leaving physical pairs,\n"
     " * then the full-system VSMT domain (domain2).\n"
     " */\n"
+    "static int cpu_vsmttopology_flags(void)\n"
+    "{\n"
+    "\treturn READ_ONCE(sysctl_sched_vcore_enable) ? SD_VSMT : 0;\n"
+    "}\n"
+    "\n"
     "static int cpu_vsmtdomain_flags(void)\n"
     "{\n"
-    "\treturn SD_VSMT;\n"
+    "\treturn READ_ONCE(sysctl_sched_vcore_enable) ? SD_VSMT : 0;\n"
     "}\n"
     "\n"
     "/*\n * Topology list, bottom-up.\n */\n"
@@ -351,11 +379,12 @@ s = replace_once(
     "\t{ cpu_coregroup_mask, cpu_core_flags, SD_INIT_NAME(MC) },\n"
     "#endif\n"
     "\t{ cpu_cpu_mask, SD_INIT_NAME(DIE) },",
-    "\t{ cpu_vsmttopology_mask, SD_INIT_NAME(VSMT_PAIR) },\n"
+    "\t{ cpu_vsmttopology_mask, cpu_vsmttopology_flags, SD_INIT_NAME(VSMT_PAIR) },\n"
     "#ifdef CONFIG_SCHED_MC\n"
     "\t{ cpu_coregroup_mask, cpu_core_flags, SD_INIT_NAME(MC) },\n"
     "#endif\n"
-    "\t{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) },",
+    "\t{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) },\n"
+    "\t{ cpu_cpu_mask, SD_INIT_NAME(DIE) },",
     "VSMT three-level sched_domain topology",
 )
 write(p, s)
@@ -376,7 +405,7 @@ static bool sched_vsmt_preferred_group(struct task_struct *p,
 	int ratio, lane_count, preferred_cpu;
 
 	if (!(env->sd->flags & SD_VSMT) ||
-	    READ_ONCE(sysctl_sched_vsmt_enable) != 2)
+	    READ_ONCE(sysctl_sched_vcore_enable) != 2)
 		return false;
 
 	ratio = clamp(READ_ONCE(sysctl_sched_vsmt_ratio), 2, 128);
@@ -408,7 +437,7 @@ s = replace_once(
     "\t\tp = list_last_entry(tasks, struct task_struct, se.group_node);\n",
     "\t\tp = NULL;\n"
     "\t\tif ((env->sd->flags & SD_VSMT) &&\n"
-    "\t\t    READ_ONCE(sysctl_sched_vsmt_enable) == 2) {\n"
+    "\t\t    READ_ONCE(sysctl_sched_vcore_enable) == 2) {\n"
     "\t\t\tscanned = 0;\n"
     "\t\t\tlist_for_each_entry_reverse(candidate, tasks, se.group_node) {\n"
     "\t\t\t\tif (scanned++ >= sched_nr_migrate_break)\n"
@@ -434,15 +463,20 @@ checks = {
     "fair_idle_placement": "sched_vsmt_preferred_cpu(p, i)" in read("kernel/sched/fair.c"),
     "eevdf_lane_ordering": "return sched_vsmt_entity_before(a, b);" in read("kernel/sched/fair.c"),
     "eevdf_picker_uses_lane_order": "entity_before(curr, best)" in read("kernel/sched/fair.c"),
-    "enable_sysctl": '"sched_vsmt_enable"' in read("kernel/sysctl.c"),
-    "enable_mode2_bound": "max_sched_vsmt_enable = 2" in read("kernel/sysctl.c"),
-    "enable_default_off": "int sysctl_sched_vsmt_enable = 0;" in read("kernel/sched/fair.c"),
+    "vcore_enable_sysctl": '"sched_vcore_enable"' in read("kernel/sysctl.c"),
+    "vcore_mode_range": "max_sched_vcore_enable = 2" in read("kernel/sysctl.c") and "min_sched_vcore_enable = 0" in read("kernel/sysctl.c"),
+    "enable_default_off": "int sysctl_sched_vcore_enable = 0;" in read("kernel/sched/fair.c"),
     "ratio_sysctl": '"sched_vsmt_ratio"' in read("kernel/sysctl.c"),
     "ratio_bounds": "max_sched_vsmt_ratio = 128" in read("kernel/sysctl.c"),
     "ratio_based_lane_mapping": read("kernel/sched/fair.c").count("preferred_cpu = (p->sched_vsmt_lane % lane_count) / ratio;") == 3,
     "vsmt_domain_flag": "#define SD_VSMT" in read("include/linux/sched/topology.h"),
     "vsmt_pair_topology_mask": "cpu_vsmttopology_mask" in read("arch/arm64/kernel/topology.c"),
     "vsmt_domain2_full_possible_mask": "return cpu_possible_mask;" in read("arch/arm64/kernel/topology.c"),
+    "vcore_mode0_pair_disabled": "return cpumask_of(cpu);" in read("arch/arm64/kernel/topology.c"),
+    "vcore_mode0_domain2_disabled": "return cpumask_of(cpu);" in read("arch/arm64/kernel/topology.c"),
+    "vcore_domain_rebuild_handler": "rebuild_sched_domains();" in read("kernel/sysctl.c"),
+    "vcore_stock_die_domain_restored": "{ cpu_cpu_mask, SD_INIT_NAME(DIE) }" in read("kernel/sched/topology.c"),
+    "vcore_pair_dynamic_flags": "cpu_vsmttopology_flags" in read("kernel/sched/topology.c"),
     "vsmt_domain2_uses_full_mask": "{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) }" in read("kernel/sched/topology.c"),
     "vsmt_domain2_topology": "cpu_vsmtdomain_flags" in read("kernel/sched/topology.c"),
     "vsmt_domain2_name": "SD_INIT_NAME(VSMT)" in read("kernel/sched/topology.c"),
@@ -455,7 +489,7 @@ if not all(checks.values()):
 
 lines = [
     "vsmt_model=software virtual lanes; not hardware SMT",
-    "vsmt_enable_default=0 (off); 1=basic lanes; 2=software SMT2 mode",
+    "sched_vcore_enable=0 normal scheduler; 1 software SMT mode 1; 2 software SMT mode 2",
     "vsmt_ratio2_mode=two software lanes per physical CPU; shared physical runqueue; no simultaneous execution",
     "vsmt_ratio_default=2",
     "vsmt_ratio_range=2..128",
@@ -464,8 +498,8 @@ lines = [
     "vsmt_dynamic_ratio=existing lane IDs normalized against current ratio",
     "vsmt_eevdf=vruntime primary key; lane deterministic tie-break on equal vruntime",
     "vsmt_cpu_placement=FAIR wakeup idle/active CPU tie-break only",
-    "vsmt_sched_domains=domain0 physical CPU pairs; domain1 capacity cluster; domain2 full-system VSMT domain",
-    "vsmt_load_balance=domain2 prefers mode-2 lane tasks mapped to destination cluster; bounded scan and normal fallback",
+    "vsmt_sched_domains=mode0 stock domains; modes1-2 add physical-pair domain0 and full-system domain2",
+    "vsmt_load_balance=mode0 stock; mode1 standard domain2; mode2 lane-aware domain2 detach with normal fallback",
     "vsmt_migration=lane identity follows task; physical migration remains standard scheduler migration",
     "vsmt_cgroups=normal EEVDF entity hierarchy and weights retained; no per-lane weight bypass",
     "vsmt_runqueues=shared physical per-CPU runqueues; no synthetic independent execution queues",
