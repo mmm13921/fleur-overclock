@@ -175,6 +175,14 @@ s = replace_once(
 
 # EEVDF RB-tree order: vruntime remains the primary key. Lane identity only
 # orders exact vruntime ties, keeping comparator ordering transitive/stable.
+s = replace_once(
+    s,
+    "static inline int entity_before(struct sched_entity *a,\\n",
+    "static bool sched_vsmt_entity_before(struct sched_entity *a, struct sched_entity *b);\\n\\n"
+    "static inline int entity_before(struct sched_entity *a,\\n",
+    "VSMT EEVDF helper prototype",
+)
+
 old_entity = """static inline int entity_before(struct sched_entity *a,
 				struct sched_entity *b)
 {
