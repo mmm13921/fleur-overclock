@@ -87,3 +87,14 @@
 - Commitهای بعدی بار نمایشی `/proc/stat` را دوبرابر و سقف `CONFIG_NR_CPUS` را ۱۶ کردند. آخرین commit بررسی‌شده `f0c9229f13928a1877fd18a039e48df2594af15d` است.
 - Build #339، run [47679645654](https://github.com/mmm13921/fleur-overclock/actions/runs/47679645654)، در آخرین بررسی در مرحلهٔ کامپایل بود؛ package/artifact هنوز آماده نبود. وضعیت جدید باید پیش از هر ادعای موفقیت دوباره بررسی شود.
 - این مدل ۱۶ CPU واقعی نمی‌سازد. sysfs topology، online masks، cpufreq و cpuset هنوز بر پایهٔ ۸ CPU واقعی هستند؛ بیت‌های CPU8–15 نباید مستقیماً در maskهای واقعی کرنل فعال شوند.
+
+
+## MEYS V7.9 / V8.0 BPF status — 2026-12-07
+
+- BPF-enabled V7.9 source: branch `feature/android-bpf-v7.9`, commit `67e2b37ae73fb5ead84d37d1899e92124d22c2c8`.
+- Successful Actions run: [47862582480](https://github.com/mmm13921/fleur-overclock/actions/runs/47862582480); conclusion `success`; BPF config audit passed; artifact `MEYS-V7.9` uploaded.
+- Fresh V8.0 branch: `feature/meys-v8.0-bpf`, based on the exact successful BPF commit. Workflow: [build-meys-v8.0.yml](../../.github/workflows/build-meys-v8.0.yml).
+- V8.0 compile/package outcome is pending its new Actions run.
+- CI success does not establish device boot or Android userspace BPF runtime. ROM-side bpfloader, ELF objects, bpffs setup/pinning and SELinux policy remain separate.
+- Technical archive: [BPF/README.md](../../BPF/README.md).
+
