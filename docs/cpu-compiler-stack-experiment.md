@@ -23,3 +23,5 @@ The experiment uses Clang O3's supported loop/inlining/backend optimization pipe
 
 ## Acceptance criteria
 A successful build proves compilation and packaging only. Boot and repeatable on-device testing are required. Compare against the boot-tested A55 image at matched frequency, workload, thermal state and power mode; record cycles, IPC, throughput, latency, temperature and power. Keep this branch experimental until gains are reproducible.
+
+Packaging note: compiler-stack test artifacts are packaged independently of optional SUGOV EXT audit reports; those reports are not required by this compiler-only test profile.
