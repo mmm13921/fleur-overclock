@@ -29,8 +29,7 @@ if not config.is_file() or not config_tool.is_file():
     raise SystemExit("kernel .config or scripts/config is missing")
 
 # Android's BPF loader and network accounting baseline, plus JIT and tracing.
-# BPF_JIT_ALWAYS_ON is intentionally not forced: retain the interpreter
-# fallback on this older vendor kernel.
+# ARM64 Android 4.19 requires JIT-only BPF execution; bpfilter stays disabled.
 enable = [
     "MODULES",
     "BPF_SYSCALL",
@@ -52,6 +51,7 @@ enable = [
 ]
 for symbol in enable:
     subprocess.run([str(config_tool), "--file", str(config), "--enable", symbol], check=True)
+subprocess.run([str(config_tool), "--file", str(config), "--disable", "BPFILTER"], check=True)
 
 subprocess.run([
     "make", "-C", str(src), "O=" + str(out), "olddefconfig",
@@ -84,6 +84,8 @@ lines = config.read_text().splitlines()
 missing_config = [item for item in required if item not in lines]
 if missing_config:
     raise SystemExit("Required Android eBPF config did not survive olddefconfig: " + ", ".join(missing_config))
+if "# CONFIG_BPFILTER is not set" not in lines:
+    raise SystemExit("BPFILTER must remain disabled; Android uses bpfloader, not bpfilter.")
 
 # Android 4.19 ARM64 requires JIT-only eBPF execution for its base config.
 # BPFILTER stays disabled; Android uses bpfloader rather than bpfilter.
