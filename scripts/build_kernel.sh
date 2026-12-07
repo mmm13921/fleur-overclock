@@ -259,7 +259,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "m
     grep -qx "CONFIG_CPU_FREQ_GOV_WALT=y" "$OUT_DIR/.config" || { echo "Dedicated WALT governor did not survive olddefconfig." >&2; exit 1; }
   fi
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" ]]; then
   grep -qx "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y" "$OUT_DIR/.config" || { echo "SUGOV_EXT did not survive olddefconfig." >&2; exit 1; }
   python3 -m py_compile "$WORKSPACE/scripts/audit_sugov_ext.py"
   python3 "$WORKSPACE/scripts/audit_sugov_ext.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/sugov-ext-audit.txt"
