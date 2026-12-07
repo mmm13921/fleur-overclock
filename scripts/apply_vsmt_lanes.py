@@ -351,39 +351,18 @@ s = replace_once(
     "VSMT topology flag allow-list",
 )
 
-# Keep the custom VSMT hierarchy levels from being discarded by generic
-# degenerate-domain pruning. Topology markers do not alter normal migration.
+# VSMT flags describe valid scheduling levels even though these levels
+# intentionally do not add another physical CPU group. Mark them as
+# non-degenerate using the same no-groups rule as SD_WAKE_AFFINE.
 s = replace_once(
     s,
-    "static int sd_degenerate(struct sched_domain *sd)\\n"
-    "{\\n"
-    "\\tif (cpumask_weight(sched_domain_span(sd)) == 1)\\n"
-    "\\t\\treturn 1;\\n",
-    "static int sd_degenerate(struct sched_domain *sd)\\n"
-    "{\\n"
-    "\\tif (cpumask_weight(sched_domain_span(sd)) == 1)\\n"
-    "\\t\\treturn 1;\\n"
-    "\\n"
-    "\\t/* Keep enabled MEYS VSMT levels even with a single group. */\\n"
-    "\\tif (sd->flags & (SD_VSMT | SD_VSMT_PAIR))\\n"
-    "\\t\\treturn 0;\\n",
-    "preserve non-singleton VSMT domains",
-)
-s = replace_once(
-    s,
-    "\\tif (sd_degenerate(parent))\\n"
-    "\\t\\treturn 1;\\n"
-    "\\n"
-    "\\tif (!cpumask_equal(sched_domain_span(sd), sched_domain_span(parent)))\\n",
-    "\\tif (sd_degenerate(parent))\\n"
-    "\\t\\treturn 1;\\n"
-    "\\n"
-    "\\t/* Do not collapse stock MC/DIE against an adjacent VSMT level. */\\n"
-    "\\tif ((sd->flags | parent->flags) & (SD_VSMT | SD_VSMT_PAIR))\\n"
-    "\\t\\treturn 0;\\n"
-    "\\n"
-    "\\tif (!cpumask_equal(sched_domain_span(sd), sched_domain_span(parent)))\\n",
-    "preserve VSMT hierarchy during parent pruning",
+    "\t/* Following flags don't use groups */\n"
+    "\tif (sd->flags & (SD_WAKE_AFFINE))\n"
+    "\t\treturn 0;\n",
+    "\t/* Following flags don't use groups */\n"
+    "\tif (sd->flags & (SD_WAKE_AFFINE | SD_VSMT | SD_VSMT_PAIR))\n"
+    "\t\treturn 0;\n",
+    "preserve VSMT domains without extra physical groups",
 )
 
 s = replace_once(
@@ -518,8 +497,7 @@ checks = {
     "vcore_pair_flag_callback": "return READ_ONCE(sysctl_sched_vcore_enable) ? SD_VSMT_PAIR : 0;" in read("kernel/sched/topology.c"),
     "vsmt_domain2_uses_full_mask": "{ cpu_vsmtdomain_mask, cpu_vsmtdomain_flags, SD_INIT_NAME(VSMT) }" in read("kernel/sched/topology.c"),
     "vsmt_domain2_topology": "cpu_vsmtdomain_flags" in read("kernel/sched/topology.c"),
-    "vsmt_degenerate_domain_preserved": "if (sd->flags & (SD_VSMT | SD_VSMT_PAIR))" in read("kernel/sched/topology.c"),
-    "vsmt_parent_pruning_preserved": "if ((sd->flags | parent->flags) & (SD_VSMT | SD_VSMT_PAIR))" in read("kernel/sched/topology.c"),
+    "vsmt_degenerate_domain_preserved": "SD_WAKE_AFFINE | SD_VSMT | SD_VSMT_PAIR" in read("kernel/sched/topology.c"),
     "vsmt_domain2_name": "SD_INIT_NAME(VSMT)" in read("kernel/sched/topology.c"),
     "vsmt_topology_macro_continuation": " SD_SHARE_POWERDOMAIN | SD_VSMT_PAIR | \\\n" in read("kernel/sched/topology.c"),
     "vsmt_lane_aware_lb_helper": "sched_vsmt_preferred_group" in read("kernel/sched/fair.c"),
