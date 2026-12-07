@@ -129,6 +129,7 @@ SCHED_PROTECTED = {
     "sched_autogroup_enabled",
     "sched_energy_aware",
     "sched_cpu_mode",
+    "sched_vcore_enable",
     "sched_rt_period_us",
     "sched_rt_runtime_us",
     "sched_rr_timeslice_ms",
