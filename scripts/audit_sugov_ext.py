@@ -21,7 +21,9 @@ plus = plus_path.read_text()
 
 checks = {
     "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y": "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y" in config,
-    "schedutil remains default": "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" in config,
+    "sugov_ext is configured as default": "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" in config and
+        "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" not in config,
+    "schedutil remains built-in": "CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y" in config,
     "independent governor registration": '.name' in ext and '"sugov_ext"' in ext,
     "shared FPSGO notifier": "extern void (*cpufreq_notifier_fp)" in ext and
         "EXPORT_SYMBOL(cpufreq_notifier_fp)" not in ext,
@@ -48,6 +50,7 @@ checks = {
     "Kconfig wiring": "config CPU_FREQ_GOV_SUGOV_EXT" in kconfig and
         "select CPU_FREQ_GOV_SCHEDUTIL" in kconfig,
     "Makefile wiring": "CONFIG_CPU_FREQ_GOV_SUGOV_EXT) += cpufreq_sugov_ext.o" in makefile,
+    "Kconfig default choice": "config CPU_FREQ_DEFAULT_GOV_SUGOV_EXT" in kconfig,
 }
 failed = [name for name, ok in checks.items() if not ok]
 result = "FAIL" if failed else "PASS"

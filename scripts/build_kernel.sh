@@ -224,6 +224,8 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "m
 fi
 if [[ "$BUILD_LABEL" == "MEYS-V8.0" ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_SUGOV_EXT
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable CPU_FREQ_DEFAULT_GOV_SCHEDUTIL
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_DEFAULT_GOV_SUGOV_EXT
 fi
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_CONSERVATIVE
@@ -248,7 +250,13 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "m
   grep -qx "CONFIG_SCHED_HMP_PLUS=y" "$OUT_DIR/.config" || { echo "CONFIG_SCHED_HMP_PLUS did not survive olddefconfig; enhanced HMP migration is incomplete." >&2; exit 1; }
   grep -qx "CONFIG_IRQ_TIME_ACCOUNTING=y" "$OUT_DIR/.config" || { echo "CONFIG_IRQ_TIME_ACCOUNTING is required for native WALT demand accounting." >&2; exit 1; }
   grep -qx "CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "EAS requires schedutil support." >&2; exit 1; }
-  grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "schedutil must remain the default governor for the HMP/EAS baseline." >&2; exit 1; }
+  if [[ "$BUILD_LABEL" == "MEYS-V8.0" ]]; then
+    grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SUGOV_EXT=y" "$OUT_DIR/.config" || { echo "SUGOV_EXT must be the default governor for MEYS V8.0." >&2; exit 1; }
+    ! grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "schedutil default must be disabled for MEYS V8.0." >&2; exit 1; }
+    grep -qx "CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "schedutil implementation must remain built-in." >&2; exit 1; }
+  else
+    grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "schedutil must remain the default governor for the HMP/EAS baseline." >&2; exit 1; }
+  fi
   if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
     grep -qx "CONFIG_CPU_FREQ_GOV_WALT=y" "$OUT_DIR/.config" || { echo "Dedicated WALT governor did not survive olddefconfig." >&2; exit 1; }
   fi
@@ -387,7 +395,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   if [[ -f "$ARTIFACT_DIR/walt-demand-engine-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/walt-demand-engine-audit.txt" "$ARTIFACT_DIR/walt-controls-mt6781-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/waltgov-mt6781-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/waltgov-mt6781-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/sugov-ext-audit.txt" ]]; then
-    echo "cpufreq_sugov_ext=independent MTK-aware schedutil clone; preserves policy masks, IOWAIT, fast/deferred switch, native nonlinear OPP mapping and EAS callback; target_load default 80 range 1..100; schedutil remains default"
+    echo "cpufreq_sugov_ext=independent MTK-aware schedutil clone; preserves policy masks, IOWAIT, fast/deferred switch, native nonlinear OPP mapping and EAS callback; target_load default 80 range 1..100; sugov_ext is default and schedutil remains built-in/selectable"
     echo "sugov_ext_audits=sugov-ext-patch-audit.txt;sugov-ext-audit.txt"
     sha256sum "$ARTIFACT_DIR/sugov-ext-patch-audit.txt" "$ARTIFACT_DIR/sugov-ext-audit.txt"
   fi

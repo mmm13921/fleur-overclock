@@ -218,6 +218,20 @@ config CPU_FREQ_GOV_SUGOV_EXT
 	  the default governor unless explicitly selected at runtime.
 '''
 ks_new = ks[:next_entry] + "\n" + kconfig_block + ks[next_entry:]
+default_choice_block = '''
+config CPU_FREQ_DEFAULT_GOV_SUGOV_EXT
+	bool "sugov_ext"
+	depends on SMP
+	select CPU_FREQ_GOV_SUGOV_EXT
+	select CPU_FREQ_GOV_PERFORMANCE
+	help
+	  Use the independent MediaTek-aware sugov_ext governor by default.
+	  The original schedutil governor remains built-in and selectable.
+'''
+if ks_new.count("\nendchoice\n") != 1:
+    raise SystemExit("SUGOV_EXT: default governor choice anchor mismatch")
+ks_new = ks_new.replace("\nendchoice\n",
+    "\n" + default_choice_block + "\nendchoice\n", 1)
 
 make_anchor = "obj-$(CONFIG_CPU_FREQ_GOV_SCHEDUTIL) += cpufreq_schedutil.o"
 if ms.count(make_anchor) != 1:
@@ -251,6 +265,8 @@ checks = {
     "Kconfig wiring": "config CPU_FREQ_GOV_SUGOV_EXT" in ks_new,
     "Makefile wiring": "CONFIG_CPU_FREQ_GOV_SUGOV_EXT) += cpufreq_sugov_ext.o" in ms_new,
     "schedutil default accessor retained": "return &schedutil_gov;" in main_new,
+    "SUGOV_EXT default choice": "config CPU_FREQ_DEFAULT_GOV_SUGOV_EXT" in ks_new and
+        "select CPU_FREQ_GOV_SUGOV_EXT" in ks_new,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
@@ -262,7 +278,7 @@ audit.write_text(
     "target=Fleux V12 Linux 4.19.325 MT6781\n"
     "implementation=independent cloned SUGOV_EXT governor\n"
     "governor_name=sugov_ext\n"
-    "default_governor=schedutil (unchanged)\n"
+    "default_governor=sugov_ext (MEYS V8.0 profile)\n"
     "target_load=default 80; accepted range 1..100; sysfs read/write\n"
     "rate_limits=independent up_rate_limit_us and down_rate_limit_us\n"
     "opp_mapping=Fleux MTK nonlinear mtk_map_util_freq path retained\n"
