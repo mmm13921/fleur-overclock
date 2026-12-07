@@ -32,7 +32,7 @@ s = replace_once(
     s,
     "extern unsigned int sysctl_sched_sync_hint_enable;\n",
     "extern unsigned int sysctl_sched_sync_hint_enable;\n"
-    "extern int sysctl_sched_vsmt_enable = 1;\n"
+    "extern int sysctl_sched_vsmt_enable;\n"
     "extern int sysctl_sched_vsmt_ratio;\n",
     "VSMT scheduler declarations",
 )
@@ -85,8 +85,8 @@ s = replace_once(
     s,
     "unsigned int sysctl_sched_sync_hint_enable = 1;\n",
     "unsigned int sysctl_sched_sync_hint_enable = 1;\n"
-    "/* Software virtual-lane policy; CPU placement is opt-in. */\n"
-    "int sysctl_sched_vsmt_enable;\n"
+    "/* Software virtual-lane policy; enabled by default, runtime opt-out. */\n"
+    "int sysctl_sched_vsmt_enable = 1;\n"
     "int sysctl_sched_vsmt_ratio = 2;\n",
     "VSMT controls",
 )
