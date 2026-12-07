@@ -1,12 +1,13 @@
-name: MEYS V8.0
+name: MEYS V8.1
 # Isolated SUGOV_EXT linkage validation branch.
-run-name: MEYS V8.0
+run-name: MEYS V8.1
 
 on:
   push:
     branches:
-      - feature/meys-v8.0-bpf
+      - feature/meys-v8.1-bpf
       - fix/sugov-ext-linkage
+      - build/meys-v8.1
     paths:
       - 'scripts/apply_vsmt_lanes.py'
       - 'scripts/apply_android_bpf.py'
@@ -19,7 +20,7 @@ on:
       - 'docs/vsmt-software-lanes.md'
       - 'docs/vsmt-domain2-load-balance.md'
       - '.github/workflows/build-vsmt-soft-smt.yml'
-      - '.github/workflows/build-meys-v8.0.yml'
+      - '.github/workflows/build-meys-v8.1.yml'
   workflow_dispatch:
 
 permissions:
@@ -27,20 +28,20 @@ permissions:
   actions: read
 
 concurrency:
-  group: meys-v8.0-bpf-${{ github.ref }}
+  group: meys-v8.1-bpf-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build MEYS V8.0
+    name: Build MEYS V8.1
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: MEYS-V8.0
+      BUILD_LABEL: MEYS-V8.1
     steps:
-      - name: Checkout MEYS V8.0 source
+      - name: Checkout MEYS V8.1 source
         uses: actions/checkout@v4
 
       - name: Install build dependencies
@@ -66,7 +67,7 @@ jobs:
           bash -n scripts/build_kernel.sh
           python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
 
-      - name: Build MEYS V8.0
+      - name: Build MEYS V8.1
         run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
 
       - name: Package verified AnyKernel3 ZIP
@@ -90,7 +91,7 @@ jobs:
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/vsmt-audit.txt artifacts/bpf-android-audit.txt "$AK_DIR/"
           cp artifacts/sugov-ext-patch-audit.txt artifacts/sugov-ext-audit.txt "$AK_DIR/"
-          ZIP_NAME="MEYS-V8.0-AnyKernel3.zip"
+          ZIP_NAME="MEYS-V8.1-AnyKernel3.zip"
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md bpf-android-audit.txt vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt
@@ -101,30 +102,30 @@ jobs:
       - name: Upload kernel, AnyKernel3 ZIP and audits
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V8.0
+          name: MEYS-V8.1
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish MEYS V8.0 as the latest release
-        if: success() && github.ref == 'refs/heads/feature/meys-v8.0-bpf'
+      - name: Publish MEYS V8.1 as the latest release
+        if: success() && github.ref == 'refs/heads/feature/meys-v8.1-bpf'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          TAG_NAME: meys-v8.0
+          TAG_NAME: meys-v8.1
         run: |
           set -Eeuo pipefail
-          mkdir -p "$RUNNER_TEMP/meys-v8.0-release"
-          gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name MEYS-V8.0 --dir "$RUNNER_TEMP/meys-v8.0-release"
-          ZIP_PATH="$(find "$RUNNER_TEMP/meys-v8.0-release" -type f -name 'MEYS-V8.0-AnyKernel3.zip' -print -quit)"
-          SHA_PATH="$(find "$RUNNER_TEMP/meys-v8.0-release" -type f -name 'MEYS-V8.0-AnyKernel3.zip.sha256' -print -quit)"
+          mkdir -p "$RUNNER_TEMP/meys-v8.1-release"
+          gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name MEYS-V8.1 --dir "$RUNNER_TEMP/meys-v8.1-release"
+          ZIP_PATH="$(find "$RUNNER_TEMP/meys-v8.1-release" -type f -name 'MEYS-V8.1-AnyKernel3.zip' -print -quit)"
+          SHA_PATH="$(find "$RUNNER_TEMP/meys-v8.1-release" -type f -name 'MEYS-V8.1-AnyKernel3.zip.sha256' -print -quit)"
           test -s "$ZIP_PATH"
           test -s "$SHA_PATH"
           git tag -f "$TAG_NAME" "$GITHUB_SHA"
           git push origin "refs/tags/$TAG_NAME" --force
           if gh release view "$TAG_NAME" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --repo "$REPO" --clobber
-            gh release edit "$TAG_NAME" --repo "$REPO" --title "MEYS V8.0" --notes "changelog: BPF integration" --latest
+            gh release edit "$TAG_NAME" --repo "$REPO" --title "MEYS V8.1" --notes "changelog: BPF integration" --latest
           else
-            gh release create "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --repo "$REPO" --title "MEYS V8.0" --notes "changelog: BPF integration" --latest
+            gh release create "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --repo "$REPO" --title "MEYS V8.1" --notes "changelog: BPF integration" --latest
           fi
