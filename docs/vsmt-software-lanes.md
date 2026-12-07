@@ -1,6 +1,6 @@
-# MEYS Software VSMT lanes
+# MEYS V7.8 — Software VSMT lanes
 
-## Scope
+## V7.8 scope
 
 This feature is a software scheduling policy for the MT6781's existing eight CPUs. It is not hardware SMT, does not create execution units, and does not expose additional Linux CPUs.
 
