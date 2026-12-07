@@ -13,6 +13,24 @@ audit = pathlib.Path(sys.argv[3]).resolve()
 config = out / ".config"
 config_tool = src / "scripts" / "config"
 
+# Fleux V12's dormant sk_msg implementation references the socket protocol
+# callback but omits its local declaration. Enabling BPF_STREAM_PARSER compiles
+# this path, so apply the minimal Linux 4.19-compatible declaration before build.
+skmsg = src / "net" / "core" / "skmsg.c"
+if not skmsg.is_file():
+    raise SystemExit("net/core/skmsg.c is missing; cannot enable BPF stream parser safely")
+skmsg_text = skmsg.read_text()
+func = "struct sk_psock *sk_psock_init(struct sock *sk, int node)\\n{\\n"
+decl = "\\tstruct proto *prot = READ_ONCE(sk->sk_prot);\\n"
+if "psock->saved_destroy = prot->destroy;" not in skmsg_text:
+    raise SystemExit("Unexpected sk_psock_init implementation; refusing an unsafe source rewrite")
+if func not in skmsg_text:
+    raise SystemExit("Cannot locate sk_psock_init() in net/core/skmsg.c")
+start = skmsg_text.index(func) + len(func)
+if decl not in skmsg_text[start:start + 256]:
+    skmsg_text = skmsg_text[:start] + decl + skmsg_text[start:]
+    skmsg.write_text(skmsg_text)
+
 required_sources = [
     "kernel/bpf/core.c",
     "kernel/bpf/syscall.c",
