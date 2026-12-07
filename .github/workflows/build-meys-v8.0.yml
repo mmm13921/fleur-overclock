@@ -118,12 +118,11 @@ jobs:
           TAG_NAME: meys-v8.1
         run: |
           set -Eeuo pipefail
-          mkdir -p "$RUNNER_TEMP/meys-v8.1-release"
-          gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name MEYS-V8.1 --dir "$RUNNER_TEMP/meys-v8.1-release"
-          ZIP_PATH="$(find "$RUNNER_TEMP/meys-v8.1-release" -type f -name 'MEYS-V8.1-AnyKernel3.zip' -print -quit)"
-          SHA_PATH="$(find "$RUNNER_TEMP/meys-v8.1-release" -type f -name 'MEYS-V8.1-AnyKernel3.zip.sha256' -print -quit)"
+          ZIP_PATH="$GITHUB_WORKSPACE/artifacts/MEYS-V8.1-AnyKernel3.zip"
+          SHA_PATH="$GITHUB_WORKSPACE/artifacts/MEYS-V8.1-AnyKernel3.zip.sha256"
           test -s "$ZIP_PATH"
           test -s "$SHA_PATH"
+          (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum -c "MEYS-V8.1-AnyKernel3.zip.sha256")
           git tag -f "$TAG_NAME" "$GITHUB_SHA"
           git push origin "refs/tags/$TAG_NAME" --force
           if gh release view "$TAG_NAME" --repo "$REPO" >/dev/null 2>&1; then
