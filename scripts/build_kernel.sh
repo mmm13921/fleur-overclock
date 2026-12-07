@@ -291,6 +291,11 @@ grep -qx "CONFIG_F2FS_FS_XATTR=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS_ENCRYPTION=y" "$OUT_DIR/.config"
 grep -q "^result=PASS$" "$ARTIFACT_DIR/storage-projectid-audit.txt"
 grep -q "^result=PASS$" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
+# Keep the MT6781 GPU PLL implementation at baseline tuning: its verified
+# binary DDS/posdiv signature is consumed by apply_gpu_1003.py.
+GPU_MAKEFILE="$SRC_DIR/drivers/gpu/mediatek/gpufreq/v1/mt6781/Makefile"
+grep -q '^CFLAGS_REMOVE_mtk_gpufreq_plat\.o' "$GPU_MAKEFILE" || printf '\n# Preserve verified MT6781 GPU DDS/posdiv machine-code signature.\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a76\n' >> "$GPU_MAKEFILE"
+grep -q 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a76' "$GPU_MAKEFILE" || { echo "Failed to isolate GPU PLL object from A76 tuning" >&2; exit 1; }
 KCFLAGS="-mtune=cortex-a76" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 IMAGE="$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
 if [[ ! -s "$IMAGE" ]]; then
@@ -304,7 +309,7 @@ python3 -m py_compile "$WORKSPACE/scripts/port_mods.py" "$WORKSPACE/scripts/appl
 python3 "$WORKSPACE/scripts/apply_gpu_1003.py" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/Image.gz-dtb"
 mv "$ARTIFACT_DIR/Image.gz-dtb.audit" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
-printf "%s\n" "compiler_tuning=-mtune=cortex-a76" "scope=global kernel C translation units; not an A76-only runtime code path" "isa=unchanged; no -mcpu or -march override" "validation=compare IPC, cycles, throughput, latency, thermals, power and stability at matched frequency/workload" > "$ARTIFACT_DIR/a76-compiler-tuning-audit.txt"
+printf "%s\n" "compiler_tuning=-mtune=cortex-a76" "scope=global kernel C translation units except MT6781 GPU PLL object, kept baseline to preserve verified DDS/posdiv binary signature" "isa=unchanged; no -mcpu or -march override" "validation=compare IPC, cycles, throughput, latency, thermals, power and stability at matched frequency/workload" > "$ARTIFACT_DIR/a76-compiler-tuning-audit.txt"
 cp "$OUT_DIR/.config" "$ARTIFACT_DIR/kernel.config"
 cp "$OUT_DIR/hyperos-filesystem-audit.txt" "$ARTIFACT_DIR/hyperos-filesystem-audit.txt"
 git -C "$SRC_DIR" diff HEAD --binary > "$ARTIFACT_DIR/hmp-hybrid-source.patch"
