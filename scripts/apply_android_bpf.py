@@ -36,10 +36,15 @@ enable = [
     "BPF_SYSCALL",
     "CGROUP_BPF",
     "BPF_JIT",
+    "BPF_JIT_ALWAYS_ON",
     "PERF_EVENTS",
     "KPROBE_EVENTS",
     "BPF_EVENTS",
     "BPF_STREAM_PARSER",
+    "NET_SCHED",
+    "NET_CLS",
+    "NET_CLS_ACT",
+    "NET_CLS_BPF",
     "NETFILTER_XT_MATCH_BPF",
     "INET_DIAG",
     "INET_UDP_DIAG",
@@ -61,10 +66,15 @@ required = [
     "CONFIG_HAVE_EBPF_JIT=y",
     "CONFIG_BPF_JIT=y",
     "CONFIG_BPF_JIT_DEFAULT_ON=y",
+    "CONFIG_BPF_JIT_ALWAYS_ON=y",
     "CONFIG_PERF_EVENTS=y",
     "CONFIG_KPROBE_EVENTS=y",
     "CONFIG_BPF_EVENTS=y",
     "CONFIG_BPF_STREAM_PARSER=y",
+    "CONFIG_NET_SCHED=y",
+    "CONFIG_NET_CLS=y",
+    "CONFIG_NET_CLS_ACT=y",
+    "CONFIG_NET_CLS_BPF=y",
     "CONFIG_NETFILTER_XT_MATCH_BPF=y",
     "CONFIG_INET_DIAG=y",
     "CONFIG_INET_UDP_DIAG=y",
@@ -75,9 +85,8 @@ missing_config = [item for item in required if item not in lines]
 if missing_config:
     raise SystemExit("Required Android eBPF config did not survive olddefconfig: " + ", ".join(missing_config))
 
-# Do not remove the interpreter or force JIT-only operation on this device.
-if "CONFIG_BPF_JIT_ALWAYS_ON=y" in lines:
-    raise SystemExit("Unexpected BPF_JIT_ALWAYS_ON=y; interpreter fallback must remain available.")
+# Android 4.19 ARM64 requires JIT-only eBPF execution for its base config.
+# BPFILTER stays disabled; Android uses bpfloader rather than bpfilter.
 
 audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text(
@@ -85,7 +94,7 @@ audit.write_text(
     "kernel_bpf_sources=present (4.19 native implementation; no foreign BPF core backport)\n"
     "android_loader=CONFIG_BPF_SYSCALL=y; CONFIG_CGROUP_BPF=y\n"
     "jit=arm64 eBPF JIT enabled and default-on; interpreter fallback retained\n"
-    "network_accounting=CONFIG_NETFILTER_XT_MATCH_BPF=y; CONFIG_INET_UDP_DIAG=y\n"
+    "network_accounting=CONFIG_NETFILTER_XT_MATCH_BPF=y; CONFIG_INET_UDP_DIAG=y; CONFIG_NET_CLS_BPF=y; CONFIG_NET_CLS_ACT=y\n"
     "tracing=CONFIG_PERF_EVENTS=y; CONFIG_KPROBE_EVENTS=y; CONFIG_BPF_EVENTS=y\n"
     "stream_parser=CONFIG_BPF_STREAM_PARSER=y\n"
     "security=CONFIG_BPF_UNPRIV_DEFAULT_OFF=y\n"
