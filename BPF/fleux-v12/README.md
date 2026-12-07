@@ -1,40 +1,38 @@
 # Fleux V12 BPF integration kit
 
-This directory contains the BPF hand-off package for the original Fleux V12 / Linux 4.19.325 source line.
+This directory contains a standalone BPF hand-off package for the Fleux V12 / Linux 4.19.325 ARM64 source line.
 
-## Base
+## Base reference
 
-- Kernel family: Fleux V12, Linux 4.19.325, ARM64
-- Expected source revision recorded by the MEYS build pipeline: `6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9`
-- Existing implementation reference: [BPF integration commit](https://github.com/mmm13921/fleur-overclock/commit/67e2b37ae73fb5ead84d37d1899e92124d22c2c8)
+- Source revision recorded by the MEYS V12 build pipeline: `6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9`
+- Existing BPF integration record: [source commit](https://github.com/mmm13921/fleur-overclock/commit/67e2b37ae73fb5ead84d37d1899e92124d22c2c8)
 
-## Files
+## Package contents
 
-- `0001-fleux-v12-skmsg-proto-init.patch`: the narrow `net/core/skmsg.c` compatibility change used by the BPF stream-parser path.
-- `bpf.config`: Kconfig fragment for the Android-compatible BPF baseline.
-- `apply-and-check.sh`: applies the source patch (if applicable), merges the config fragment, and checks the resulting configuration.
+- `0001-fleux-v12-skmsg-proto-init.patch`: narrow `net/core/skmsg.c` compatibility hunk for the BPF stream-parser path.
+- `bpf.config`: Android-oriented BPF Kconfig fragment.
+- `apply-and-check.sh`: guarded helper to apply the source hunk, merge the config fragment, run `olddefconfig`, and audit required options.
 
-## Important scope clarification
+## Scope
 
-Fleux V12 already contains the Linux 4.19 BPF core implementation. This package does **not** transplant a newer BPF core from a newer Linux release. It enables the existing 4.19 BPF facilities and carries the small stream-parser source compatibility fix used in the MEYS integration.
+Fleux V12 already contains the Linux 4.19 BPF core implementation. This package does **not** transplant a newer BPF core. It enables the existing 4.19 BPF facilities and carries the small stream-parser source compatibility adjustment used by the MEYS integration.
 
-The selected options cover BPF syscall, cgroup BPF, ARM64 JIT, perf/kprobe/BPF events, stream parser, traffic classifier/action and UDP diagnostics. Unprivileged BPF is disabled by default and BPFILTER is disabled.
+The config fragment covers BPF syscall, cgroup BPF, ARM64 JIT, perf/kprobe/BPF events, stream parser, traffic classifier/action, UDP diagnostics, and unprivileged-BPF default-off. BPFILTER remains disabled.
 
-This package does not provide Android userspace `bpfloader`, BPF ELF objects, bpffs init/mount rules, or SELinux policy. BTF/CO-RE and BPF LSM are not claimed.
+Android userspace components are not included: `bpfloader`, BPF ELF objects, bpffs init/mount/pinning, and SELinux policy remain ROM-side work. BTF/CO-RE and BPF LSM are not claimed.
 
-## Apply
+## Usage
 
-From the root of a clean Fleux V12 source tree:
+Copy this directory to a location accessible from the clean Fleux V12 source tree, create the kernel output directory and its initial `.config`, then run:
 
 ```sh
-git apply --check /path/to/fleux-v12/0001-fleux-v12-skmsg-proto-init.patch
-git apply /path/to/fleux-v12/0001-fleux-v12-skmsg-proto-init.patch
+/path/to/fleux-v12/apply-and-check.sh /path/to/fleux-v12/source /path/to/kernel-output
 ```
 
-If the patch does not apply cleanly, do not use `--reject` or force it. Check whether the target tree already contains the equivalent `prot` declaration/fix. Then merge `bpf.config` into the build configuration using the project's normal `merge_config.sh` flow and run `olddefconfig`.
+The helper is deliberately guarded. It skips the patch if the initialized declaration is already present and refuses to force a patch when the source context differs. If `git apply --check` fails, inspect `sk_psock_init()` in the exact source revision instead of using `--reject` or forcing the patch.
 
-## Validation
+## Validation status
 
-A successful `git apply --check` and Kconfig audit do not prove Android runtime compatibility. Build the kernel, inspect the final `.config`, and test the ROM's BPF loader, ELF objects, bpffs and SELinux policy on-device.
+The config and patch package have been committed to this repository. The patch has **not** been checked against a freshly fetched copy of the exact Fleux V12 source revision, and this package has not been independently compiled from a clean V12 checkout. The recipient must run the helper, inspect the final `.config`, compile, and test Android BPF runtime on the target ROM before treating it as validated.
 
-The patch has been separated from MEYS scheduler, EEVDF, filesystem, GPU and modem changes so it can be reviewed independently.
+This directory is intentionally isolated from MEYS scheduler, EEVDF, filesystem, GPU, modem, and other unrelated changes.
