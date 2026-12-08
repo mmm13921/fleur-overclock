@@ -5,6 +5,14 @@ set -Eeuo pipefail
 SOURCE_REF="${1:-v12}"
 BUILD_PROFILE="${2:-meys-v12-android-data-sdcardfs}"
 BUILD_LABEL="${3:-}"
+IS_THINLTO_BUILD=0
+IS_PGO_COLLECT=0
+if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-PGO-COLLECT" ]]; then
+  IS_THINLTO_BUILD=1
+fi
+if [[ "$BUILD_LABEL" == "MEYS-V8.1-PGO-COLLECT" ]]; then
+  IS_PGO_COLLECT=1
+fi
 SOURCE_URL="https://gitlab.com/daliboss/fleux.git"
 WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
 SRC_DIR="${SRC_DIR:-$WORKSPACE/kernel-src}"
@@ -62,7 +70,7 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     ;;
 esac
 if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" ]]; then
-  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-VSMT" || "$BUILD_LABEL" == "MEYS-V7.8" || "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V7.9" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
+  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-VSMT" || "$BUILD_LABEL" == "MEYS-V7.8" || "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-PGO-COLLECT" || "$BUILD_LABEL" == "MEYS-V7.9" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
@@ -92,6 +100,11 @@ if [[ "$ACTUAL_SOURCE_COMMIT" != "$EXPECTED_SOURCE_COMMIT" ]]; then
   echo "Upstream ref $SOURCE_REF resolved to unexpected commit: $ACTUAL_SOURCE_COMMIT" >&2
   echo "Expected pinned commit: $EXPECTED_SOURCE_COMMIT" >&2
   exit 2
+fi
+if [[ "$IS_PGO_COLLECT" == "1" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_autofdo_clang.py"
+  python3 "$WORKSPACE/scripts/apply_autofdo_clang.py" "$SRC_DIR" "$ARTIFACT_DIR/autofdo-pgo-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/autofdo-pgo-audit.txt"
 fi
 if [[ "$BUILD_PROFILE" == "meys-v12-capacity-margin-0" ]]; then
   python3 "$WORKSPACE/scripts/apply_capacity_margin_zero.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-audit.txt"
@@ -178,7 +191,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 "$WORKSPACE/scripts/apply_capacity_margin_governor_independent.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-governor-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-governor-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-PGO-COLLECT" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_sugov_ext.py"
   python3 "$WORKSPACE/scripts/apply_sugov_ext.py" "$SRC_DIR" "$ARTIFACT_DIR/sugov-ext-patch-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/sugov-ext-patch-audit.txt"
@@ -199,13 +212,30 @@ fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 export ARCH=arm64
+if [[ "$IS_PGO_COLLECT" == "1" ]]; then
+  printf '%s\\n' 'int meys_pgo_probe(int x) { return x ? x + 1 : 0; }' > "$OUT_DIR/autofdo-clang-probe.c"
+  "$TOOLCHAIN_DIR/bin/clang" -O2 -gmlt -fdebug-info-for-profiling -mllvm -enable-fs-discriminator=true -mllvm -improved-fs-discriminator=true -c "$OUT_DIR/autofdo-clang-probe.c" -o "$OUT_DIR/autofdo-clang-probe.o"
+  test -s "$OUT_DIR/autofdo-clang-probe.o"
+  echo "clang_profile_debug_flags=PASS" >> "$ARTIFACT_DIR/autofdo-pgo-audit.txt"
+fi
 export SUBARCH=arm64
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Meys}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-reproducible-runner}"
 make -C "$SRC_DIR" O="$OUT_DIR" fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
-if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$IS_THINLTO_BUILD" == "1" ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable LTO_CLANG
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable THINLTO
+fi
+if [[ "$IS_PGO_COLLECT" == "1" ]]; then
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable AUTOFDO_CLANG
+  CORESIGHT_KCONFIG="$SRC_DIR/drivers/hwtracing/coresight/Kconfig"
+  if [[ -f "$CORESIGHT_KCONFIG" ]]; then
+    for symbol in CORESIGHT CORESIGHT_LINK_AND_SINK_TMC CORESIGHT_SOURCE_ETM4X CORESIGHT_DYNAMIC_REPLICATOR; do
+      if grep -Eq "^[[:space:]]*config[[:space:]]+$symbol([[:space:]]|$)" "$CORESIGHT_KCONFIG"; then
+        "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable "$symbol"
+      fi
+    done
+  fi
 fi
 python3 -m py_compile "$WORKSPACE/scripts/apply_android_bpf.py"
 python3 "$WORKSPACE/scripts/apply_android_bpf.py" "$SRC_DIR" "$OUT_DIR" "$ARTIFACT_DIR/bpf-android-audit.txt"
@@ -231,7 +261,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "m
     "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_WALT
   fi
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-PGO-COLLECT" ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_SUGOV_EXT
 fi
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
@@ -241,12 +271,27 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimi
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_ONDEMAND
 fi
 make -C "$SRC_DIR" O="$OUT_DIR" olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
-if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$IS_THINLTO_BUILD" == "1" ]]; then
   grep -qx "CONFIG_LTO_CLANG=y" "$OUT_DIR/.config" || { echo "Clang LTO did not survive olddefconfig." >&2; exit 1; }
   grep -qx "CONFIG_THINLTO=y" "$OUT_DIR/.config" || { echo "ThinLTO did not survive olddefconfig." >&2; exit 1; }
   grep -qx "CONFIG_LTO=y" "$OUT_DIR/.config" || { echo "LTO core config missing." >&2; exit 1; }
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$IS_PGO_COLLECT" == "1" ]]; then
+  grep -qx "CONFIG_AUTOFDO_CLANG=y" "$OUT_DIR/.config" || { echo "AutoFDO profile collection Kconfig did not survive olddefconfig." >&2; exit 1; }
+  {
+    echo "autofdo_config=CONFIG_AUTOFDO_CLANG=y"
+    echo "thinlto_config=CONFIG_THINLTO=y"
+    echo "lto_config=CONFIG_LTO_CLANG=y CONFIG_LTO=y"
+    for symbol in CORESIGHT CORESIGHT_LINK_AND_SINK_TMC CORESIGHT_SOURCE_ETM4X CORESIGHT_DYNAMIC_REPLICATOR; do
+      if grep -qx "CONFIG_${symbol}=y" "$OUT_DIR/.config"; then
+        echo "CONFIG_${symbol}=y"
+      else
+        echo "CONFIG_${symbol}=not-enabled-or-unavailable"
+      fi
+    done
+  } >> "$ARTIFACT_DIR/autofdo-pgo-audit.txt"
+fi
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-PGO-COLLECT" ]]; then
   grep -qx "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y" "$OUT_DIR/.config" || { echo "SUGOV_EXT was requested but did not survive olddefconfig." >&2; exit 1; }
 fi
 if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" ]]; then
@@ -270,7 +315,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "m
     grep -qx "CONFIG_CPU_FREQ_GOV_WALT=y" "$OUT_DIR/.config" || { echo "Dedicated WALT governor did not survive olddefconfig." >&2; exit 1; }
   fi
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-PGO-COLLECT" ]]; then
   grep -qx "CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y" "$OUT_DIR/.config" || { echo "SUGOV_EXT did not survive olddefconfig." >&2; exit 1; }
   python3 -m py_compile "$WORKSPACE/scripts/audit_sugov_ext.py"
   python3 "$WORKSPACE/scripts/audit_sugov_ext.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/sugov-ext-audit.txt"
@@ -307,7 +352,7 @@ grep -q "^result=PASS$" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 GPU_MAKEFILE="$SRC_DIR/drivers/gpu/mediatek/gpufreq/v1/mt6781/Makefile"
 grep -q '^CFLAGS_REMOVE_mtk_gpufreq_plat\.o' "$GPU_MAKEFILE" || printf '\n# Preserve verified MT6781 GPU DDS/posdiv machine-code signature.\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize\n' >> "$GPU_MAKEFILE"
 grep -Fq 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a76' "$GPU_MAKEFILE" || printf '%s\n' 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mtune=cortex-a76' >> "$GPU_MAKEFILE"
-if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$IS_THINLTO_BUILD" == "1" ]]; then
   # Keep the verified GPU PLL object out of LLVM bitcode/LTO as well as CPU tuning.
   grep -Fq 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -flto=thin' "$GPU_MAKEFILE" || printf '\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -flto=thin -fvisibility=default -fsplit-lto-unit\n' >> "$GPU_MAKEFILE"
 fi
@@ -318,7 +363,7 @@ else
   CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize"
 fi
 bash "$WORKSPACE/scripts/compiler_stack_audit.sh" "$SRC_DIR" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/compiler-stack-capability-audit.txt"
-if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$IS_THINLTO_BUILD" == "1" ]]; then
   grep -q "^CONFIG_LTO_CLANG=y$" "$OUT_DIR/.config"
   grep -q "^CONFIG_THINLTO=y$" "$OUT_DIR/.config"
   printf "%s\\n" "lto=CONFIG_LTO_CLANG=y" "thinlto=CONFIG_THINLTO=y" "compiler=Clang 23.1.7" "linker=LLD" "cache=enabled by Kbuild --thinlto-cache-dir" "validation=kernel final link and module link must complete; inspect linker logs and ELF sections" > "$ARTIFACT_DIR/thinlto-config-audit.txt"
@@ -331,9 +376,16 @@ if [[ ! -s "$IMAGE" ]]; then
   exit 1
 fi
 cp "$IMAGE" "$ARTIFACT_DIR/Image.gz-dtb"
+if [[ "$IS_PGO_COLLECT" == "1" ]]; then
+  test -s "$OUT_DIR/vmlinux" || { echo "Unstripped vmlinux is required for AutoFDO profile generation." >&2; exit 1; }
+  "$TOOLCHAIN_DIR/bin/llvm-readelf" -S "$OUT_DIR/vmlinux" | grep -q "\\.debug_line" || { echo "vmlinux is missing DWARF line information needed for AutoFDO." >&2; exit 1; }
+  cp "$OUT_DIR/vmlinux" "$ARTIFACT_DIR/vmlinux"
+  echo "unstripped_vmlinux=preserved-with-debug-line-info" >> "$ARTIFACT_DIR/autofdo-pgo-audit.txt"
+  echo "profile_input=none; collection build only; no PGO profile applied" >> "$ARTIFACT_DIR/autofdo-pgo-audit.txt"
+fi
 # Apply the verified MT6781 Mali-G57 1003 MHz top-OPP patch to the built image.
 python3 -m py_compile "$WORKSPACE/scripts/port_mods.py" "$WORKSPACE/scripts/apply_gpu_1003.py"
-if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$IS_THINLTO_BUILD" == "1" ]]; then
   GPU_SOURCE="$SRC_DIR/drivers/gpu/mediatek/gpufreq/v1/mt6781/mtk_gpufreq_plat.c"
   grep -Fq "freq_khz <= POSDIV_2_MAX_FREQ" "$GPU_SOURCE" || { echo "Pinned Fleux V12 native GPU DDS range implementation is missing." >&2; exit 1; }
   grep -Fq "dds = (((freq_khz / TO_MHZ_HEAD *" "$GPU_SOURCE" || { echo "Pinned Fleux V12 native GPU DDS calculation is missing." >&2; exit 1; }
@@ -345,7 +397,9 @@ fi
 mv "$ARTIFACT_DIR/Image.gz-dtb.audit" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 printf "%s\n" "compiler_tuning=$CPU_KCFLAGS" "scope=global kernel C translation units except MT6781 GPU PLL object, kept baseline to preserve verified DDS/posdiv binary signature" "isa=unchanged; no -mcpu or -march override" "validation=compare IPC, cycles, throughput, latency, thermals, power and stability at matched frequency/workload" > "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt"
-if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" ]]; then
+if [[ "$IS_PGO_COLLECT" == "1" ]]; then
+  printf "%s\\n" "optimization_level=-O3" "lto=Clang ThinLTO enabled" "pgo=Clang AutoFDO sample-profile collection stage" "profile_use=not applied; requires a valid device-collected perf/ETM profile" "profile_debug_info=-fdebug-info-for-profiling; filesystem discriminators enabled" "gpu_pll=excluded from AutoFDO object flags to preserve verified DDS/posdiv code" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
+elif [[ "$IS_THINLTO_BUILD" == "1" ]]; then
   printf "%s\\n" "optimization_level=-O3" "lto=Clang ThinLTO enabled through existing Linux 4.19 Kconfig/Kbuild integration" "thinlto=CONFIG_LTO_CLANG=y CONFIG_THINLTO=y" "linker=LLD" "a76_tuning=preserved" "gpu_pll=baseline compiler options preserved" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
 else
 printf "%s\\n" "optimization_level=-O3 (experimental override of kernel -O2)" "loop_optimization=Clang O3 loop unrolling and loop transformations; vectorization explicitly disabled to avoid implicit SIMD in kernel code" "inlining=Clang O3 inliner heuristics" "register_allocation=LLVM optimized backend register allocation at O3" "instruction_scheduling=selected CPU tune model from CPU_KCFLAGS" "lto=not enabled; Linux 4.19 tree lacks the required Clang LTO Kbuild integration/configuration" "pgo_autofdo_propeller=not enabled; no instrumented training profile or supported integration in this 4.19 build" "a76_tuning=separate previously boot-tested build; A55 and A76 -mtune flags cannot both control one shared translation unit" "gpu_pll=baseline compiler options preserved for verified DDS/posdiv signature" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
@@ -423,7 +477,11 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "f2fs_projectid=unmodified Xiaomi sea-t-oss 4.19.191 native F2FS project-ID implementation"
   echo "f2fs_project_quota=real quota transfer and inode persistence; requires on-disk EXTRA_ATTR and PRJQUOTA"
   echo "android13_mediaprovider_bridge=not built or included in this kernel-only stability test"
-  echo "compiler_optimization=experimental -O3; loop unrolling/inlining/register allocation; vectorization disabled; see compiler-optimization-audit.txt"
+  if [[ "$IS_PGO_COLLECT" == "1" ]]; then
+    echo "compiler_optimization=Clang ThinLTO + AutoFDO profile collection; no profile applied yet; see autofdo-pgo-audit.txt"
+  else
+    echo "compiler_optimization=experimental -O3; loop unrolling/inlining/register allocation; vectorization disabled; see compiler-optimization-audit.txt"
+  fi
   echo "toolchain=kernel.org LLVM/Clang 23.1.7 x86_64"
   echo "compiler=$CLANG_VERSION"
   echo "kernel_image=Image.gz-dtb"
@@ -432,6 +490,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
+  if [[ "$IS_PGO_COLLECT" == "1" ]]; then sha256sum "$ARTIFACT_DIR/autofdo-pgo-audit.txt" "$ARTIFACT_DIR/vmlinux"; fi
   sha256sum "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt" "$ARTIFACT_DIR/compiler-optimization-audit.txt" "$ARTIFACT_DIR/bpf-android-audit.txt" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/fs-414-port-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt"; fi
