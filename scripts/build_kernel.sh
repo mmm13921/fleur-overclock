@@ -198,6 +198,10 @@ if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6
 fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
+if [[ "$BUILD_LABEL" == "MEYS-V8.2" ]]; then
+  bash "$WORKSPACE/scripts/machine_outliner_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/machine-outliner-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/machine-outliner-audit.txt"
+fi
 export ARCH=arm64
 export SUBARCH=arm64
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Meys}"
