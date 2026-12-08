@@ -12,7 +12,7 @@ permissions:
   contents: read
 concurrency:
   group: meys-v8.2-mlgo-regalloc
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     name: Build MEYS V8.2 ThinLTO recovery
