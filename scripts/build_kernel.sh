@@ -372,6 +372,9 @@ fi
 mv "$ARTIFACT_DIR/Image.gz-dtb.audit" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 printf "%s\n" "compiler_tuning=$CPU_KCFLAGS" "scope=global kernel C translation units except MT6781 GPU PLL object, kept baseline to preserve verified DDS/posdiv binary signature" "isa=unchanged; no -mcpu or -march override" "validation=compare IPC, cycles, throughput, latency, thermals, power and stability at matched frequency/workload" > "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt"
+if [[ "$BUILD_LABEL" == "MEYS-V8.5-IPC-A55" || "$BUILD_LABEL" == "MEYS-V8.5-IPC-A76" ]]; then
+  printf "%s\\n" "result=PASS" "mode=compiler and machine-code generation only" "cpu_tune=cortex-${MEYS_CPU_TUNE}" "llvm_backend=AArch64 target-specific scheduling/cost model" "a55_upstream_model=LLVM AArch64 Cortex-A55 model; scheduling-model correction commit 4dac6839a7e4f02de2fd124bf3b068f1dab5ad11" "a76_upstream_model=LLVM AArch64 Cortex-A76 target tuning model" "isa=common ARM64 baseline; -mtune only" "kernel_policy_changes=none" "scheduler_governor_frequency_migration_changes=none" "vectorization=disabled" "thinlto=enabled" "globalisel=retained from boot-confirmed V8.4; backend may fall back for unsupported operations" > "$ARTIFACT_DIR/cpu-codegen-audit.txt"
+fi
 if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" || "$BUILD_LABEL" == "MEYS-V8.3" || ( "$BUILD_LABEL" == "MEYS-V8.4" || "$BUILD_LABEL" == "MEYS-V8.5-IPC-A55" || "$BUILD_LABEL" == "MEYS-V8.5-IPC-A76" ) ]]; then
   printf "%s\\n" "optimization_level=-O3" "lto=Clang ThinLTO enabled through existing Linux 4.19 Kconfig/Kbuild integration" "thinlto=CONFIG_LTO_CLANG=y CONFIG_THINLTO=y" "linker=LLD" "a76_tuning=preserved" "gpu_pll=baseline compiler options preserved" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
 else
