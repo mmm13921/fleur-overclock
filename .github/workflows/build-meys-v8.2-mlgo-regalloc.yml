@@ -1,5 +1,5 @@
-name: MEYS V8.2 ThinLTO + MLGO RegAlloc test
-run-name: MEYS V8.2 ThinLTO + MLGO RegAlloc test
+name: MEYS V8.2 ThinLTO + LLVM Register Allocator test
+run-name: MEYS V8.2 ThinLTO + LLVM Register Allocator test
 on:
   push:
     branches:
@@ -11,11 +11,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: meys-v8.2-mlgo-regalloc
-  cancel-in-progress: false
+  group: meys-v8.2-regalloc
+  cancel-in-progress: true
 jobs:
   build:
-    name: Build MEYS V8.2 with ThinLTO and MLGO RegAlloc
+    name: Build MEYS V8.2 ThinLTO + standard Register Allocator
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
@@ -36,85 +36,19 @@ jobs:
             libffi-dev libncurses-dev libssl-dev libxml2-dev libzstd-dev \
             lld make ninja-build python3 python3-pip zlib1g-dev dwarves zip unzip
 
-      - name: Fetch LLVM 23.1.7 source
+      - name: Install checksum-verified LLVM/Clang 23.1.7
         run: |
           set -Eeuo pipefail
-          git clone --depth=1 --branch llvmorg-23.1.7 https://github.com/llvm/llvm-project.git "$RUNNER_TEMP/llvm-project"
-          git -C "$RUNNER_TEMP/llvm-project" rev-parse HEAD | tee "$RUNNER_TEMP/llvm-source-commit.txt"
-          test "$(cat "$RUNNER_TEMP/llvm-source-commit.txt")" = "6532c21545b74e8dbc62183785d397da73e2442e"
-
-      - name: Restore cached MLGO Clang toolchain
-        id: mlgo-cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/llvm-build
-          key: meys-mlgo-clang-23.1.7-6532c21545b74e8dbc62183785d397da73e2442e-regalloc-evict-v6.6.8-arm64-1-v1
-
-      - name: Set up Python for TensorFlow AOT
-        if: steps.mlgo-cache.outputs.cache-hit != 'true'
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install TensorFlow AOT dependency
-        if: steps.mlgo-cache.outputs.cache-hit != 'true'
-        run: |
-          set -Eeuo pipefail
-          python -m pip install --upgrade pip
-          python -m pip install 'tensorflow==2.15.1'
-
-      - name: Download ARM64 Linux-kernel MLGO model
-        if: steps.mlgo-cache.outputs.cache-hit != 'true'
-        run: |
-          set -Eeuo pipefail
-          mkdir -p "$RUNNER_TEMP/mlgo-model"
-          curl --retry 5 --retry-all-errors --retry-delay 5 -fL \
-            'https://github.com/beakthoven/mlgo-linux-kernel/releases/download/regalloc-evict-v6.6.8-arm64-1/regalloc-evict-linux-v6.6.8-arm64-1.tar.zst' \
-            -o "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst"
-          sha256sum "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst" | tee "$RUNNER_TEMP/mlgo-model.sha256"
-          tar --zstd -xf "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst" -C "$RUNNER_TEMP/mlgo-model"
-          MODEL_FILE="$(find "$RUNNER_TEMP/mlgo-model" -name saved_model.pb -type f -print -quit)"
-          test -n "$MODEL_FILE"
-          echo "MLGO_MODEL_DIR=$(dirname "$MODEL_FILE")" >> "$GITHUB_ENV"
-
-      - name: Configure LLVM with embedded MLGO regalloc model
-        if: steps.mlgo-cache.outputs.cache-hit != 'true'
-        run: |
-          set -Eeuo pipefail
-          TF_PATH="$(python -c 'import os, tensorflow as tf; print(os.path.dirname(tf.__file__))')"
-          cmake -G Ninja \
-            -S "$RUNNER_TEMP/llvm-project/llvm" \
-            -B "$RUNNER_TEMP/llvm-build" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DLLVM_ENABLE_PROJECTS='clang;lld' \
-            -DLLVM_TARGETS_TO_BUILD='AArch64;ARM;BPF;X86' \
-            -DLLVM_ENABLE_ASSERTIONS=OFF \
-            -DLLVM_ENABLE_TERMINFO=OFF \
-            -DLLVM_ENABLE_ZLIB=ON \
-            -DLLVM_ENABLE_ZSTD=ON \
-            -DTENSORFLOW_AOT_PATH="$TF_PATH" \
-            -DLLVM_RAEVICT_MODEL_PATH="$MLGO_MODEL_DIR"
-
-      - name: Build custom MLGO Clang, LLD and kernel utilities
-        if: steps.mlgo-cache.outputs.cache-hit != 'true'
-        run: |
-          set -Eeuo pipefail
-          cmake --build "$RUNNER_TEMP/llvm-build" --target clang lld llvm-size llvm-objdump llvm-ar llvm-nm --parallel 2
-
-      - name: Validate MLGO-enabled LLVM toolchain
-        run: |
-          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/llvm-23.1.7"
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL "https://www.kernel.org/pub/tools/llvm/files/llvm-23.1.7-x86_64.tar.xz" -o "$RUNNER_TEMP/llvm-23.1.7.tar.xz"
+          echo "2b55a30e714fb04e5e54d4952c14942eec8f1af5885bcd119ef32276d2200d72  $RUNNER_TEMP/llvm-23.1.7.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/llvm-23.1.7.tar.xz" -C "$RUNNER_TEMP/llvm-23.1.7" --strip-components=1
           for tool in clang ld.lld llvm-ar llvm-nm llvm-objdump llvm-size; do
-            test -x "$RUNNER_TEMP/llvm-build/bin/$tool"
+            test -x "$RUNNER_TEMP/llvm-23.1.7/bin/$tool"
           done
-          "$RUNNER_TEMP/llvm-build/bin/clang" --version | tee "$RUNNER_TEMP/mlgo-clang-version.txt"
-          grep -Fq "23.1.7" "$RUNNER_TEMP/mlgo-clang-version.txt"
-          if [[ ! -s "$RUNNER_TEMP/mlgo-model.sha256" ]]; then
-            echo "d6d8952f1492c678336499d171d40f3edef2968b1964245131741d19a1ee2282  cached-regalloc-evict-arm64.tar.zst" > "$RUNNER_TEMP/mlgo-model.sha256"
-          fi
-          echo "$RUNNER_TEMP/llvm-build/bin" >> "$GITHUB_PATH"
-          echo "TOOLCHAIN_DIR=$RUNNER_TEMP/llvm-build" >> "$GITHUB_ENV"
-          echo "MLGO_REGALLOC=1" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/llvm-23.1.7/bin/clang" --version | head -n 1 | grep -F "23.1.7"
+          echo "$RUNNER_TEMP/llvm-23.1.7/bin" >> "$GITHUB_PATH"
+          echo "TOOLCHAIN_DIR=$RUNNER_TEMP/llvm-23.1.7" >> "$GITHUB_ENV"
 
       - name: Validate repository build scripts
         run: |
@@ -122,10 +56,7 @@ jobs:
           bash -n scripts/build_kernel.sh
           python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
 
-      - name: Build MEYS V8.2 with ThinLTO and MLGO RegAlloc
-        env:
-          TOOLCHAIN_DIR: ${{ runner.temp }}/llvm-build
-          MLGO_REGALLOC: "1"
+      - name: Build MEYS V8.2 with LLVM Register Allocator
         run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
 
       - name: Package flashable AnyKernel3 ZIP
@@ -142,15 +73,15 @@ jobs:
           rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
           cp scripts/anykernel_meys_v12_stability.sh "$AK_DIR/anykernel.sh"
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt "$AK_DIR/"
-          cp artifacts/compiler-optimization-audit.txt artifacts/a55-compiler-tuning-audit.txt artifacts/gpu-oc-1003-audit.txt artifacts/mlgo-regalloc-audit.txt "$AK_DIR/"
+          cp artifacts/compiler-optimization-audit.txt artifacts/a55-compiler-tuning-audit.txt artifacts/gpu-oc-1003-audit.txt artifacts/register-allocator-audit.txt "$AK_DIR/"
           cp README.md "$AK_DIR/README.md"
-          ZIP_NAME="MEYS-V8.2-ThinLTO-MLGO-TEST-AnyKernel3.zip"
+          ZIP_NAME="MEYS-V8.2-ThinLTO-REGALLOC-TEST-AnyKernel3.zip"
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" \
               META-INF tools LICENSE README.md anykernel.sh Image.gz-dtb \
               kernel.config build-manifest.txt compiler-optimization-audit.txt \
-              a55-compiler-tuning-audit.txt gpu-oc-1003-audit.txt mlgo-regalloc-audit.txt
+              a55-compiler-tuning-audit.txt gpu-oc-1003-audit.txt register-allocator-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
@@ -158,11 +89,8 @@ jobs:
       - name: Upload kernel, AnyKernel3 ZIP and compiler audits
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V8.2-ThinLTO-MLGO-TEST
+          name: MEYS-V8.2-ThinLTO-REGALLOC-TEST
           path: |
             artifacts/
-            ${{ runner.temp }}/mlgo-model.sha256
-            ${{ runner.temp }}/llvm-source-commit.txt
-            ${{ runner.temp }}/mlgo-clang-version.txt
           if-no-files-found: error
           retention-days: 30
