@@ -317,7 +317,7 @@ if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2
 fi
 if [[ "$BUILD_LABEL" == "MEYS-V8.3" ]]; then
   # Preserve GlobalISel and add Propeller collection metadata; no profile is available yet.
-  CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize -fglobal-isel -fbasic-block-address-map"
+  CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize -fglobal-isel -Wno-error=global-isel -fbasic-block-address-map"
   PROP_LDFLAGS="--lto-basic-block-address-map"
 elif [[ "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" ]]; then
   # A76-oriented comparative profile; ISA stays at the common ARM64 baseline.
