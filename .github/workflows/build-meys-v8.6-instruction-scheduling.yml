@@ -70,7 +70,7 @@ jobs:
       - name: Validate build scripts
         run: |
           set -Eeuo pipefail
-          bash -n scripts/build_kernel.sh scripts/propeller_metadata_audit.sh scripts/machine_outliner_audit.sh scripts/compiler_stack_audit.sh
+          bash -n scripts/build_kernel.sh scripts/propeller_metadata_audit.sh scripts/machine_outliner_audit.sh scripts/compiler_stack_audit.sh scripts/instruction_scheduling_audit.sh
           printf 'int x;\n' | clang-24 -target aarch64-linux-gnu -mtune=generic -x c -fsyntax-only -
           python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
           python3 -m py_compile scripts/apply_cpu_core_optimization.py scripts/apply_memory_optimization.py
