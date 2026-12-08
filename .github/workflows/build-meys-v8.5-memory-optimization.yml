@@ -1,12 +1,13 @@
-name: MEYS V8.5 Memory Optimization
-run-name: MEYS V8.5 Memory Optimization
+name: MEYS V8.5
+run-name: MEYS V8.5
 
 on:
   push:
     branches:
-      - test/meys-v8.5
+      - test/meys-v8.5-memory-optimization
     paths:
       - 'scripts/build_kernel.sh'
+      - 'scripts/anykernel_meys_v8.5.sh'
       - 'scripts/apply_cpu_core_optimization.py'
       - 'scripts/apply_memory_optimization.py'
       - 'scripts/compiler_stack_audit.sh'
@@ -33,8 +34,8 @@ jobs:
       matrix:
         include:
           - tune: generic
-            label: MEYS-V8.5
-            artifact: MEYS-V8.5
+            label: MEYS V8.5
+            artifact: MEYS V8.5
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
@@ -98,7 +99,7 @@ jobs:
           ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt bpf-android-audit.txt propeller-metadata-audit.txt machine-outliner-audit.txt cpu-codegen-audit.txt cpu-core-optimization-audit.txt
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt bpf-android-audit.txt propeller-metadata-audit.txt machine-outliner-audit.txt cpu-codegen-audit.txt cpu-core-optimization-audit.txt memory-optimization-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
