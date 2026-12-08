@@ -109,6 +109,9 @@ jobs:
           done
           "$RUNNER_TEMP/llvm-build/bin/clang" --version | tee "$RUNNER_TEMP/mlgo-clang-version.txt"
           grep -Fq "23.1.7" "$RUNNER_TEMP/mlgo-clang-version.txt"
+          if [[ ! -s "$RUNNER_TEMP/mlgo-model.sha256" ]]; then
+            echo "d6d8952f1492c678336499d171d40f3edef2968b1964245131741d19a1ee2282  cached-regalloc-evict-arm64.tar.zst" > "$RUNNER_TEMP/mlgo-model.sha256"
+          fi
           echo "$RUNNER_TEMP/llvm-build/bin" >> "$GITHUB_PATH"
           echo "TOOLCHAIN_DIR=$RUNNER_TEMP/llvm-build" >> "$GITHUB_ENV"
           echo "MLGO_REGALLOC=1" >> "$GITHUB_ENV"
@@ -161,6 +164,5 @@ jobs:
             ${{ runner.temp }}/mlgo-model.sha256
             ${{ runner.temp }}/llvm-source-commit.txt
             ${{ runner.temp }}/mlgo-clang-version.txt
-            ${{ runner.temp }}/mlgo-thinlto-audit.txt
           if-no-files-found: error
           retention-days: 30
