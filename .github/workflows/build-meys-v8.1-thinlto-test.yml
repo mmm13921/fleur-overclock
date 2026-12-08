@@ -71,7 +71,6 @@ jobs:
           echo "2b55a30e714fb04e5e54d4952c14942eec8f1af5885bcd119ef32276d2200d72  $RUNNER_TEMP/llvm-23.1.7.tar.xz" | sha256sum -c -
           tar -xJf "$RUNNER_TEMP/llvm-23.1.7.tar.xz" -C "$GITHUB_WORKSPACE/.toolchains/llvm-23.1.7" --strip-components=1
           test -x "$GITHUB_WORKSPACE/.toolchains/llvm-23.1.7/bin/clang"
-          test -x "$GITHUB_WORKSPACE/.toolchains/llvm-23.1.7/bin/llc"
           test -x "$GITHUB_WORKSPACE/.toolchains/llvm-23.1.7/bin/ld.lld"
           "$GITHUB_WORKSPACE/.toolchains/llvm-23.1.7/bin/clang" --version | head -n 1 | grep -F "23.1.7"
           echo "$GITHUB_WORKSPACE/.toolchains/llvm-23.1.7/bin" >> "$GITHUB_PATH"
@@ -80,7 +79,7 @@ jobs:
       - name: Validate patcher and build scripts
         run: |
           set -Eeuo pipefail
-          bash -n scripts/build_kernel.sh scripts/compiler_stack_audit.sh
+          bash -n scripts/build_kernel.sh scripts/compiler_stack_audit.sh scripts/machine_outliner_audit.sh
           python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
 
       - name: Build MEYS V8.2
