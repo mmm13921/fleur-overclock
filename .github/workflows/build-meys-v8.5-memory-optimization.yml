@@ -1,5 +1,5 @@
-name: MEYS V8.5 Memory Optimization
-run-name: MEYS V8.5 Memory Optimization
+name: MEYS V8.5
+run-name: MEYS V8.5
 
 on:
   push:
