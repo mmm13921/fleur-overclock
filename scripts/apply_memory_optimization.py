@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Audit the MEYS V8.5 ARM64 memory hot paths without replacing safe native routines."""
 from pathlib import Path
+import re
 import sys
 
 def require(checks, name, condition):
@@ -31,7 +32,7 @@ def main():
             "ENTRY(__memmove)" in memmove and "b __memcpy" in memmove)
     require(checks, "arm64_memset_native_assembly=PASS",
             ("ENTRY(memset)" in memset or "ENTRY(__memset)" in memset) and
-            "dczid_el0" in memset and "dc zva" in memset)
+            "dczid_el0" in memset and re.search(r"\\bdc\\s+zva\\b", memset) is not None)
     require(checks, "arm64_memset_zva_guard_and_fallback=PASS",
             "tbnz" in memset and "Lzero_mem" in memset and "Lnot_short" in memset)
     require(checks, "arm64_page_copy_and_clear_sources=PASS",
