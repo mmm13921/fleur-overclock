@@ -7,6 +7,7 @@ on:
       - test/meys-v8.5-memory-optimization
     paths:
       - 'scripts/build_kernel.sh'
+      - 'scripts/anykernel_meys_v8.5.sh'
       - 'scripts/apply_cpu_core_optimization.py'
       - 'scripts/apply_memory_optimization.py'
       - 'scripts/compiler_stack_audit.sh'
