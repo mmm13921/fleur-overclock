@@ -1,5 +1,5 @@
 set -Eeuo pipefail
-# MEYS V8.5: memory optimization experiment on the confirmed V8.6 baseline; branch test/meys-v8.5-memory-optimization.
+# MEYS V8.5: memory optimization experiment on the confirmed V8.6 baseline; branch test/meys-v8.5-memory-optimization; build label remains exactly MEYS V8.5.
 # ThinLTO test: use the Fleux V12 Linux 4.19 native Kconfig/Kbuild implementation.
 # MEYS V8.4 tests the LLVM/Clang 24 development snapshot; all kernel sources and tuning stay pinned.
 # ThinLTO retry: GPU OPP audit concatenation fix is committed alongside this build trigger.
