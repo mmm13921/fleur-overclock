@@ -1,6 +1,7 @@
 name: MEYS V8.2
 # MEYS V8.1 CPU COMPILER TEST: LLVM 23.1.7; experimental compiler optimization profile.
 # Compiler stack retry: corrected Makefile newline escaping and retained GPU PLL isolation.
+# IPSCCP audit uses Clang's embedded -O3 pass manager; standalone opt is not shipped in this bundle.
 run-name: MEYS V8.2
 
 on:
