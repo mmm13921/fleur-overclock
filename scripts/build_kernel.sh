@@ -325,7 +325,7 @@ if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2
 fi
 # MLGO custom-toolchain stage is intentionally disabled for this fast
 # baseline recovery build. Keep the existing ThinLTO configuration intact.
-echo "mlgo_regalloc=disabled; using checksum-verified kernel.org LLVM 23.1.7" | tee "$ARTIFACT_DIR/mlgo-regalloc-audit.txt"
+echo "register_allocation=LLVM default optimized backend register allocator enabled; MLGO advisor disabled; checksum-verified kernel.org LLVM 23.1.7" | tee "$ARTIFACT_DIR/register-allocator-audit.txt"
 KCFLAGS="$CPU_KCFLAGS" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 IMAGE="$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
 if [[ ! -s "$IMAGE" ]]; then
@@ -349,7 +349,7 @@ mv "$ARTIFACT_DIR/Image.gz-dtb.audit" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 printf "%s\n" "compiler_tuning=$CPU_KCFLAGS" "scope=global kernel C translation units except MT6781 GPU PLL object, kept baseline to preserve verified DDS/posdiv binary signature" "isa=unchanged; no -mcpu or -march override" "validation=compare IPC, cycles, throughput, latency, thermals, power and stability at matched frequency/workload" > "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt"
 if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" ]]; then
-  printf "%s\\n" "optimization_level=-O3" "lto=Clang ThinLTO enabled through existing Linux 4.19 Kconfig/Kbuild integration" "thinlto=CONFIG_LTO_CLANG=y CONFIG_THINLTO=y" "linker=LLD" "a76_tuning=preserved" "gpu_pll=baseline compiler options preserved" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
+  printf "%s\\n" "optimization_level=-O3" "lto=Clang ThinLTO enabled through existing Linux 4.19 Kconfig/Kbuild integration" "thinlto=CONFIG_LTO_CLANG=y CONFIG_THINLTO=y" "linker=LLD" "register_allocation=LLVM default optimized backend register allocator enabled; MLGO advisor disabled" "a76_tuning=preserved" "gpu_pll=baseline compiler options preserved" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
 else
 printf "%s\\n" "optimization_level=-O3 (experimental override of kernel -O2)" "loop_optimization=Clang O3 loop unrolling and loop transformations; vectorization explicitly disabled to avoid implicit SIMD in kernel code" "inlining=Clang O3 inliner heuristics" "register_allocation=LLVM optimized backend register allocation at O3" "instruction_scheduling=selected CPU tune model from CPU_KCFLAGS" "lto=not enabled; Linux 4.19 tree lacks the required Clang LTO Kbuild integration/configuration" "pgo_autofdo_propeller=not enabled; no instrumented training profile or supported integration in this 4.19 build" "a76_tuning=separate previously boot-tested build; A55 and A76 -mtune flags cannot both control one shared translation unit" "gpu_pll=baseline compiler options preserved for verified DDS/posdiv signature" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
 fi
