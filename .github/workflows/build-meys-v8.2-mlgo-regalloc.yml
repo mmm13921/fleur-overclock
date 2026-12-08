@@ -5,7 +5,7 @@ on:
     branches:
       - test/meys-v8.2-regalloc
     paths:
-      - '.github/workflows/build-meys-v8.2-regalloc.yml'
+      - '.github/workflows/build-meys-v8.2-mlgo-regalloc.yml'
       - 'scripts/build_kernel.sh'
   workflow_dispatch:
 permissions:
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    name: Build MEYS V8.2 ThinLTO recovery
+    name: Build MEYS V8.2 ThinLTO + standard Register Allocator
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
