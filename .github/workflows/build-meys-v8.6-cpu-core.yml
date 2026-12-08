@@ -40,7 +40,7 @@ jobs:
       BUILD_LABEL: ${{ matrix.label }}
       MEYS_CPU_TUNE: ${{ matrix.tune }}
     steps:
-      - name: Checkout IPC experiment
+      - name: Checkout CPU core experiment
         uses: actions/checkout@v4
 
       - name: Install build dependencies
