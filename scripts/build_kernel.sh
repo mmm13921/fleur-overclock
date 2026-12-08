@@ -1,4 +1,5 @@
 set -Eeuo pipefail
+# MEYS V8.5: retain the V8.6-tested base and apply the staged ARM64 memory hot-path audit.
 # ThinLTO test: use the Fleux V12 Linux 4.19 native Kconfig/Kbuild implementation.
 # MEYS V8.4 tests the LLVM/Clang 24 development snapshot; all kernel sources and tuning stay pinned.
 # ThinLTO retry: GPU OPP audit concatenation fix is committed alongside this build trigger.
