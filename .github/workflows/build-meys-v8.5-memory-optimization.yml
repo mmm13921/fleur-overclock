@@ -95,7 +95,17 @@ jobs:
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/vsmt-audit.txt artifacts/bpf-android-audit.txt "$AK_DIR/"
-          cp artifacts/sugov-ext-patch-audit.txt artifacts/sugov-ext-audit.txt artifacts/propeller-metadata-audit.txt artifacts/machine-outliner-audit.txt artifacts/cpu-codegen-audit.txt artifacts/cpu-core-optimization-audit.txt artifacts/memory-optimization-audit.txt "$AK_DIR/"
+          for required_audit in \
+            sugov-ext-patch-audit.txt \
+            sugov-ext-audit.txt \
+            propeller-metadata-audit.txt \
+            machine-outliner-audit.txt \
+            cpu-codegen-audit.txt \
+            cpu-core-optimization-audit.txt \
+            memory-optimization-audit.txt; do
+            test -s "artifacts/$required_audit" || { echo "Required V8.6 baseline audit missing: $required_audit" >&2; exit 1; }
+            cp "artifacts/$required_audit" "$AK_DIR/"
+          done
           ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"
           (
             cd "$AK_DIR"
