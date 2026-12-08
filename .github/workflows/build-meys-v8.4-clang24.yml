@@ -1,6 +1,7 @@
 name: MEYS V8.4
 # MEYS V8.4: LLVM/Clang 24.0.0git (development snapshot); schedutil remains the default governor.
 # Retry after a narrowly scoped Clang 24 WLAN diagnostic compatibility fix.
+# Retry with the WLAN conversion warning suppressed only in rlm_domain.c.
 run-name: MEYS V8.4
 
 on:
