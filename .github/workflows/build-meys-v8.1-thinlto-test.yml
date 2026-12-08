@@ -86,8 +86,8 @@ jobs:
       - name: Audit IPSCCP in LLVM O3 pipeline
         run: |
           set -Eeuo pipefail
-          bash scripts/ipsccp_audit.sh "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/ipsccp-audit.txt"
-          grep -qx 'result=PASS' "$ARTIFACT_DIR/ipsccp-audit.txt"
+          bash scripts/ipsccp_audit.sh "$TOOLCHAIN_DIR" "$RUNNER_TEMP/ipsccp-audit.txt"
+          grep -qx 'result=PASS' "$RUNNER_TEMP/ipsccp-audit.txt"
 
       - name: Build MEYS V8.2
         run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
@@ -109,7 +109,7 @@ jobs:
           cp scripts/modem_runtime_check.sh artifacts/modem_runtime_check.sh
           cp artifacts/walt_runtime_check.sh artifacts/modem_runtime_check.sh "$AK_DIR/"
           cp docs/android-ebpf.md docs/cpu-compiler-optimization-test.md docs/cpu-compiler-stack-experiment.md docs/thinlto-port.md README.md docs/vsmt-domain2-load-balance.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
-          cp artifacts/a55-compiler-tuning-audit.txt artifacts/compiler-optimization-audit.txt artifacts/compiler-stack-capability-audit.txt artifacts/thinlto-config-audit.txt artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt artifacts/machine-outliner-audit.txt artifacts/ipsccp-audit.txt "$AK_DIR/"
+          cp artifacts/a55-compiler-tuning-audit.txt artifacts/compiler-optimization-audit.txt artifacts/compiler-stack-capability-audit.txt artifacts/thinlto-config-audit.txt artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt artifacts/machine-outliner-audit.txt "$RUNNER_TEMP/ipsccp-audit.txt" "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/vsmt-audit.txt artifacts/bpf-android-audit.txt "$AK_DIR/"
           ZIP_NAME="MEYS-V8.2-AnyKernel3.zip"
