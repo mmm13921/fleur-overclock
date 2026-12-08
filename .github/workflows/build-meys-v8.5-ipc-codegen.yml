@@ -67,6 +67,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash -n scripts/build_kernel.sh scripts/propeller_metadata_audit.sh scripts/machine_outliner_audit.sh scripts/compiler_stack_audit.sh
+          printf 'int x;\n' | clang-24 -target aarch64-linux-gnu -mtune=generic -x c -fsyntax-only -
           python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
 
       - name: Build ${{ matrix.label }}
