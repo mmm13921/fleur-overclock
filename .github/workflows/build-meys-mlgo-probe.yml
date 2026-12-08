@@ -88,7 +88,9 @@ jobs:
       - name: Build custom Clang and LLD
         run: |
           set -Eeuo pipefail
-          cmake --build "$RUNNER_TEMP/llvm-build" --target clang lld --parallel 2
+          cmake --build "$RUNNER_TEMP/llvm-build" --target clang lld llvm-size llvm-objdump --parallel 2
+          test -x "$RUNNER_TEMP/llvm-build/bin/llvm-size"
+          test -x "$RUNNER_TEMP/llvm-build/bin/llvm-objdump"
           "$RUNNER_TEMP/llvm-build/bin/clang" --version | tee "$RUNNER_TEMP/mlgo-clang-version.txt"
           test -x "$RUNNER_TEMP/llvm-build/bin/ld.lld"
 
