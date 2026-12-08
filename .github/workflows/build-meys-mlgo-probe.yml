@@ -1,5 +1,5 @@
 name: MEYS MLGO Toolchain Probe
-run-name: MEYS MLGO ARM64 toolchain compatibility
+run-name: MEYS MLGO ARM64 model compatibility validation
 
 on:
   push:
