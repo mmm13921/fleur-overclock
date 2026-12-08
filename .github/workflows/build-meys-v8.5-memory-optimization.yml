@@ -7,11 +7,12 @@ on:
       - test/meys-v8.5
     paths:
       - 'scripts/build_kernel.sh'
-      - 'scripts/apply_cpu_core_optimization.py scripts/apply_memory_optimization.py'
+      - 'scripts/apply_cpu_core_optimization.py'
+      - 'scripts/apply_memory_optimization.py'
       - 'scripts/compiler_stack_audit.sh'
       - 'scripts/propeller_metadata_audit.sh'
       - 'scripts/machine_outliner_audit.sh'
-      - '.github/workflows/build-meys-v8.5-memory.yml'
+      - '.github/workflows/build-meys-v8.5-memory-optimization.yml'
   workflow_dispatch:
 
 permissions:
