@@ -34,7 +34,7 @@ jobs:
         include:
           - tune: generic
             label: MEYS-V8.5
-            artifact: MEYS-V8.5
+            artifact: MEYS V8.5
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
