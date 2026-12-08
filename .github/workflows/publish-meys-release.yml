@@ -10,27 +10,27 @@ on:
       run_id:
         description: "Successful build workflow run ID"
         required: true
-        default: "46919087469"
+        default: "47956708833"
         type: string
       tag_name:
         description: "Release tag"
         required: true
-        default: "meys-v7.6"
+        default: "meys-v8.2"
         type: string
       release_name:
         description: "Release title"
         required: true
-        default: "MEYS V7.6"
+        default: "MEYS V8.2"
         type: string
       target_ref:
         description: "Branch or commit to tag"
         required: true
-        default: "feature/meys-v7.6"
+        default: "0bbf8c4ef593b6f711dff580d2766ad3f68b9c71"
         type: string
       artifact_name:
         description: "GitHub Actions artifact name"
         required: true
-        default: "MEYS-V7.6"
+        default: "MEYS-V8.2"
         type: string
 
 permissions:
@@ -41,11 +41,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
-      BUILD_RUN_ID: ${{ inputs.run_id || '46919087469' }}
-      ARTIFACT_NAME: ${{ inputs.artifact_name || 'MEYS-V7.6' }}
-      TAG_NAME: ${{ inputs.tag_name || 'meys-v7.6' }}
-      RELEASE_NAME: ${{ inputs.release_name || 'MEYS V7.6' }}
-      TARGET_REF: ${{ inputs.target_ref || 'feature/meys-v7.6' }}
+      BUILD_RUN_ID: ${{ inputs.run_id || '47956708833' }}
+      ARTIFACT_NAME: ${{ inputs.artifact_name || 'MEYS-V8.2' }}
+      TAG_NAME: ${{ inputs.tag_name || 'meys-v8.2' }}
+      RELEASE_NAME: ${{ inputs.release_name || 'MEYS V8.2' }}
+      TARGET_REF: ${{ inputs.target_ref || '0bbf8c4ef593b6f711dff580d2766ad3f68b9c71' }}
     steps:
       - name: Download build artifact
         uses: actions/download-artifact@v4
@@ -74,7 +74,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          NOTES="MEYS kernel release. Built from workflow run $BUILD_RUN_ID. Source: $TARGET_REF."
+          NOTES="$(cat <<'EOF'
+          changelog:
+          - Clean LLVM/Clang 23.1.7 ThinLTO build using -O3 and Cortex-A55 tuning; generic kernel vectorization remains disabled.
+          - Added selectable SUGOV_EXT while retaining schedutil as the default CPUFreq governor.
+          - Integrated MT6781 WALT accounting and native HMP cluster placement/migration; HMP, EAS and Hybrid scheduler modes are available.
+          - Included the dedicated WALT governor as a selectable option; schedutil remains the default.
+          - Added VSMT software virtual lanes, disabled by default; this does not add hardware SMT or simultaneous execution contexts.
+          - Enabled the native Linux 4.19 BPF/eBPF ARM64 JIT, cgroup-BPF, networking and tracing hooks; Android bpfloader and SELinux policy are not bundled.
+          - Added runtime cpuidle controls and retained built-in conservative/ondemand governors; schedutil remains default.
+          - Retained Mali-G57 MC2 GPU top OPPs up to 1003 MHz.
+          - Included the EEVDF core/custom-slice backport; delayed-dequeue and delayed-zero functionality remains incomplete.
+          - Retained FUSE passthrough and F2FS project-ID compatibility; SDCardFS remains disabled.
+          
+          build: workflow run $BUILD_RUN_ID
+          source commit: $TARGET_REF
+          note: successful CI build; device runtime validation is still required.
+          EOF
+          )"
           if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG_NAME" --title "$RELEASE_NAME" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
