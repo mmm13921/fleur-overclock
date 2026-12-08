@@ -1,0 +1,111 @@
+name: MEYS V8.6 CPU Core Optimization
+run-name: MEYS V8.6 CPU Core Optimization
+
+on:
+  push:
+    branches:
+      - test/meys-v8.6-cpu-core
+    paths:
+      - 'scripts/build_kernel.sh'
+      - 'scripts/apply_cpu_core_optimization.py'
+      - 'scripts/compiler_stack_audit.sh'
+      - 'scripts/propeller_metadata_audit.sh'
+      - 'scripts/machine_outliner_audit.sh'
+      - '.github/workflows/build-meys-v8.6-cpu-core.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: meys-v8.6-cpu-core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tune: generic
+            label: MEYS-V8.6-CPU-CORE
+            artifact: MEYS-V8.6-CPU-CORE
+    env:
+      SOURCE_REF: v12
+      BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
+      BUILD_LABEL: ${{ matrix.label }}
+      MEYS_CPU_TUNE: ${{ matrix.tune }}
+    steps:
+      - name: Checkout CPU core experiment
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 python3-pip dwarves zip unzip
+
+      - name: Install LLVM/Clang 24
+        run: |
+          set -Eeuo pipefail
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          chmod +x "$RUNNER_TEMP/llvm.sh"
+          sudo "$RUNNER_TEMP/llvm.sh" 24
+          sudo apt-get install -y --no-install-recommends clang-24 lld-24 llvm-24 llvm-24-tools
+          TOOLCHAIN_DIR=/usr/lib/llvm-24
+          test -x "$TOOLCHAIN_DIR/bin/clang"
+          test -x "$TOOLCHAIN_DIR/bin/ld.lld"
+          "$TOOLCHAIN_DIR/bin/clang" --version | head -n 1 | grep -F "24.0.0"
+          echo "$TOOLCHAIN_DIR/bin" >> "$GITHUB_PATH"
+          echo "TOOLCHAIN_DIR=$TOOLCHAIN_DIR" >> "$GITHUB_ENV"
+          echo "EXPECTED_CLANG_VERSION=24.0.0" >> "$GITHUB_ENV"
+
+      - name: Validate build scripts
+        run: |
+          set -Eeuo pipefail
+          bash -n scripts/build_kernel.sh scripts/propeller_metadata_audit.sh scripts/machine_outliner_audit.sh scripts/compiler_stack_audit.sh
+          printf 'int x;\n' | clang-24 -target aarch64-linux-gnu -mtune=generic -x c -fsyntax-only -
+          python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
+          python3 -m py_compile scripts/apply_cpu_core_optimization.py
+
+      - name: Build ${{ matrix.label }}
+        run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
+
+      - name: Package AnyKernel3 test ZIP
+        env:
+          AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+        run: |
+          set -Eeuo pipefail
+          AK_DIR="$RUNNER_TEMP/AnyKernel3"
+          mkdir -p "$AK_DIR"
+          git -C "$AK_DIR" init
+          git -C "$AK_DIR" remote add origin https://github.com/osm0sis/AnyKernel3.git
+          git -C "$AK_DIR" fetch --depth=1 origin "$AK3_COMMIT"
+          git -C "$AK_DIR" checkout --detach FETCH_HEAD
+          rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
+          cp scripts/anykernel_meys_v12_stability.sh "$AK_DIR/anykernel.sh"
+          cp scripts/walt_runtime_check.sh scripts/modem_runtime_check.sh "$AK_DIR/"
+          cp README.md docs/android-ebpf.md docs/vsmt-domain2-load-balance.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
+          cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
+          cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
+          cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/vsmt-audit.txt artifacts/bpf-android-audit.txt "$AK_DIR/"
+          cp artifacts/sugov-ext-patch-audit.txt artifacts/sugov-ext-audit.txt artifacts/propeller-metadata-audit.txt artifacts/machine-outliner-audit.txt artifacts/cpu-codegen-audit.txt artifacts/cpu-core-optimization-audit.txt "$AK_DIR/"
+          ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"
+          (
+            cd "$AK_DIR"
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt bpf-android-audit.txt propeller-metadata-audit.txt machine-outliner-audit.txt cpu-codegen-audit.txt cpu-core-optimization-audit.txt
+          )
+          unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
+          sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
+
+      - name: Upload CPU-optimized AnyKernel3 ZIP and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
