@@ -1,8 +1,8 @@
-name: MEYS V8.2
+name: MEYS V8.3
 # MEYS V8.1 CPU COMPILER TEST: LLVM 23.1.7; experimental compiler optimization profile.
 # Compiler stack retry: corrected Makefile newline escaping and retained GPU PLL isolation.
 # IPSCCP audit uses Clang's embedded -O3 pass manager; standalone opt is not shipped in this bundle.
-run-name: MEYS V8.2
+run-name: MEYS V8.3
 
 on:
   push:
@@ -48,15 +48,15 @@ concurrency:
 
 jobs:
   build:
-    name: Build MEYS V8.2
+    name: Build MEYS V8.3
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
-      BUILD_LABEL: MEYS-V8.2
+      BUILD_LABEL: MEYS-V8.3
     steps:
-      - name: Checkout MEYS V8.2 source
+      - name: Checkout MEYS V8.3 source
         uses: actions/checkout@v4
 
       - name: Install build dependencies
@@ -90,7 +90,7 @@ jobs:
           bash scripts/ipsccp_audit.sh "$TOOLCHAIN_DIR" "$RUNNER_TEMP/ipsccp-audit.txt"
           grep -qx 'result=PASS' "$RUNNER_TEMP/ipsccp-audit.txt"
 
-      - name: Build MEYS V8.2
+      - name: Build MEYS V8.3
         run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
 
       - name: Package experimental AnyKernel3 ZIP
@@ -113,7 +113,7 @@ jobs:
           cp artifacts/a55-compiler-tuning-audit.txt artifacts/compiler-optimization-audit.txt artifacts/compiler-stack-capability-audit.txt artifacts/thinlto-config-audit.txt artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt artifacts/machine-outliner-audit.txt "$RUNNER_TEMP/ipsccp-audit.txt" "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/vsmt-audit.txt artifacts/bpf-android-audit.txt "$AK_DIR/"
-          ZIP_NAME="MEYS-V8.2-AnyKernel3.zip"
+          ZIP_NAME="MEYS-V8.3-AnyKernel3.zip"
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md bpf-android-audit.txt vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md cpu-compiler-optimization-test.md cpu-compiler-stack-experiment.md compiler-stack-capability-audit.txt thinlto-config-audit.txt machine-outliner-audit.txt ipsccp-audit.txt thinlto-port.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt a55-compiler-tuning-audit.txt compiler-optimization-audit.txt cpu-compiler-optimization-test.md modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt
@@ -124,8 +124,19 @@ jobs:
       - name: Upload kernel, AnyKernel3 ZIP and audits
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V8.2
+          name: MEYS-V8.3
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
 
+
+      - name: Publish MEYS V8.3 as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release create meys-v8.3 artifacts/MEYS-V8.3-AnyKernel3.zip artifacts/MEYS-V8.3-AnyKernel3.zip.sha256 \
+            --title "MEYS V8.3" \
+            --notes "changelog: compiler optimizations" \
+            --target "$GITHUB_SHA" \
+            --latest
