@@ -54,7 +54,7 @@ jobs:
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
       BUILD_LABEL: MEYS-V8.1-PGO-COLLECT
     steps:
-      - name: Checkout MEYS V8.1 CPU COMPILER TEST source
+      - name: Checkout MEYS V8.1 PGO collection source
         uses: actions/checkout@v4
 
       - name: Install build dependencies
@@ -80,7 +80,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash -n scripts/build_kernel.sh scripts/compiler_stack_audit.sh
-          python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
+          python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py scripts/apply_autofdo_clang.py
 
       - name: Build MEYS V8.1 PGO collection kernel
         run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
