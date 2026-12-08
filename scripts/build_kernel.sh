@@ -350,10 +350,15 @@ elif [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" ]]; then
 else
   CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.5" ]]; then
-  CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -enable-misched -mllvm -enable-post-misched -mllvm -misched-regpressure=true -mllvm -misched-cluster=true"
+if [[ "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" ]]; then
+  CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -enable-misched -mllvm -misched-regpressure=true -mllvm -misched-cluster=true"
   bash "$WORKSPACE/scripts/instruction_scheduling_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/instruction-scheduling-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/instruction-scheduling-audit.txt"
+fi
+if [[ "$BUILD_LABEL" == "MEYS V8.6" ]]; then
+  CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -regalloc=greedy -mllvm -split-spill-mode=speed"
+  bash "$WORKSPACE/scripts/register_allocation_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/register-allocation-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/register-allocation-audit.txt"
 fi
 bash "$WORKSPACE/scripts/compiler_stack_audit.sh" "$SRC_DIR" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/compiler-stack-capability-audit.txt"
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
