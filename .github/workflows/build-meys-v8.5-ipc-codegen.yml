@@ -1,16 +1,16 @@
-name: MEYS V8.5 IPC Codegen A-B
-run-name: MEYS V8.5 IPC Codegen A-B
+name: MEYS V8.5 IPC Codegen Universal
+run-name: MEYS V8.5 IPC Codegen Universal
 
 on:
   push:
     branches:
-      - test/meys-v8.5-ipc-codegen
+      - test/meys-v8.5-ipc-universal
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/compiler_stack_audit.sh'
       - 'scripts/propeller_metadata_audit.sh'
       - 'scripts/machine_outliner_audit.sh'
-      - '.github/workflows/build-meys-v8.5-ipc-codegen.yml'
+      - '.github/workflows/build-meys-v8.5-ipc-universal.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: meys-v8.5-ipc-codegen-${{ github.ref }}
+  group: meys-v8.5-ipc-universal-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,12 +30,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - tune: a55
-            label: MEYS-V8.5-IPC-A55
-            artifact: MEYS-V8.5-IPC-A55
-          - tune: a76
-            label: MEYS-V8.5-IPC-A76
-            artifact: MEYS-V8.5-IPC-A76
+          - tune: generic
+            label: MEYS-V8.5-IPC-UNIVERSAL
+            artifact: MEYS-V8.5-IPC-UNIVERSAL
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
@@ -102,7 +99,7 @@ jobs:
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
 
-      - name: Upload A/B AnyKernel3 ZIP and audit
+      - name: Upload universal AnyKernel3 ZIP and audit
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
