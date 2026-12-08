@@ -30,7 +30,9 @@ jobs:
           test -s release-assets/MEYS-V8.4-AnyKernel3.zip
           unzip -t release-assets/MEYS-V8.4-AnyKernel3.zip
           test -s release-assets/MEYS-V8.4-AnyKernel3.zip.sha256
-          (cd release-assets && sha256sum -c MEYS-V8.4-AnyKernel3.zip.sha256)
+          EXPECTED="$(awk '{print $1}' release-assets/MEYS-V8.4-AnyKernel3.zip.sha256)"
+          ACTUAL="$(sha256sum release-assets/MEYS-V8.4-AnyKernel3.zip | awk '{print $1}')"
+          test "$EXPECTED" = "$ACTUAL"
 
       - name: Publish latest GitHub release
         env:
