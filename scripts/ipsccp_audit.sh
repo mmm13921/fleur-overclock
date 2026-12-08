@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+# Audit LLVM's existing IPSCCP scheduling without forcing a duplicate pass.
 TOOLCHAIN_DIR="${1:?usage: ipsccp_audit.sh TOOLCHAIN_DIR OUTPUT}"
 OUTPUT="${2:?usage: ipsccp_audit.sh TOOLCHAIN_DIR OUTPUT}"
 OPT="$TOOLCHAIN_DIR/bin/opt"
