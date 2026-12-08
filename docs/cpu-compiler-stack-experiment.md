@@ -1,6 +1,6 @@
-# MEYS V8.1 CPU compiler-stack experiment
+# MEYS V8.2 ThinLTO clean rebuild
 
-This is an experimental A76-tuned comparison build based on the previously boot-tested V8.1 A55 baseline. It retains the common ARM64 ISA and excludes auto-vectorization/SLP vectorization in generic kernel C code. The MT6781 GPU PLL object remains excluded from the experimental tuning flags to preserve its verified DDS/posdiv signature.
+This is a clean rebuild of the previously successful MEYS V8.1 ThinLTO profile, relabeled MEYS V8.2. The pinned Fleux V12 source, LLVM/Clang 23.1.7 toolchain, -O3 compiler profile, ThinLTO settings, SUGOV_EXT integration and GPU PLL exclusions are retained unchanged. Generic kernel C code continues to exclude auto-vectorization/SLP vectorization.
 
 ## Compiler profile
 - LLVM/Clang 23.1.7, checksum-pinned.
