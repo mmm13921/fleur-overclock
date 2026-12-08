@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-# Verify that Clang 23.1.7 can select AArch64 instructions through GlobalISel
-# without silently falling back for representative Cortex-A55 and Cortex-A76 code.
+# Verify strict AArch64 GlobalISel selection for representative A55/A76 code.
 TOOLCHAIN_DIR="${1:?usage: globalisel_audit.sh TOOLCHAIN_DIR OUTPUT}"
 OUTPUT="${2:?usage: globalisel_audit.sh TOOLCHAIN_DIR OUTPUT}"
 CLANG="$TOOLCHAIN_DIR/bin/clang"
@@ -12,7 +11,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 cat > "$TMP_DIR/globalisel-probe.c" <<'EOF'
 typedef unsigned long u64;
 static u64 helper(u64 x) { return (x * 17u) ^ (x >> 3); }
-u64 globalisel_probe(const u64 *p, u64 x, unsigned int choose) {
+u64 globalisel_probe(u64 *p, u64 x, unsigned int choose) {
   u64 value = helper(x) + p[choose & 3u];
   if (choose & 1u)
     value += 91u;
