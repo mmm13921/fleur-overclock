@@ -16,7 +16,7 @@ int ipsccp_probe(void) {
   return known_value();
 }
 EOF
-if ! "$CLANG" -O3 -fdebug-pass-manager -S -emit-llvm "$TMP_DIR/ipsccp-probe.c" -o /dev/null 2> "$TMP_DIR/pipeline.log"; then
+if ! "$CLANG" -O3 -Xclang -fdebug-pass-manager -S -emit-llvm "$TMP_DIR/ipsccp-probe.c" -o /dev/null 2> "$TMP_DIR/pipeline.log"; then
   echo "Clang failed while tracing the -O3 pipeline:" >&2
   cat "$TMP_DIR/pipeline.log" >&2
   exit 1
