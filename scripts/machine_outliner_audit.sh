@@ -6,8 +6,16 @@ OUTPUT="${2:?usage: machine_outliner_audit.sh TOOLCHAIN_DIR OUTPUT}"
 CLANG="$TOOLCHAIN_DIR/bin/clang"
 LLC="$TOOLCHAIN_DIR/bin/llc"
 
-[[ -x "$CLANG" && -x "$LLC" ]] || {
-  echo "LLVM clang/llc binaries are missing" >&2
+# GitHub Actions exposes the extracted toolchain through PATH/GITHUB_PATH.
+# TOOLCHAIN_DIR may be empty in the build script's environment, so resolve
+# the binaries from PATH before declaring the toolchain unavailable.
+if [[ ! -x "$CLANG" ]]; then CLANG="$(command -v clang || true)"; fi
+if [[ ! -x "$LLC" ]]; then LLC="$(command -v llc || true)"; fi
+
+[[ -n "$CLANG" && -x "$CLANG" && -n "$LLC" && -x "$LLC" ]] || {
+  echo "LLVM clang/llc binaries are missing from TOOLCHAIN_DIR and PATH" >&2
+  echo "TOOLCHAIN_DIR=$TOOLCHAIN_DIR" >&2
+  echo "PATH=$PATH" >&2
   exit 1
 }
 "$CLANG" --version | head -n 1 | grep -Fq "23.1.7"

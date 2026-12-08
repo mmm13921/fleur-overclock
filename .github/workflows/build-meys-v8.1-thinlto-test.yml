@@ -22,6 +22,7 @@ on:
       - 'docs/cpu-compiler-optimization-test.md'
       - 'docs/cpu-compiler-stack-experiment.md'
       - 'scripts/compiler_stack_audit.sh'
+      - 'scripts/machine_outliner_audit.sh'
       - 'scripts/apply_tunable_limits.py'
       - 'scripts/build_kernel.sh'
       - 'scripts/anykernel_meys_v12_stability.sh'
