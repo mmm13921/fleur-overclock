@@ -1,0 +1,45 @@
+name: Publish MEYS V8.4
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/publish-meys-v8.4.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download successful MEYS V8.4 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MEYS-V8.4
+          path: release-assets
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 48157124651
+
+      - name: Verify release package
+        run: |
+          set -Eeuo pipefail
+          test -s release-assets/MEYS-V8.4-AnyKernel3.zip
+          unzip -t release-assets/MEYS-V8.4-AnyKernel3.zip
+          test -s release-assets/MEYS-V8.4-AnyKernel3.zip.sha256
+          (cd release-assets && sha256sum -c MEYS-V8.4-AnyKernel3.zip.sha256)
+
+      - name: Publish latest GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          gh release create meys-v8.4 release-assets/MEYS-V8.4-AnyKernel3.zip release-assets/MEYS-V8.4-AnyKernel3.zip.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "MEYS V8.4" \
+            --notes "changelog: Clang 24" \
+            --target 680353b8199a66e5a0c3919fab063f55d7a5c521 \
+            --latest
