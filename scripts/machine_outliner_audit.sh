@@ -15,7 +15,8 @@ if [[ ! -x "$CLANG" ]]; then CLANG="$(command -v clang || true)"; fi
   echo "PATH=$PATH" >&2
   exit 1
 }
-"$CLANG" --version | head -n 1 | grep -Fq "23.1.7"
+EXPECTED_CLANG_VERSION="${EXPECTED_CLANG_VERSION:-23.1.7}"
+"$CLANG" --version | head -n 1 | grep -Fq "$EXPECTED_CLANG_VERSION"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -44,7 +45,7 @@ EOF
 {
   echo "result=PASS"
   echo "feature=LLVM Machine Outliner"
-  echo "llvm_version=23.1.7"
+  echo "llvm_version=$EXPECTED_CLANG_VERSION"
   echo "target=AArch64"
   echo "optimization_level=O3"
   echo "activation=LLVM AArch64 target-default MachineOutliner support"
