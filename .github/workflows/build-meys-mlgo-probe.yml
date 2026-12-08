@@ -1,0 +1,139 @@
+name: MEYS MLGO Toolchain Probe
+run-name: MEYS MLGO ARM64 toolchain compatibility
+
+on:
+  push:
+    branches:
+      - build/meys-v8.1-mlgo-probe
+    paths:
+      - '.github/workflows/build-meys-mlgo-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meys-mlgo-probe
+  cancel-in-progress: true
+
+jobs:
+  mlgo-probe:
+    name: Build Clang 23.1.7 with ARM64 kernel regalloc model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install host dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build git curl ca-certificates zstd libzstd-dev zlib1g-dev libxml2-dev libedit-dev libncurses-dev libffi-dev
+
+      - name: Set up Python for TensorFlow AOT
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install TensorFlow AOT dependency
+        run: |
+          set -Eeuo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install 'tensorflow==2.15.1'
+          python - <<'PY'
+          import os, tensorflow as tf
+          print("tensorflow_version=" + tf.__version__)
+          print("tensorflow_path=" + os.path.dirname(tf.__file__))
+          PY
+
+      - name: Download ARM64 Linux-kernel MLGO model
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/mlgo-model"
+          curl --retry 5 --retry-all-errors --retry-delay 5 -fL \
+            'https://github.com/beakthoven/mlgo-linux-kernel/releases/download/regalloc-evict-v6.6.8-arm64-1/regalloc-evict-linux-v6.6.8-arm64-1.tar.zst' \
+            -o "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst"
+          sha256sum "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst" | tee "$RUNNER_TEMP/mlgo-model.sha256"
+          tar --zstd -xf "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst" -C "$RUNNER_TEMP/mlgo-model"
+          MODEL_FILE="$(find "$RUNNER_TEMP/mlgo-model" -name saved_model.pb -type f -print -quit)"
+          test -n "$MODEL_FILE"
+          echo "MLGO_MODEL_DIR=$(dirname "$MODEL_FILE")" >> "$GITHUB_ENV"
+
+      - name: Fetch LLVM 23.1.7 source
+        run: |
+          set -Eeuo pipefail
+          git clone --depth=1 --branch llvmorg-23.1.7 https://github.com/llvm/llvm-project.git "$RUNNER_TEMP/llvm-project"
+          git -C "$RUNNER_TEMP/llvm-project" rev-parse HEAD | tee "$RUNNER_TEMP/llvm-source-commit.txt"
+
+      - name: Configure LLVM with embedded MLGO regalloc model
+        run: |
+          set -Eeuo pipefail
+          TF_PATH="$(python -c 'import os, tensorflow as tf; print(os.path.dirname(tf.__file__))')"
+          cmake -G Ninja \
+            -S "$RUNNER_TEMP/llvm-project/llvm" \
+            -B "$RUNNER_TEMP/llvm-build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_ENABLE_PROJECTS='clang;lld' \
+            -DLLVM_TARGETS_TO_BUILD='AArch64;ARM;BPF;X86' \
+            -DLLVM_ENABLE_ASSERTIONS=OFF \
+            -DLLVM_ENABLE_TERMINFO=OFF \
+            -DLLVM_ENABLE_ZLIB=ON \
+            -DLLVM_ENABLE_ZSTD=ON \
+            -DTENSORFLOW_AOT_PATH="$TF_PATH" \
+            -DLLVM_RAEVICT_MODEL_PATH="$MLGO_MODEL_DIR"
+
+      - name: Build custom Clang and LLD
+        run: |
+          set -Eeuo pipefail
+          cmake --build "$RUNNER_TEMP/llvm-build" --target clang lld --parallel 2
+          "$RUNNER_TEMP/llvm-build/bin/clang" --version | tee "$RUNNER_TEMP/mlgo-clang-version.txt"
+          test -x "$RUNNER_TEMP/llvm-build/bin/ld.lld"
+
+      - name: Execute ARM64 MLGO register-allocation probe
+        run: |
+          set -Eeuo pipefail
+          cat > "$RUNNER_TEMP/mlgo-pressure.c" <<'EOF'
+          __attribute__((noinline))
+          unsigned long long meys_pressure(unsigned long long x) {
+              unsigned long long a0=x+1, a1=x+3, a2=x+5, a3=x+7;
+              unsigned long long a4=x+11, a5=x+13, a6=x+17, a7=x+19;
+              unsigned long long a8=x+23, a9=x+29, a10=x+31, a11=x+37;
+              unsigned long long a12=x+41, a13=x+43, a14=x+47, a15=x+53;
+              for (unsigned int i=0; i<64; ++i) {
+                  a0 += a8 ^ i; a1 += a9 + a0; a2 += a10 ^ a1; a3 += a11 + a2;
+                  a4 += a12 ^ a3; a5 += a13 + a4; a6 += a14 ^ a5; a7 += a15 + a6;
+                  a8 ^= a4 + i; a9 ^= a5 + i; a10 ^= a6 + i; a11 ^= a7 + i;
+              }
+              return a0+a1+a2+a3+a4+a5+a6+a7+a8+a9+a10+a11+a12+a13+a14+a15;
+          }
+          EOF
+          "$RUNNER_TEMP/llvm-build/bin/clang" --target=aarch64-linux-gnu -O2 -c "$RUNNER_TEMP/mlgo-pressure.c" -o "$RUNNER_TEMP/default.o"
+          "$RUNNER_TEMP/llvm-build/bin/clang" --target=aarch64-linux-gnu -O2 -mllvm -regalloc-enable-advisor=release -c "$RUNNER_TEMP/mlgo-pressure.c" -o "$RUNNER_TEMP/mlgo.o"
+          test -s "$RUNNER_TEMP/default.o"
+          test -s "$RUNNER_TEMP/mlgo.o"
+          "$RUNNER_TEMP/llvm-build/bin/llvm-size" "$RUNNER_TEMP/default.o" "$RUNNER_TEMP/mlgo.o" | tee "$RUNNER_TEMP/mlgo-object-size.txt"
+          "$RUNNER_TEMP/llvm-build/bin/llvm-objdump" -d "$RUNNER_TEMP/mlgo.o" > "$RUNNER_TEMP/mlgo-disassembly.txt"
+          {
+            echo 'mlgo_model=regalloc-evict-linux-v6.6.8-arm64-1'
+            echo 'llvm_version=23.1.7'
+            echo 'target=aarch64-linux-gnu'
+            echo 'regalloc_advisor=release'
+            echo 'mlgo_compile=PASS'
+            echo 'performance_gain=NOT_MEASURED'
+          } | tee "$RUNNER_TEMP/mlgo-audit.txt"
+
+      - name: Upload MLGO probe audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEYS-MLGO-TOOLCHAIN-PROBE
+          path: |
+            ${{ runner.temp }}/mlgo-audit.txt
+            ${{ runner.temp }}/mlgo-clang-version.txt
+            ${{ runner.temp }}/mlgo-model.sha256
+            ${{ runner.temp }}/llvm-source-commit.txt
+            ${{ runner.temp }}/mlgo-object-size.txt
+            ${{ runner.temp }}/mlgo-disassembly.txt
+          if-no-files-found: warn
+          retention-days: 14
