@@ -1,7 +1,7 @@
 #!/sbin/sh
 # AnyKernel3 installer for MEYS V8.5 experimental memory optimization.
 properties() { '
-kernel.string=MEYS-V8.5
+kernel.string=MEYS V8.5
 do.devicecheck=1
 do.modules=0
 do.systemless=1
