@@ -41,14 +41,14 @@ jobs:
           set -Eeuo pipefail
           git clone --depth=1 --branch llvmorg-23.1.7 https://github.com/llvm/llvm-project.git "$RUNNER_TEMP/llvm-project"
           git -C "$RUNNER_TEMP/llvm-project" rev-parse HEAD | tee "$RUNNER_TEMP/llvm-source-commit.txt"
-          test "$(cat "$RUNNER_TEMP/llvm-source-commit.txt")" = "653c21545b74e8dbc62183785d397da73e2442e"
+          test "$(cat "$RUNNER_TEMP/llvm-source-commit.txt")" = "6532c21545b74e8dbc62183785d397da73e2442e"
 
       - name: Restore cached MLGO Clang toolchain
         id: mlgo-cache
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/llvm-build
-          key: meys-mlgo-clang-23.1.7-653c21545b74e8dbc62183785d397da73e2442e-regalloc-evict-v6.6.8-arm64-1-v1
+          key: meys-mlgo-clang-23.1.7-6532c21545b74e8dbc62183785d397da73e2442e-regalloc-evict-v6.6.8-arm64-1-v1
 
       - name: Set up Python for TensorFlow AOT
         if: steps.mlgo-cache.outputs.cache-hit != 'true'
