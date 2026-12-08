@@ -83,11 +83,11 @@ if [[ ! -s "$WORKSPACE/debug/README.md" ]]; then
 fi
 cp "$WORKSPACE/debug/README.md" "$ARTIFACT_DIR/debug-archive.md"
 git clone --depth=1 --branch "$SOURCE_REF" "$SOURCE_URL" "$SRC_DIR"
-# Clang 24 diagnoses the legacy WLAN channel table's intentional signed-byte narrowing.
-# Keep the exception local to this object; do not weaken warnings for the rest of the kernel.
-WLAN_MGMT_MAKEFILE="$SRC_DIR/drivers/misc/mediatek/connectivity/wlan/core/gen4m/mgmt/Makefile"
-test -f "$WLAN_MGMT_MAKEFILE" || { echo "Expected gen4m WLAN management Makefile missing." >&2; exit 1; }
-grep -q 'CFLAGS_rlm_domain.o.*Wno-error=constant-conversion' "$WLAN_MGMT_MAKEFILE" || printf '\n# Clang 24: legacy channel values intentionally narrow to signed 8-bit storage.\nCFLAGS_rlm_domain.o += -Wno-error=constant-conversion\n' >> "$WLAN_MGMT_MAKEFILE"
+# Clang 24 diagnoses intentional signed-byte narrowing in the legacy WLAN channel table.
+# Suppress only this diagnostic in the one affected translation unit.
+WLAN_DOMAIN_SOURCE="$SRC_DIR/drivers/misc/mediatek/connectivity/wlan/core/gen4m/mgmt/rlm_domain.c"
+test -f "$WLAN_DOMAIN_SOURCE" || { echo "Expected rlm_domain.c source missing." >&2; exit 1; }
+grep -qF '#pragma clang diagnostic ignored "-Wconstant-conversion"' "$WLAN_DOMAIN_SOURCE" || sed -i '1i#pragma clang diagnostic ignored "-Wconstant-conversion"' "$WLAN_DOMAIN_SOURCE"
 git -C "$SRC_DIR" submodule sync --recursive
 git -C "$SRC_DIR" submodule update --init --depth=1 --recursive
 python3 -m py_compile "$WORKSPACE/scripts/apply_fs_414_port.py"
