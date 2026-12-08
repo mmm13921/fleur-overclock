@@ -323,24 +323,9 @@ if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2
   grep -q "^CONFIG_THINLTO=y$" "$OUT_DIR/.config"
   printf "%s\\n" "lto=CONFIG_LTO_CLANG=y" "thinlto=CONFIG_THINLTO=y" "compiler=Clang 23.1.7" "linker=LLD" "cache=enabled by Kbuild --thinlto-cache-dir" "validation=kernel final link and module link must complete; inspect linker logs and ELF sections" > "$ARTIFACT_DIR/thinlto-config-audit.txt"
 fi
-if [[ "${MLGO_REGALLOC:-0}" == "1" ]]; then
-  # Apply the release MLGO regalloc advisor in ordinary codegen and the
-  # ThinLTO backend. The model is embedded in the custom Clang/LLD toolchain.
-  CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -regalloc-enable-advisor=release"
-  KBUILD_LDFLAGS="--mllvm=-regalloc-enable-advisor=release"
-  export KBUILD_LDFLAGS
-  {
-    echo "mlgo_regalloc=enabled"
-    echo "mlgo_advisor=release"
-    echo "mlgo_model=regalloc-evict-linux-v6.6.8-arm64-1"
-    echo "mlgo_scope=Clang codegen plus LLD ThinLTO backend"
-    echo "mlgo_training_target=Linux 6.6.8 ARM64; kernel 4.19 model-domain mismatch requires device evaluation"
-    echo "mlgo_performance=not assumed; device benchmarks required"
-  } | tee "$ARTIFACT_DIR/mlgo-regalloc-audit.txt"
-else
-  echo "MLGO_REGALLOC must be 1 for this experimental build." >&2
-  exit 2
-fi
+# MLGO custom-toolchain stage is intentionally disabled for this fast
+# baseline recovery build. Keep the existing ThinLTO configuration intact.
+echo "mlgo_regalloc=disabled; using checksum-verified kernel.org LLVM 23.1.7" | tee "$ARTIFACT_DIR/mlgo-regalloc-audit.txt"
 KCFLAGS="$CPU_KCFLAGS" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 IMAGE="$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
 if [[ ! -s "$IMAGE" ]]; then
