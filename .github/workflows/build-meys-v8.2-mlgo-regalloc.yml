@@ -1,5 +1,5 @@
-name: MEYS V8.2 MLGO RegAlloc test
-run-name: MEYS V8.2 MLGO RegAlloc test
+name: MEYS V8.2 ThinLTO recovery test
+run-name: MEYS V8.2 ThinLTO recovery test
 on:
   push:
     branches:
@@ -15,14 +15,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    name: Build MEYS V8.2 with MLGO RegAlloc
+    name: Build MEYS V8.2 ThinLTO recovery
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
       BUILD_LABEL: MEYS-V8.2
-      MLGO_REGALLOC: '1'
     steps:
       - name: Checkout MEYS V8.2 source
         uses: actions/checkout@v4
@@ -37,86 +36,19 @@ jobs:
             libffi-dev libncurses-dev libssl-dev libxml2-dev libzstd-dev \
             lld make ninja-build python3 python3-pip zlib1g-dev dwarves zip unzip
 
-      - name: Set up Python for TensorFlow AOT
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install TensorFlow AOT dependency
+      - name: Install checksum-verified LLVM/Clang 23.1.7
         run: |
           set -Eeuo pipefail
-          python -m pip install --upgrade pip
-          python -m pip install 'tensorflow==2.15.1'
-          python -c 'import tensorflow as tf; print("TensorFlow", tf.__version__)'
-
-      - name: Download ARM64 Linux-kernel MLGO model
-        run: |
-          set -Eeuo pipefail
-          mkdir -p "$RUNNER_TEMP/mlgo-model"
-          curl --retry 5 --retry-all-errors --retry-delay 5 -fL \
-            'https://github.com/beakthoven/mlgo-linux-kernel/releases/download/regalloc-evict-v6.6.8-arm64-1/regalloc-evict-linux-v6.6.8-arm64-1.tar.zst' \
-            -o "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst"
-          sha256sum "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst" | tee "$RUNNER_TEMP/mlgo-model.sha256"
-          tar --zstd -xf "$RUNNER_TEMP/regalloc-evict-arm64.tar.zst" -C "$RUNNER_TEMP/mlgo-model"
-          MODEL_FILE="$(find "$RUNNER_TEMP/mlgo-model" -name saved_model.pb -type f -print -quit)"
-          test -n "$MODEL_FILE"
-          echo "MLGO_MODEL_DIR=$(dirname "$MODEL_FILE")" >> "$GITHUB_ENV"
-
-      - name: Fetch LLVM 23.1.7 source
-        run: |
-          set -Eeuo pipefail
-          git clone --depth=1 --branch llvmorg-23.1.7 https://github.com/llvm/llvm-project.git "$RUNNER_TEMP/llvm-project"
-          git -C "$RUNNER_TEMP/llvm-project" rev-parse HEAD | tee "$RUNNER_TEMP/llvm-source-commit.txt"
-
-      - name: Configure LLVM with embedded MLGO model
-        run: |
-          set -Eeuo pipefail
-          TF_PATH="$(python -c 'import os, tensorflow as tf; print(os.path.dirname(tf.__file__))')"
-          cmake -G Ninja \
-            -S "$RUNNER_TEMP/llvm-project/llvm" \
-            -B "$RUNNER_TEMP/llvm-build" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DLLVM_ENABLE_PROJECTS='clang;lld' \
-            -DLLVM_TARGETS_TO_BUILD='AArch64;ARM;BPF;X86' \
-            -DLLVM_ENABLE_ASSERTIONS=OFF \
-            -DLLVM_ENABLE_TERMINFO=OFF \
-            -DLLVM_ENABLE_ZLIB=ON \
-            -DLLVM_ENABLE_ZSTD=ON \
-            -DTENSORFLOW_AOT_PATH="$TF_PATH" \
-            -DLLVM_RAEVICT_MODEL_PATH="$MLGO_MODEL_DIR"
-
-      - name: Build custom Clang and LLD
-        run: |
-          set -Eeuo pipefail
-          cmake --build "$RUNNER_TEMP/llvm-build" --target clang lld --parallel 2
-          test -x "$RUNNER_TEMP/llvm-build/bin/clang"
-          test -x "$RUNNER_TEMP/llvm-build/bin/ld.lld"
-          "$RUNNER_TEMP/llvm-build/bin/clang" --version | tee "$RUNNER_TEMP/mlgo-clang-version.txt"
-          echo "$RUNNER_TEMP/llvm-build/bin" >> "$GITHUB_PATH"
-          echo "TOOLCHAIN_DIR=$RUNNER_TEMP/llvm-build" >> "$GITHUB_ENV"
-
-      - name: Validate MLGO in ThinLTO backend
-        run: |
-          set -Eeuo pipefail
-          cat > "$RUNNER_TEMP/mlgo-thinlto.c" <<'EOF'
-          __attribute__((noinline))
-          unsigned long long pressure(unsigned long long x) {
-            unsigned long long a0=x+1, a1=x+3, a2=x+5, a3=x+7;
-            unsigned long long a4=x+11, a5=x+13, a6=x+17, a7=x+19;
-            unsigned long long a8=x+23, a9=x+29, a10=x+31, a11=x+37;
-            for (unsigned int i=0; i<64; ++i) {
-              a0 += a8 ^ i; a1 += a9 + a0; a2 += a10 ^ a1; a3 += a11 + a2;
-              a4 += a0 ^ a3; a5 += a1 + a4; a6 += a2 ^ a5; a7 += a3 + a6;
-              a8 ^= a4 + i; a9 ^= a5 + i; a10 ^= a6 + i; a11 ^= a7 + i;
-            }
-            return a0+a1+a2+a3+a4+a5+a6+a7+a8+a9+a10+a11;
-          }
-          void _start(void) { (void)pressure(7); }
-          EOF
-          "$RUNNER_TEMP/llvm-build/bin/clang" --target=aarch64-linux-gnu -O2 -flto=thin -c "$RUNNER_TEMP/mlgo-thinlto.c" -o "$RUNNER_TEMP/mlgo-thinlto.o"
-          "$RUNNER_TEMP/llvm-build/bin/ld.lld" --mllvm=-regalloc-enable-advisor=release -m aarch64linux -e _start -o "$RUNNER_TEMP/mlgo-thinlto.elf" "$RUNNER_TEMP/mlgo-thinlto.o"
-          test -s "$RUNNER_TEMP/mlgo-thinlto.elf"
-          echo "mlgo_thinlto_backend=PASS" | tee "$RUNNER_TEMP/mlgo-thinlto-audit.txt"
+          mkdir -p "$RUNNER_TEMP/llvm-23.1.7"
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL "https://www.kernel.org/pub/tools/llvm/files/llvm-23.1.7-x86_64.tar.xz" -o "$RUNNER_TEMP/llvm-23.1.7.tar.xz"
+          echo "2b55a30e714fb04e5e54d4952c14942eec8f1af5885bcd119ef32276d2200d72  $RUNNER_TEMP/llvm-23.1.7.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/llvm-23.1.7.tar.xz" -C "$RUNNER_TEMP/llvm-23.1.7" --strip-components=1
+          for tool in clang ld.lld llvm-ar llvm-nm llvm-objdump llvm-size; do
+            test -x "$RUNNER_TEMP/llvm-23.1.7/bin/$tool"
+          done
+          "$RUNNER_TEMP/llvm-23.1.7/bin/clang" --version | head -n 1 | grep -F "23.1.7"
+          echo "$RUNNER_TEMP/llvm-23.1.7/bin" >> "$GITHUB_PATH"
+          echo "TOOLCHAIN_DIR=$RUNNER_TEMP/llvm-23.1.7" >> "$GITHUB_ENV"
 
       - name: Validate repository build scripts
         run: |
@@ -143,7 +75,7 @@ jobs:
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt "$AK_DIR/"
           cp artifacts/compiler-optimization-audit.txt artifacts/a55-compiler-tuning-audit.txt artifacts/gpu-oc-1003-audit.txt artifacts/mlgo-regalloc-audit.txt "$AK_DIR/"
           cp README.md "$AK_DIR/README.md"
-          ZIP_NAME="MEYS-V8.2-MLGO-RegAlloc-TEST-AnyKernel3.zip"
+          ZIP_NAME="MEYS-V8.2-ThinLTO-TEST-AnyKernel3.zip"
           (
             cd "$AK_DIR"
             zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" \
@@ -154,10 +86,10 @@ jobs:
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
 
-      - name: Upload kernel, AnyKernel3 ZIP and MLGO audits
+      - name: Upload kernel, AnyKernel3 ZIP and compiler audits
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V8.2-MLGO-RegAlloc-TEST
+          name: MEYS-V8.2-ThinLTO-TEST
           path: |
             artifacts/
             ${{ runner.temp }}/mlgo-model.sha256
