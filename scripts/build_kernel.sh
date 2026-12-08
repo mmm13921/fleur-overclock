@@ -62,7 +62,7 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     ;;
 esac
 if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" ]]; then
-  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-VSMT" || "$BUILD_LABEL" == "MEYS-V7.8" || "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" || "$BUILD_LABEL" == "MEYS-V7.9" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
+  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-VSMT" || "$BUILD_LABEL" == "MEYS-V7.8" || "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" || "$BUILD_LABEL" == "MEYS-V8.3" || "$BUILD_LABEL" == "MEYS-V7.9" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
@@ -178,7 +178,7 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 "$WORKSPACE/scripts/apply_capacity_margin_governor_independent.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-governor-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-governor-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" || "$BUILD_LABEL" == "MEYS-V8.3" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_sugov_ext.py"
   python3 "$WORKSPACE/scripts/apply_sugov_ext.py" "$SRC_DIR" "$ARTIFACT_DIR/sugov-ext-patch-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/sugov-ext-patch-audit.txt"
@@ -198,7 +198,7 @@ if [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6
 fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
-if [[ "$BUILD_LABEL" == "MEYS-V8.2" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.2" || "$BUILD_LABEL" == "MEYS-V8.3" ]]; then
   bash "$WORKSPACE/scripts/machine_outliner_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/machine-outliner-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/machine-outliner-audit.txt"
 fi
@@ -315,19 +315,27 @@ if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2
   # Keep the verified GPU PLL object out of LLVM bitcode/LTO as well as CPU tuning.
   grep -Fq 'CFLAGS_REMOVE_mtk_gpufreq_plat.o += -flto=thin' "$GPU_MAKEFILE" || printf '\nCFLAGS_REMOVE_mtk_gpufreq_plat.o += -flto=thin -fvisibility=default -fsplit-lto-unit\n' >> "$GPU_MAKEFILE"
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.3" ]]; then
+  # Preserve GlobalISel and add Propeller collection metadata; no profile is available yet.
+  CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize -fglobal-isel -fbasic-block-address-map"
+  PROP_LDFLAGS="--lto-basic-block-address-map"
+elif [[ "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" ]]; then
   # A76-oriented comparative profile; ISA stays at the common ARM64 baseline.
   CPU_KCFLAGS="-O3 -mtune=cortex-a76 -fno-vectorize -fno-slp-vectorize"
 else
   CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize"
 fi
 bash "$WORKSPACE/scripts/compiler_stack_audit.sh" "$SRC_DIR" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/compiler-stack-capability-audit.txt"
-if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.3" ]]; then
+  bash "$WORKSPACE/scripts/propeller_metadata_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/propeller-metadata-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/propeller-metadata-audit.txt"
+fi
+if [[ "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" || "$BUILD_LABEL" == "MEYS-V8.3" ]]; then
   grep -q "^CONFIG_LTO_CLANG=y$" "$OUT_DIR/.config"
   grep -q "^CONFIG_THINLTO=y$" "$OUT_DIR/.config"
   printf "%s\\n" "lto=CONFIG_LTO_CLANG=y" "thinlto=CONFIG_THINLTO=y" "compiler=Clang 23.1.7" "linker=LLD" "cache=enabled by Kbuild --thinlto-cache-dir" "validation=kernel final link and module link must complete; inspect linker logs and ELF sections" > "$ARTIFACT_DIR/thinlto-config-audit.txt"
 fi
-KCFLAGS="$CPU_KCFLAGS" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+KCFLAGS="$CPU_KCFLAGS" LDFLAGS_vmlinux="${PROP_LDFLAGS:-}" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 IMAGE="$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
 if [[ ! -s "$IMAGE" ]]; then
   echo "Expected output missing or empty: $IMAGE" >&2
