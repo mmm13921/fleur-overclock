@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-# Audit LLVM's existing IPSCCP scheduling through Clang's own -O3 pipeline.
-# Use C input so Clang must construct and execute the normal optimization pipeline.
+# Audit LLVM IPSCCP scheduling through Clang's native -O3 pipeline.
 TOOLCHAIN_DIR="${1:?usage: ipsccp_audit.sh TOOLCHAIN_DIR OUTPUT}"
 OUTPUT="${2:?usage: ipsccp_audit.sh TOOLCHAIN_DIR OUTPUT}"
 CLANG="$TOOLCHAIN_DIR/bin/clang"
@@ -17,7 +16,11 @@ int ipsccp_probe(void) {
   return known_value();
 }
 EOF
-"$CLANG" -O3 -fdebug-pass-manager -S -emit-llvm "$TMP_DIR/ipsccp-probe.c" -o /dev/null 2> "$TMP_DIR/pipeline.log"
+if ! "$CLANG" -O3 -fdebug-pass-manager -S -emit-llvm "$TMP_DIR/ipsccp-probe.c" -o /dev/null 2> "$TMP_DIR/pipeline.log"; then
+  echo "Clang failed while tracing the -O3 pipeline:" >&2
+  cat "$TMP_DIR/pipeline.log" >&2
+  exit 1
+fi
 if ! grep -qi 'IPSCCP' "$TMP_DIR/pipeline.log"; then
   echo "IPSCCP was not observed in Clang's LLVM -O3 pipeline trace." >&2
   echo "--- pass-manager trace ---" >&2
