@@ -214,7 +214,7 @@ export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 export ARCH=arm64
 if [[ "$IS_PGO_COLLECT" == "1" ]]; then
   mkdir -p "$OUT_DIR"
-  printf '%s\\n' 'int meys_pgo_probe(int x) { return x ? x + 1 : 0; }' > "$OUT_DIR/autofdo-clang-probe.c"
+  printf '%s\n' 'int meys_pgo_probe(int x) { return x ? x + 1 : 0; }' > "$OUT_DIR/autofdo-clang-probe.c"
   "$TOOLCHAIN_DIR/bin/clang" -O2 -gmlt -fdebug-info-for-profiling -mllvm -enable-fs-discriminator=true -mllvm -improved-fs-discriminator=true -c "$OUT_DIR/autofdo-clang-probe.c" -o "$OUT_DIR/autofdo-clang-probe.o"
   test -s "$OUT_DIR/autofdo-clang-probe.o"
   echo "clang_profile_debug_flags=PASS" >> "$ARTIFACT_DIR/autofdo-pgo-audit.txt"
