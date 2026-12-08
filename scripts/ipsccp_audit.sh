@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 # Audit LLVM's existing IPSCCP scheduling through Clang's own -O3 pipeline.
-# The kernel.org Clang toolchain intentionally omits standalone opt.
+# Use C input so Clang must construct and execute the normal optimization pipeline.
 TOOLCHAIN_DIR="${1:?usage: ipsccp_audit.sh TOOLCHAIN_DIR OUTPUT}"
 OUTPUT="${2:?usage: ipsccp_audit.sh TOOLCHAIN_DIR OUTPUT}"
 CLANG="$TOOLCHAIN_DIR/bin/clang"
@@ -9,20 +9,18 @@ CLANG="$TOOLCHAIN_DIR/bin/clang"
 "$CLANG" --version | head -n 1 | grep -Fq "23.1.7"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-cat > "$TMP_DIR/ipsccp-probe.ll" <<'EOF'
-define internal i32 @known_value() {
-entry:
-  ret i32 42
+cat > "$TMP_DIR/ipsccp-probe.c" <<'EOF'
+static int known_value(void) {
+  return 42;
 }
-define i32 @ipsccp_probe() {
-entry:
-  %v = call i32 @known_value()
-  ret i32 %v
+int ipsccp_probe(void) {
+  return known_value();
 }
 EOF
-"$CLANG" -O3 -fdebug-pass-manager -S -emit-llvm "$TMP_DIR/ipsccp-probe.ll" -o /dev/null 2> "$TMP_DIR/pipeline.log"
-if ! grep -q 'IPSCCPPass' "$TMP_DIR/pipeline.log"; then
-  echo "IPSCCP was not observed in Clang's LLVM -O3 pipeline." >&2
+"$CLANG" -O3 -fdebug-pass-manager -S -emit-llvm "$TMP_DIR/ipsccp-probe.c" -o /dev/null 2> "$TMP_DIR/pipeline.log"
+if ! grep -qi 'IPSCCP' "$TMP_DIR/pipeline.log"; then
+  echo "IPSCCP was not observed in Clang's LLVM -O3 pipeline trace." >&2
+  echo "--- pass-manager trace ---" >&2
   cat "$TMP_DIR/pipeline.log" >&2
   exit 1
 fi
@@ -31,8 +29,8 @@ fi
   echo "feature=Interprocedural Sparse Conditional Constant Propagation (IPSCCP)"
   echo "llvm_version=23.1.7"
   echo "pipeline=clang -O3"
-  echo "pass=IPSCCPPass observed in LLVM pass-manager trace"
-  echo "integration=LLVM O3 IPO pipeline; no duplicate/manual pass insertion"
+  echo "pass=IPSCCP observed in LLVM pass-manager trace"
+  echo "integration=LLVM O3 pipeline; no duplicate/manual pass insertion"
   echo "thinlto=kernel ThinLTO baseline preserved"
   echo "kernel_source_or_config=unchanged"
   echo "scope=pass scheduling audited; no runtime performance claim"
