@@ -87,8 +87,8 @@ jobs:
           - Included the EEVDF core/custom-slice backport; delayed-dequeue and delayed-zero functionality remains incomplete.
           - Retained FUSE passthrough and F2FS project-ID compatibility; SDCardFS remains disabled.
           
-          build: workflow run $BUILD_RUN_ID
-          source commit: $TARGET_REF
+          build: workflow run 47956708833
+          source commit: 0bbf8c4ef593b6f711dff580d2766ad3f68b9c71
           note: successful CI build; device runtime validation is still required.
           EOF
           )"
