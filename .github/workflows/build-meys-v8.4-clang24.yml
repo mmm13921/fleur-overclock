@@ -19,7 +19,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: meys-v8.3-bpf-${{ github.ref }}
+  group: meys-v8.4-clang24-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
