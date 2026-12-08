@@ -21,7 +21,6 @@ EOF
 
 FLAGS=(-O3 -mtune=generic -fno-vectorize -fno-slp-vectorize
        -mllvm -enable-misched
-       -mllvm -enable-post-misched
        -mllvm -misched-regpressure=true
        -mllvm -misched-cluster=true)
 
