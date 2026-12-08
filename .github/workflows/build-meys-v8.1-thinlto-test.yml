@@ -102,7 +102,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           sed -i 's/CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize"/CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize -fglobal-isel -Wno-error=global-isel"/' scripts/build_kernel.sh
-          grep -Fq 'CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize -fglobal-isel"' scripts/build_kernel.sh
+          grep -Fq 'CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize -fglobal-isel -Wno-error=global-isel"' scripts/build_kernel.sh
           bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
 
       - name: Package experimental AnyKernel3 ZIP
