@@ -125,6 +125,8 @@ python3 "$WORKSPACE/scripts/apply_f2fs_projectid_compat.py" "$SRC_DIR" "$ARTIFAC
 python3 "$WORKSPACE/scripts/apply_scheduler_modes.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 python3 "$WORKSPACE/scripts/apply_modem_pm_compat.py" "$SRC_DIR" > "$ARTIFACT_DIR/modem-pm-audit.txt"
+python3 -m py_compile "$WORKSPACE/scripts/apply_modem_sea_noirq.py"
+python3 "$WORKSPACE/scripts/apply_modem_sea_noirq.py" "$SRC_DIR" >> "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Applied MT6781 DPMAIF and CLDMA syscore NULL-safety." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Applied Fleur 4.14 FSM lifecycle guard to DPMAIF and CLDMA resume." "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "TEST: DPMAIF syscore suspend is bypassed while MD1 is active; inactive FSM states remain skipped." "$ARTIFACT_DIR/modem-pm-audit.txt"
