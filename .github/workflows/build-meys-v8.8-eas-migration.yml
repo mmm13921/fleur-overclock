@@ -7,9 +7,10 @@ run-name: MEYS V8.8
 on:
   push:
     branches:
-      - test/meys-v8.8-eas-migration
+      - test/meys-v8.8-sea-noirq-hooks
     paths:
       - 'scripts/build_kernel.sh'
+      - 'scripts/apply_modem_sea_noirq.py'
       - 'scripts/anykernel_meys_v8.5.sh'
       - 'scripts/apply_cpu_core_optimization.py'
       - 'scripts/apply_memory_optimization.py'
