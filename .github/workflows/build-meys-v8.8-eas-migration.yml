@@ -1,6 +1,6 @@
 name: MEYS V8.8
 # Build MEYS V8.8 with task-specific EAS/HMP active migration.
-# NEON Vectorization experiment based on the boot-confirmed MEYS V8.8 loop-optimization baseline.
+# EAS/HMP exact-task migration fix based on the boot-confirmed MEYS V8.7 baseline.
 # Build identifier is intentionally fixed at MEYS V8.8.
 run-name: MEYS V8.8
 
@@ -8,7 +8,6 @@ on:
   push:
     branches:
       - test/meys-v8.8-eas-migration
-      - test/meys-v8.7-eas-load-balance
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/anykernel_meys_v8.5.sh'
@@ -28,7 +27,7 @@ on:
       - 'scripts/compiler_stack_audit.sh'
       - 'scripts/propeller_metadata_audit.sh'
       - 'scripts/machine_outliner_audit.sh'
-      - '.github/workflows/build-meys-v8.7-neon-vectorization.yml'
+      - '.github/workflows/build-meys-v8.8-eas-migration.yml'
   workflow_dispatch:
 
 permissions:
