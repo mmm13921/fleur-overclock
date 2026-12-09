@@ -75,8 +75,7 @@ jobs:
       - name: Validate build scripts
         run: |
           set -Eeuo pipefail
-          bash -n scripts/build_kernel.sh scripts/branch_optimization_audit.sh scripts/cache_optimization_audit.sh scripts/compiler_codegen_audit.sh'
-      - 'scripts/loop_optimization_audit.sh scripts/propeller_metadata_audit.sh scripts/machine_outliner_audit.sh scripts/compiler_stack_audit.sh scripts/instruction_scheduling_audit.sh scripts/register_allocation_audit.sh scripts/branch_optimization_audit.sh
+          bash -n scripts/build_kernel.sh scripts/branch_optimization_audit.sh scripts/cache_optimization_audit.sh scripts/compiler_codegen_audit.sh scripts/loop_optimization_audit.sh scripts/propeller_metadata_audit.sh scripts/machine_outliner_audit.sh scripts/compiler_stack_audit.sh scripts/instruction_scheduling_audit.sh scripts/register_allocation_audit.sh
           printf 'int x;\n' | clang-24 -target aarch64-linux-gnu -mtune=generic -x c -fsyntax-only -
           python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
           python3 -m py_compile scripts/apply_cpu_core_optimization.py scripts/apply_memory_optimization.py
@@ -116,13 +115,13 @@ jobs:
             cache-optimization-audit.txt \
             compiler-codegen-audit.txt \
             loop-optimization-audit.txt; do
-            test -s "artifacts/$required_audit" || { echo "Required V8.6 baseline audit missing: $required_audit" >&2; exit 1; }
+            test -s "artifacts/$required_audit" || { echo "Required V8.7 baseline audit missing: $required_audit" >&2; exit 1; }
             cp "artifacts/$required_audit" "$AK_DIR/"
           done
           ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt bpf-android-audit.txt propeller-metadata-audit.txt machine-outliner-audit.txt cpu-codegen-audit.txt cpu-core-optimization-audit.txt memory-optimization-audit.txt instruction-scheduling-audit.txt register-allocation-audit.txt branch-optimization-audit.txt cache-optimization-audit.txt compiler-codegen-audit.txt
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt bpf-android-audit.txt propeller-metadata-audit.txt machine-outliner-audit.txt cpu-codegen-audit.txt cpu-core-optimization-audit.txt memory-optimization-audit.txt instruction-scheduling-audit.txt register-allocation-audit.txt branch-optimization-audit.txt cache-optimization-audit.txt compiler-codegen-audit.txt loop-optimization-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
