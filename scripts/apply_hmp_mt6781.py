@@ -314,16 +314,20 @@ hmp_c = replace_c_function(
 	struct task_struct *iter;
 	struct task_struct *moved = NULL;
 	int src_cpu = cpu_of(src_rq);
-	int target_cpu = src_rq->push_cpu;
-	struct rq *target_rq = cpu_rq(target_cpu);
+	int target_cpu;
+	struct rq *target_rq = NULL;
 	struct sched_domain *sd = NULL;
 
 	rq_lock_irq(src_rq, &rf);
 	task_to_move = src_rq->hmp_migrate_task;
-	if (!task_to_move || !cpu_active(src_cpu) ||
-	    !cpu_active(target_cpu) || src_cpu != smp_processor_id() ||
-	    !src_rq->active_balance || src_rq->nr_running <= 1 ||
-	    src_rq == target_rq || task_rq(task_to_move) != src_rq ||
+	target_cpu = src_rq->push_cpu;
+	if (!task_to_move || target_cpu < 0 || target_cpu >= nr_cpu_ids)
+		goto out_unlock;
+	target_rq = cpu_rq(target_cpu);
+	if (!cpu_active(src_cpu) || !cpu_active(target_cpu) ||
+	    src_cpu != smp_processor_id() || !src_rq->active_balance ||
+	    src_rq->nr_running <= 1 || src_rq == target_rq ||
+	    task_rq(task_to_move) != src_rq ||
 	    !cpumask_test_cpu(target_cpu, &task_to_move->cpus_allowed))
 		goto out_unlock;
 
