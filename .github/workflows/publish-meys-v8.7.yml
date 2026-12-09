@@ -1,0 +1,86 @@
+name: Publish MEYS V8.7
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/publish-meys-v8.7.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish boot-verified MEYS V8.7
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUILD_RUN_ID: '48309533713'
+      ARTIFACT_NAME: 'MEYS V8.7'
+      TAG_NAME: 'meys-v8.7'
+      RELEASE_NAME: 'MEYS 8.7'
+      TARGET_COMMIT: '2e0943f4620db31aceb44773ab3af017793d39b8'
+      EXPECTED_SHA256: 'c3ce30e8f6599fb8536341f8a7a6d1d28fa9c1a732df51ba37909a7e3ed5d3d3'
+    steps:
+      - name: Download boot-verified build artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+          name: ${{ env.ARTIFACT_NAME }}
+          path: release-assets
+
+      - name: Verify AnyKernel3 package and checksum
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ZIP="$(find release-assets -type f -name 'MEYS V8.7-AnyKernel3.zip' -print -quit)"
+          SHA="$ZIP.sha256"
+          test -n "$ZIP"
+          test -s "$ZIP"
+          test -s "$SHA"
+          unzip -t "$ZIP"
+          EXPECTED="$(awk '{print $1}' "$SHA")"
+          ACTUAL="$(sha256sum "$ZIP" | awk '{print $1}')"
+          test "$EXPECTED" = "$ACTUAL"
+          test "$ACTUAL" = "$EXPECTED_SHA256"
+          echo "ZIP_PATH=$ZIP" >> "$GITHUB_ENV"
+          echo "SHA_PATH=$SHA" >> "$GITHUB_ENV"
+          echo "Verified SHA256: $ACTUAL"
+
+      - name: Create or update MEYS 8.7 release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          NOTES="$(cat <<'EOF'
+          changelog:
+          - Loop Optimization
+          - NEON Vectorization
+          - Dead Code Elimination (DCE)
+          - Previous boot-verified MEYS V8.7 stages retained.
+
+          build: workflow run 48309533713
+          source commit: 2e0943f4620db31aceb44773ab3af017793d39b8
+          device boot: user-confirmed
+          EOF
+          )"
+
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG_NAME" --title "$RELEASE_NAME" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" \
+              --target "$TARGET_COMMIT" \
+              --title "$RELEASE_NAME" \
+              --notes "$NOTES" \
+              --latest \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+
+          gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json name,tagName,url,isLatest
