@@ -35,7 +35,10 @@ EOF
   -S -emit-llvm "$TMP_DIR/loop-probe.c" -o "$TMP_DIR/loop-probe.ll"
 grep -q 'br i1' "$TMP_DIR/loop-probe.ll"
 
-"$OPT" -passes='loop-simplify,lcssa,loop-rotate,licm,loop-unroll,loop-deletion' \
+# LICM needs MemorySSA. Run it through LLVM's loop-mssa adaptor instead of
+# invoking the ordinary loop pass manager without MemorySSA.
+PASSES='loop-simplify,lcssa,loop-rotate,loop-mssa(licm),loop-unroll,loop-deletion'
+"$OPT" -passes="$PASSES" \
   -S "$TMP_DIR/loop-probe.ll" -o "$TMP_DIR/loop-optimized.ll"
 grep -q 'define .*@loop_transform_probe' "$TMP_DIR/loop-optimized.ll"
 "$CLANG" --target=aarch64-linux-gnu -O3 -fno-vectorize -fno-slp-vectorize \
@@ -44,10 +47,11 @@ file "$TMP_DIR/loop-probe.o" | grep -Eiq 'ELF 64-bit.*(ARM aarch64|AArch64)'
 
 {
   echo "loop_optimization=LLVM_LOOP_ROTATE_LICM_UNROLL_DELETE"
-  echo "passes=loop-simplify,lcssa,loop-rotate,licm,loop-unroll,loop-deletion"
+  echo "passes=$PASSES"
   echo "target=AArch64"
   echo "probe=64_iteration_scalar_load_transform_store_loop"
   echo "front_end_loop_unrolling=disabled_for_probe_input"
+  echo "licm_memoryssa=enabled_via_loop_mssa_adaptor"
   echo "explicit_loop_pipeline=PASS"
   echo "probe_compile=PASS"
   echo "vectorization=disabled"
