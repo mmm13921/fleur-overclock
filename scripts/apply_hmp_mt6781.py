@@ -305,7 +305,7 @@ hmp_c = replace_c_function(
 )
 hmp_c = replace_c_function(
     hmp_c,
-    r"static int\\s+hmp_active_load_balance_cpu_stop\\s*\\(\\s*void \\*data\\s*\\)",
+    r"static int\s+hmp_active_load_balance_cpu_stop\s*\(\s*void \*data\s*\)",
     """static int hmp_active_load_balance_cpu_stop(void *data)
 {
 	struct rq *src_rq = data;
@@ -572,8 +572,10 @@ for path, needle in [
     ("kernel/sched/hmp.c", "hmp_force_up_migration"),
     ("kernel/sched/hmp.c", "hmp_force_down_migration"),
     ("kernel/sched/hmp.c", "hmp_active_load_balance_cpu_stop"),
-    ("kernel/sched/hmp.c", "active_load_balance_cpu_stop(data)"),
-    ("kernel/sched/hmp.c", "per_cpu(migrate_task, cpu) = p;"),
+    ("kernel/sched/hmp.c", "task_to_move = src_rq->hmp_migrate_task;"),
+    ("kernel/sched/hmp.c", "can_migrate_task(iter, &env)"),
+    ("kernel/sched/hmp.c", "detach_task(iter, &env);"),
+    ("kernel/sched/hmp.c", "attach_one_task(target_rq, moved);"),
     ("kernel/sched/hmp.c", "hmp_select_task_migration"),
     ("kernel/sched/hmp.c", "hmp_up_migration"),
     ("kernel/sched/hmp.c", "hmp_down_migration"),
