@@ -8,11 +8,13 @@ on:
   push:
     branches:
       - test/meys-v8.7-dead-code-elimination
+      - test/meys-v8.7-eas-load-balance
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/anykernel_meys_v8.5.sh'
       - 'scripts/apply_cpu_core_optimization.py'
       - 'scripts/apply_memory_optimization.py'
+      - 'scripts/apply_hmp_mt6781.py'
       - 'scripts/instruction_scheduling_audit.sh'
       - 'scripts/register_allocation_audit.sh'
       - 'scripts/branch_optimization_audit.sh'
