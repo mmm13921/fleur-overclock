@@ -378,6 +378,12 @@ if [[ "$BUILD_LABEL" == "MEYS V8.7" ]]; then
   bash "$WORKSPACE/scripts/loop_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/loop-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/loop-optimization-audit.txt"
 fi
+if [[ "$BUILD_LABEL" == "MEYS V8.7" ]]; then
+  # Verify Clang -O3 local DCE and ThinLTO cross-translation-unit GlobalDCE
+  # on an isolated AArch64 probe; do not add section-GC flags to kernel objects.
+  bash "$WORKSPACE/scripts/dead_code_elimination_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/dead-code-elimination-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/dead-code-elimination-audit.txt"
+fi
 if [[ "${MEYS_NEON_EXPERIMENT:-0}" == "1" ]]; then
   # Validate AArch64 baseline NEON auto-vectorization on an isolated probe.
   # Generic kernel C remains scalar for kernel SIMD-context safety.
@@ -507,6 +513,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   if [[ -f "$ARTIFACT_DIR/branch-optimization-audit.txt" ]]; then echo "branch_optimization=AArch64 conditional compare, early if-conversion and conditional-branch tuning; see branch-optimization-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/cache-optimization-audit.txt" ]]; then echo "cache_optimization=LLVM loop interchange for legal loop-nest data-locality improvements; see cache-optimization-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/loop-optimization-audit.txt" ]]; then echo "loop_optimization=LLVM loop rotation, LICM, loop unrolling and loop deletion pipeline validated on AArch64 probe; kernel vectorization remains disabled; see loop-optimization-audit.txt"; fi
+  if [[ -f "$ARTIFACT_DIR/dead-code-elimination-audit.txt" ]]; then echo "dead_code_elimination=Clang -O3 local DCE and ThinLTO cross-translation-unit GlobalDCE validated on AArch64 probe; kernel linker section-GC flags unchanged; see dead-code-elimination-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/neon-vectorization-audit.txt" ]]; then echo "neon_vectorization=AArch64 Advanced SIMD auto-vectorization verified on isolated probe; generic kernel C vectorization remains disabled for kernel SIMD-context safety; see neon-vectorization-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/instruction-scheduling-audit.txt" ]]; then echo "instruction_scheduling_audit=instruction-scheduling-audit.txt"; fi
   echo "toolchain=LLVM/Clang $EXPECTED_CLANG_VERSION x86_64"
