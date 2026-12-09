@@ -29,7 +29,7 @@ FLAGS=(-O3 -mtune=generic -fno-vectorize -fno-slp-vectorize
        -mllvm -aarch64-enable-cond-br-tune=true)
 "$CLANG" --target=aarch64-linux-gnu "${FLAGS[@]}" -S \
   "$TMP_DIR/branch-probe.c" -o "$TMP_DIR/branch-probe.s"
-grep -Eq '^[[:space:]]*ccmp[n]?[[:space:]]' "$TMP_DIR/branch-probe.s"
+grep -Eq '^[[:space:]]*ccm[pn][[:space:]]' "$TMP_DIR/branch-probe.s"
 grep -Eq '^[[:space:]]*(b\.[a-z]+|cbz|cbnz|tbz|tbnz)[[:space:]]' "$TMP_DIR/branch-probe.s"
 
 {
