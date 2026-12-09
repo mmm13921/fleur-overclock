@@ -25,11 +25,11 @@ static __attribute__((noinline)) int dead_local_function(void)
 
 static int dead_local_data = 773;
 
-int entry(void)
+int entry(int value)
 {
     int unused_value = dead_local_function() + dead_local_data;
     (void)unused_value;
-    return live_helper(11);
+    return live_helper(value);
 }
 EOF
 
