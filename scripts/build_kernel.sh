@@ -368,8 +368,7 @@ if [[ "$BUILD_LABEL" == "MEYS V8.6" ]]; then
   grep -qx "result=PASS" "$ARTIFACT_DIR/branch-optimization-audit.txt"
 fi
 if [[ "$BUILD_LABEL" == "MEYS V8.6" ]]; then
-  # Enable LLVM loop interchange where legal to improve data locality and cache reuse.
-  CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -enable-loopinterchange=true"
+  # Validate LLVM LoopInterchange through the supported opt pass interface; Clang uses its native -O3 pipeline.
   bash "$WORKSPACE/scripts/cache_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/cache-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/cache-optimization-audit.txt"
 fi

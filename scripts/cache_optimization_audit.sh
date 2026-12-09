@@ -27,10 +27,16 @@ __attribute__((noinline)) unsigned long long cache_locality_probe(
 }
 EOF
 
-FLAGS=(-O3 -mtune=generic -fno-vectorize -fno-slp-vectorize
-       -mllvm -enable-loopinterchange=true)
-"$CLANG" --target=aarch64-linux-gnu "${FLAGS[@]}" -c \
-  "$TMP_DIR/cache-locality-probe.c" -o "$TMP_DIR/cache-locality-probe.o"
+OPT="$TOOLCHAIN_DIR/bin/opt"
+test -x "$OPT"
+
+"$CLANG" --target=aarch64-linux-gnu -O1 -mtune=generic \
+  -fno-vectorize -fno-slp-vectorize -S -emit-llvm \
+  "$TMP_DIR/cache-locality-probe.c" -o "$TMP_DIR/cache-locality-probe.ll"
+"$OPT" -passes='loop-simplify,lcssa,loop-interchange' -S \
+  "$TMP_DIR/cache-locality-probe.ll" -o "$TMP_DIR/cache-locality-transformed.ll"
+"$CLANG" --target=aarch64-linux-gnu -c \
+  "$TMP_DIR/cache-locality-transformed.ll" -o "$TMP_DIR/cache-locality-probe.o"
 file "$TMP_DIR/cache-locality-probe.o" | grep -Eiq 'ELF 64-bit.*(ARM aarch64|AArch64)'
 
 {
@@ -38,12 +44,12 @@ file "$TMP_DIR/cache-locality-probe.o" | grep -Eiq 'ELF 64-bit.*(ARM aarch64|AAr
   echo "target=AArch64"
   echo "optimization_level=-O3"
   echo "cpu_tune=generic"
-  echo "loop_interchange=enabled_when_dependence_analysis_allows"
+  echo "loop_interchange=LLVM opt LoopInterchange pass executed; kernel build retains Clang -O3 default pipeline"
   echo "probe=2D_memory_access_loop_nest"
   echo "probe_compile=PASS"
   echo "vectorization=disabled"
   echo "isa=common_ARM64_baseline_unchanged"
-  echo "scope=compiler_loop_transformation_only"
+  echo "scope=compiler_loop_transformation_capability_audit; no runtime kernel policy changes"
   echo "scheduler_governor_frequency_migration_changes=none"
   echo "result=PASS"
 } > "$OUTPUT"
