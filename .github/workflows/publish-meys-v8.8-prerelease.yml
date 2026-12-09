@@ -1,0 +1,84 @@
+name: Publish MEYS V8.8 Pre-release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/publish-meys-v8.8-prerelease.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish boot-verified MEYS V8.8 as Pre-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUILD_RUN_ID: '48401450971'
+      ARTIFACT_NAME: 'MEYS V8.8'
+      TAG_NAME: 'meys-v8.8'
+      RELEASE_NAME: 'MEYS V8.8'
+      TARGET_COMMIT: '4d178db5f35ee7722cc60c328d93e2bba1460d23'
+    steps:
+      - name: Download successful V8.8 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+          name: ${{ env.ARTIFACT_NAME }}
+          path: release-assets
+
+      - name: Validate AnyKernel3 package and checksum
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ZIP="$(find release-assets -type f -name '*AnyKernel3.zip' -print -quit)"
+          test -n "$ZIP"
+          test -s "$ZIP"
+          SHA="$ZIP.sha256"
+          test -s "$SHA"
+          unzip -t "$ZIP"
+          EXPECTED="$(awk '{print $1}' "$SHA")"
+          ACTUAL="$(sha256sum "$ZIP" | awk '{print $1}')"
+          test -n "$EXPECTED"
+          test "$EXPECTED" = "$ACTUAL"
+          echo "ZIP_PATH=$ZIP" >> "$GITHUB_ENV"
+          echo "SHA_PATH=$SHA" >> "$GITHUB_ENV"
+          echo "Verified SHA256: $ACTUAL"
+
+      - name: Create or update MEYS V8.8 Pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          NOTES="$(cat <<'EOF'
+          changelog:
+          - EAS Migration Fix
+          - sched_migration_mode sysctl integration
+
+          build: workflow run 48401450971
+          source commit: 4d178db5f35ee7722cc60c328d93e2bba1460d23
+          device boot: user-confirmed
+          release: experimental pre-release
+          EOF
+          )"
+
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG_NAME" --title "$RELEASE_NAME" --notes "$NOTES" --prerelease --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" \
+              --target "$TARGET_COMMIT" \
+              --title "$RELEASE_NAME" \
+              --notes "$NOTES" \
+              --prerelease \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+
+          gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json name,tagName,url,isPrerelease
