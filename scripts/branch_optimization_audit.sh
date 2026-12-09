@@ -10,6 +10,12 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cat > "$TMP_DIR/branch-probe.c" <<'EOF'
+__attribute__((noinline)) int ccmp_probe(
+    unsigned long a, unsigned long b, unsigned long c)
+{
+    return a < 10 && b < 20 && c < 30;
+}
+
 __attribute__((noinline)) unsigned long long branch_probe(
     unsigned long long a, unsigned long long b, unsigned long long c,
     unsigned long long d)
