@@ -1,5 +1,6 @@
 name: MEYS V8.7
 # Loop Optimization experiment based on the published and boot-confirmed MEYS V8.6 tag.
+# Build identifier is intentionally fixed at MEYS V8.7.
 run-name: MEYS V8.7
 
 on:
