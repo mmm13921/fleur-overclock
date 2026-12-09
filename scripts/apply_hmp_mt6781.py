@@ -1,3 +1,4 @@
+# EAS load-balance correction: enable the HMP fallback only when the EAS root domain is overutilized.
 import pathlib
 import re
 import sys
