@@ -305,38 +305,78 @@ hmp_c = replace_c_function(
 )
 hmp_c = replace_c_function(
     hmp_c,
-    r"static int\s+hmp_active_load_balance_cpu_stop\s*\(\s*void \*data\s*\)",
+    r"static int\\s+hmp_active_load_balance_cpu_stop\\s*\\(\\s*void \\*data\\s*\\)",
     """static int hmp_active_load_balance_cpu_stop(void *data)
 {
 	struct rq *src_rq = data;
 	struct rq_flags rf;
-	struct task_struct *p;
-	int cpu = cpu_of(src_rq);
-	int ret;
+	struct task_struct *task_to_move;
+	struct task_struct *iter;
+	struct task_struct *moved = NULL;
+	int src_cpu = cpu_of(src_rq);
+	int target_cpu = src_rq->push_cpu;
+	struct rq *target_rq = cpu_rq(target_cpu);
+	struct sched_domain *sd = NULL;
+
+	rq_lock_irq(src_rq, &rf);
+	task_to_move = src_rq->hmp_migrate_task;
+	if (!task_to_move || !cpu_active(src_cpu) ||
+	    !cpu_active(target_cpu) || src_cpu != smp_processor_id() ||
+	    !src_rq->active_balance || src_rq->nr_running <= 1 ||
+	    src_rq == target_rq || task_rq(task_to_move) != src_rq ||
+	    !cpumask_test_cpu(target_cpu, &task_to_move->cpus_allowed))
+		goto out_unlock;
 
 	/*
-	 * Fleux 4.19 MTK active balancing uses per-CPU migrate_task.
-	 * Populate it so detach_one_task() can detach the selected running
-	 * HMP task without the normal can_migrate_task() running-task reject.
+	 * The generic active balancer chooses an arbitrary eligible task.
+	 * HMP must move the exact task selected by its load/cluster policy.
 	 */
-	rq_lock_irq(src_rq, &rf);
-	p = src_rq->hmp_migrate_task;
-	src_rq->hmp_migrate_task = NULL;
-	if (p)
-		per_cpu(migrate_task, cpu) = p;
-	rq_unlock_irq(src_rq, &rf);
-
-	if (!p) {
-		local_irq_enable();
-		return 0;
+	rcu_read_lock();
+	for_each_domain(target_cpu, sd) {
+		if ((sd->flags & SD_LOAD_BALANCE) &&
+		    cpumask_test_cpu(src_cpu, sched_domain_span(sd)))
+			break;
 	}
+	if (sd) {
+		struct lb_env env = {
+			.sd = sd,
+			.dst_cpu = target_cpu,
+			.dst_rq = target_rq,
+			.src_cpu = src_cpu,
+			.src_rq = src_rq,
+			.idle = CPU_IDLE,
+			.flags = LBF_DST_PINNED,
+		};
 
-	ret = active_load_balance_cpu_stop(data);
-	per_cpu(migrate_task, cpu) = NULL;
-	put_task_struct(p);
-	return ret;
+		update_rq_clock(src_rq);
+		list_for_each_entry(iter, &src_rq->cfs_tasks, se.group_node) {
+			if (iter != task_to_move)
+				continue;
+			if (!can_migrate_task(iter, &env))
+				break;
+			detach_task(iter, &env);
+			moved = iter;
+			schedstat_inc(sd->alb_pushed);
+			break;
+		}
+		if (!moved)
+			schedstat_inc(sd->alb_failed);
+	}
+	rcu_read_unlock();
+
+out_unlock:
+	src_rq->hmp_migrate_task = NULL;
+	src_rq->active_balance = 0;
+	rq_unlock(src_rq, &rf);
+
+	if (moved)
+		attach_one_task(target_rq, moved);
+	local_irq_enable();
+	if (task_to_move)
+		put_task_struct(task_to_move);
+	return 0;
 }""",
-    "HMP active migration callback",
+    "HMP task-specific active migration callback",
 )
 hmp_c = hmp_c.replace("rq->cfs.runnable_load_avg", "rq->cfs.avg.loadwop_avg")
 hmp_c = hmp_c.replace("cfs_rq->runnable_load_avg", "cfs_rq->avg.loadwop_avg")
