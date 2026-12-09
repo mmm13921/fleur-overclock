@@ -87,7 +87,7 @@ if "extern unsigned int sysctl_sched_cpu_mode;" not in hmp_h:
     anchor = "extern bool sched_smp_initialized;\n"
     if anchor not in hmp_h:
         raise SystemExit("HMP mode: sched_smp_initialized declaration missing")
-    hmp_h = hmp_h.replace(anchor, anchor + "#ifdef CONFIG_MACH_MT6781\nextern unsigned int sysctl_sched_cpu_mode;\n#endif\n", 1)
+    hmp_h = hmp_h.replace(anchor, anchor + "#ifdef CONFIG_MACH_MT6781\nextern unsigned int sysctl_sched_cpu_mode;\nextern unsigned int sysctl_sched_migration_mode;\n#endif\n", 1)
 compat_helpers = """/* Fleur 4.14 MT6781 HMP compatibility layer. */
 #ifdef CONFIG_SCHED_HMP
 static DEFINE_SPINLOCK(hmp_force_migration);
@@ -169,10 +169,12 @@ hmp_h = replace_c_function(
 		struct rq *rq = cpu_rq(cpu);
 
 		/*
-		 * Keep native EAS placement while the root domain has spare
-		 * capacity. When EAS marks the domain overutilized, allow the
-		 * existing Fleur HMP balancing paths to relieve the imbalance.
+		 * sched_migration_mode=0 leaves placement to native EAS.
+		 * When enabled, HMP fallback is used only for an overutilized
+		 * root domain; native EAS remains active below that threshold.
 		 */
+		if (!READ_ONCE(sysctl_sched_migration_mode))
+			return false;
 		return rq->rd && READ_ONCE(rq->rd->overutilized);
 	}
 #endif
@@ -188,6 +190,12 @@ if "READ_ONCE(sysctl_sched_cpu_mode) == 1" not in hmp_h or "READ_ONCE(rq->rd->ov
 # Do not rewrite fits_capacity() or capacity_margin; both remain at upstream defaults.
 hmp_c = (root / "kernel/sched/hmp.c").read_text()
 hmp_c = hmp_c.replace('#include <linux/list_sort.h>\n', '#include <linux/list_sort.h>\n#include "hmp.h"\n', 1)
+if "unsigned int sysctl_sched_migration_mode = 1;" not in hmp_c:
+    hmp_c = hmp_c.replace(
+        '#include "hmp.h"\n',
+        '#include "hmp.h"\n\n/* 0: native EAS only; 1: overutilized HMP fallback. */\nunsigned int sysctl_sched_migration_mode = 1;\n',
+        1,
+    )
 hmp_c = hmp_c.replace("arch_get_nr_clusters()", "hmp_arch_get_nr_clusters()")
 hmp_c = hmp_c.replace("arch_get_cluster_id(", "hmp_arch_get_cluster_id(")
 hmp_c = hmp_c.replace("arch_get_cluster_cpus(", "hmp_arch_get_cluster_cpus(")
@@ -572,6 +580,38 @@ fair_text = fair.read_text()
 if '#include "hmp.c"' not in fair_text:
     fair.write_text(fair_text.rstrip() + '\n\n#ifdef CONFIG_SCHED_HMP\n#include "hmp.c"\n#endif\n')
 
+
+# Expose the EAS/HMP fallback switch as /proc/sys/kernel/sched_migration_mode.
+sysctl_c = root / "kernel/sysctl.c"
+sysctl_text = sysctl_c.read_text()
+if "extern unsigned int sysctl_sched_migration_mode;" not in sysctl_text:
+    anchor = "static struct ctl_table kern_table[];"
+    if anchor not in sysctl_text:
+        raise SystemExit("sched_migration_mode sysctl declaration anchor missing")
+    sysctl_text = sysctl_text.replace(
+        anchor,
+        "#ifdef CONFIG_SCHED_HMP\nextern unsigned int sysctl_sched_migration_mode;\n#endif\n\n" + anchor,
+        1,
+    )
+entry_anchor = '#ifdef CONFIG_PROVE_LOCKING\n\t{\n\t\t.procname\t= "prove_locking",'
+entry = '''#ifdef CONFIG_SCHED_HMP
+	{
+		.procname	= "sched_migration_mode",
+		.data		= &sysctl_sched_migration_mode,
+		.maxlen		= sizeof(unsigned int),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec_minmax,
+		.extra1		= &zero,
+		.extra2		= &one,
+	},
+#endif
+'''
+if ".procname\t\t= \"sched_migration_mode\"" not in sysctl_text:
+    if entry_anchor not in sysctl_text:
+        raise SystemExit("sched_migration_mode sysctl table anchor missing")
+    sysctl_text = sysctl_text.replace(entry_anchor, entry + entry_anchor, 1)
+sysctl_c.write_text(sysctl_text)
+
 for path, needle in [
     ("kernel/sched/hmp.c", "hmp_force_up_migration"),
     ("kernel/sched/hmp.c", "hmp_force_down_migration"),
@@ -597,6 +637,10 @@ for path, needle in [
     ("kernel/sched/hmp.c", "hmp_arch_get_cluster_cpus(&cpu_mask, id);"),
     ("kernel/sched/hmp.c", "hmp_arch_get_cluster_id(cpu)"),
     ("kernel/sched/hmp.h", "should_hmp"),
+    ("kernel/sched/hmp.h", "READ_ONCE(sysctl_sched_migration_mode)"),
+    ("kernel/sched/hmp.c", "unsigned int sysctl_sched_migration_mode = 1;"),
+    ("kernel/sysctl.c", '.procname\t= "sched_migration_mode"'),
+    ("kernel/sysctl.c", ".data\t\t= &sysctl_sched_migration_mode"),
     ("kernel/sched/fair.c", "hmp_idle_pull(this_cpu)"),
     ("kernel/sched/fair.c", "hmp_enqueue_entity_load_avg(cfs_rq, se);"),
     ("kernel/sched/core.c", "init_hmp_domains();"),
@@ -620,6 +664,7 @@ audit.write_text(
     "integration=CFS enqueue/dequeue, fork/wake placement, idle pull, periodic up migration, CPU hotplug\n"
     "clusters=2; topology=MT6781 arch_cpu_cluster_id and arch_get_cluster_cpus\n"
     "mode_control=/proc/sys/kernel/sched_cpu_mode: 0 HMP, 1 EAS, 2 Hybrid\n"
+    "migration_control=/proc/sys/kernel/sched_migration_mode: 0 native EAS only; 1 overutilized EAS/Hybrid HMP fallback (default 1)\n"
     "eas_capacity_margin=1280 (stock default restored by final margin pass)\n"
     "hmp_native_capacity_margin=1280 (stock default restored by final margin pass)\n"
     "eas_and_hybrid_overutilization=Fleux_root_domain_overutilized gates HMP fallback; native EAS remains active below overutilization\\n"
