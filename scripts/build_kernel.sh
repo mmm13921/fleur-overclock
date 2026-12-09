@@ -372,6 +372,12 @@ if [[ "$BUILD_LABEL" == "MEYS V8.6" ]]; then
   bash "$WORKSPACE/scripts/cache_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/cache-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/cache-optimization-audit.txt"
 fi
+if [[ "$BUILD_LABEL" == "MEYS V8.6" ]]; then
+  # Enable AArch64 GlobalISel's post-legalizer load/store optimization pass.
+  CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -aarch64-enable-gisel-ldst-postlegal=true"
+  bash "$WORKSPACE/scripts/compiler_codegen_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/compiler-codegen-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/compiler-codegen-audit.txt"
+fi
 bash "$WORKSPACE/scripts/compiler_stack_audit.sh" "$SRC_DIR" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/compiler-stack-capability-audit.txt"
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   bash "$WORKSPACE/scripts/propeller_metadata_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/propeller-metadata-audit.txt"
