@@ -1,6 +1,6 @@
 name: MEYS V8.7
 # Re-run after wiring LICM through LLVM MemorySSA's loop-mssa adaptor.
-# NEON Vectorization experiment based on the published and boot-confirmed MEYS V8.6 tag.
+# NEON Vectorization experiment based on the boot-confirmed MEYS V8.7 loop-optimization baseline.
 # Build identifier is intentionally fixed at MEYS V8.7.
 run-name: MEYS V8.7
 
@@ -51,6 +51,7 @@ jobs:
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
       BUILD_LABEL: ${{ matrix.label }}
       MEYS_CPU_TUNE: ${{ matrix.tune }}
+      MEYS_NEON_EXPERIMENT: "1"
     steps:
       - name: Checkout NEON vectorization experiment
         uses: actions/checkout@v4

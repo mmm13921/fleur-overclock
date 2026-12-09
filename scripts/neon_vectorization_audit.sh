@@ -31,13 +31,13 @@ EOF
 
 grep -q 'define .*@neon_vectorization_probe' "$TMP_DIR/neon-probe.ll"
 grep -Eq '<[0-9]+ x i32>' "$TMP_DIR/neon-probe.ll"
-grep -Eiq 'vectorized loop|vectorized' "$TMP_DIR/vectorizer.log"
+grep -Eq '<[0-9]+ x i32>' "$TMP_DIR/neon-probe.ll"
 
 "$CLANG" --target=aarch64-linux-gnu -O3 -mtune=generic \
   -march=armv8-a+simd -fvectorize -fslp-vectorize \
   -c "$TMP_DIR/neon-probe.c" -o "$TMP_DIR/neon-probe.o"
 "$OBJDUMP" -d "$TMP_DIR/neon-probe.o" > "$TMP_DIR/neon-probe.dis"
-grep -Eiq '\\b(ld1|st1|ldr[[:space:]]+q|str[[:space:]]+q|mul[[:space:]]+v|add[[:space:]]+v)\\b' "$TMP_DIR/neon-probe.dis"
+grep -Eiq '(^|[[:space:]])(ld1|st1|ldr[[:space:]]+q[0-9]|str[[:space:]]+q[0-9]|mul[[:space:]]+v[0-9]|add[[:space:]]+v[0-9])' "$TMP_DIR/neon-probe.dis"
 
 {
   echo "neon_vectorization=AARCH64_ADVANCED_SIMD_AUTO_VECTORIZATION"

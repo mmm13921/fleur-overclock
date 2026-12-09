@@ -378,7 +378,7 @@ if [[ "$BUILD_LABEL" == "MEYS V8.7" ]]; then
   bash "$WORKSPACE/scripts/loop_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/loop-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/loop-optimization-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.7" ]]; then
+if [[ "${MEYS_NEON_EXPERIMENT:-0}" == "1" ]]; then
   # Validate AArch64 baseline NEON auto-vectorization on an isolated probe.
   # Generic kernel C remains scalar for kernel SIMD-context safety.
   bash "$WORKSPACE/scripts/neon_vectorization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/neon-vectorization-audit.txt"
