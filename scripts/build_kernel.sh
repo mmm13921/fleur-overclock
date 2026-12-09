@@ -367,6 +367,12 @@ if [[ "$BUILD_LABEL" == "MEYS V8.6" ]]; then
   bash "$WORKSPACE/scripts/branch_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/branch-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/branch-optimization-audit.txt"
 fi
+if [[ "$BUILD_LABEL" == "MEYS V8.6" ]]; then
+  # Enable LLVM loop interchange where legal to improve data locality and cache reuse.
+  CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -enable-loopinterchange=true"
+  bash "$WORKSPACE/scripts/cache_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/cache-optimization-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/cache-optimization-audit.txt"
+fi
 bash "$WORKSPACE/scripts/compiler_stack_audit.sh" "$SRC_DIR" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/compiler-stack-capability-audit.txt"
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   bash "$WORKSPACE/scripts/propeller_metadata_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/propeller-metadata-audit.txt"
@@ -482,6 +488,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "android13_mediaprovider_bridge=not built or included in this kernel-only stability test"
   echo "compiler_optimization=experimental -O3; ThinLTO, GlobalISel, instruction scheduling, greedy register allocation; vectorization disabled; see compiler-optimization-audit.txt"
   if [[ -f "$ARTIFACT_DIR/branch-optimization-audit.txt" ]]; then echo "branch_optimization=AArch64 conditional compare, early if-conversion and conditional-branch tuning; see branch-optimization-audit.txt"; fi
+  if [[ -f "$ARTIFACT_DIR/cache-optimization-audit.txt" ]]; then echo "cache_optimization=LLVM loop interchange for legal loop-nest data-locality improvements; see cache-optimization-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/instruction-scheduling-audit.txt" ]]; then echo "instruction_scheduling_audit=instruction-scheduling-audit.txt"; fi
   echo "toolchain=LLVM/Clang $EXPECTED_CLANG_VERSION x86_64"
   echo "compiler=$CLANG_VERSION"
@@ -500,6 +507,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   if [[ -f "$ARTIFACT_DIR/waltgov-mt6781-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/waltgov-mt6781-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/instruction-scheduling-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/instruction-scheduling-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/branch-optimization-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/branch-optimization-audit.txt"; fi
+  if [[ -f "$ARTIFACT_DIR/cache-optimization-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/cache-optimization-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/sugov-ext-audit.txt" ]]; then
     echo "cpufreq_sugov_ext=independent MTK-aware schedutil clone; preserves policy masks, IOWAIT, fast/deferred switch, native nonlinear OPP mapping and EAS callback; target_load default 80 range 1..100; schedutil remains default"
     echo "sugov_ext_audits=sugov-ext-patch-audit.txt;sugov-ext-audit.txt"
