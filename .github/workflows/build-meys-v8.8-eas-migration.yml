@@ -35,7 +35,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: meys-v8.7-neon-vectorization-${{ github.ref }}
+  group: meys-v8.8-eas-migration-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
