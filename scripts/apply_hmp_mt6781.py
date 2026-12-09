@@ -162,13 +162,16 @@ hmp_h = replace_c_function(
 	if (!sched_smp_initialized || !sched_feat(SCHED_HMP))
 		return false;
 #ifdef CONFIG_MACH_MT6781
-	if (READ_ONCE(sysctl_sched_cpu_mode) == 1)
-		return false;
-	if (READ_ONCE(sysctl_sched_cpu_mode) == 2 &&
+	if ((READ_ONCE(sysctl_sched_cpu_mode) == 1 ||
+	     READ_ONCE(sysctl_sched_cpu_mode) == 2) &&
 	    READ_ONCE(sysctl_sched_energy_aware)) {
 		struct rq *rq = cpu_rq(cpu);
 
-		/* Fleux 4.19 stores the EAS overutilized state in root_domain. */
+		/*
+		 * Keep native EAS placement while the root domain has spare
+		 * capacity. When EAS marks the domain overutilized, allow the
+		 * existing Fleur HMP balancing paths to relieve the imbalance.
+		 */
 		return rq->rd && READ_ONCE(rq->rd->overutilized);
 	}
 #endif
@@ -176,6 +179,8 @@ hmp_h = replace_c_function(
 }""",
     "HMP mode policy",
 )
+if "READ_ONCE(sysctl_sched_cpu_mode) == 1" not in hmp_h or "READ_ONCE(rq->rd->overutilized)" not in hmp_h or "READ_ONCE(sysctl_sched_energy_aware)" not in hmp_h:
+    raise SystemExit("EAS overutilization migration fallback audit failed")
 (root / "kernel/sched/hmp.h").write_text(hmp_h)
 
 # Build 47: preserve Fleux V12 native EAS capacity margin default (1280).
@@ -570,7 +575,7 @@ audit.write_text(
     "mode_control=/proc/sys/kernel/sched_cpu_mode: 0 HMP, 1 EAS, 2 Hybrid\n"
     "eas_capacity_margin=1280 (stock default restored by final margin pass)\n"
     "hmp_native_capacity_margin=1280 (stock default restored by final margin pass)\n"
-    "hybrid_overutilization=Fleux_root_domain_overutilized (4.19 equivalent of native Fleur 4.14 sd shared flag)\\n"
+    "eas_and_hybrid_overutilization=Fleux_root_domain_overutilized gates HMP fallback; native EAS remains active below overutilization\\n"
     "core_ctl=existing MTK core_ctl path retained; Qualcomm core_ctl not imported\n"
     "related_thread_groups=not present in Fleur MTK 4.14 reference; Qualcomm RTG not imported\n"
     "hmp_plus=enabled; enhanced heaviest/lightest selection and guarded active migration\n"
