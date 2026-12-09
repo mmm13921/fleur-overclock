@@ -87,7 +87,12 @@ if "extern unsigned int sysctl_sched_cpu_mode;" not in hmp_h:
     anchor = "extern bool sched_smp_initialized;\n"
     if anchor not in hmp_h:
         raise SystemExit("HMP mode: sched_smp_initialized declaration missing")
-    hmp_h = hmp_h.replace(anchor, anchor + "#ifdef CONFIG_MACH_MT6781\nextern unsigned int sysctl_sched_cpu_mode;\nextern unsigned int sysctl_sched_migration_mode;\n#endif\n", 1)
+    hmp_h = hmp_h.replace(anchor, anchor + "#ifdef CONFIG_MACH_MT6781\nextern unsigned int sysctl_sched_cpu_mode;\n#endif\n", 1)
+if "extern unsigned int sysctl_sched_migration_mode;" not in hmp_h:
+    anchor = "extern unsigned int sysctl_sched_cpu_mode;\n"
+    if anchor not in hmp_h:
+        raise SystemExit("HMP migration mode declaration anchor missing")
+    hmp_h = hmp_h.replace(anchor, anchor + "extern unsigned int sysctl_sched_migration_mode;\n", 1)
 compat_helpers = """/* Fleur 4.14 MT6781 HMP compatibility layer. */
 #ifdef CONFIG_SCHED_HMP
 static DEFINE_SPINLOCK(hmp_force_migration);
@@ -182,7 +187,7 @@ hmp_h = replace_c_function(
 }""",
     "HMP mode policy",
 )
-if "READ_ONCE(sysctl_sched_cpu_mode) == 1" not in hmp_h or "READ_ONCE(rq->rd->overutilized)" not in hmp_h or "READ_ONCE(sysctl_sched_energy_aware)" not in hmp_h:
+if "READ_ONCE(sysctl_sched_cpu_mode) == 1" not in hmp_h or "READ_ONCE(rq->rd->overutilized)" not in hmp_h or "READ_ONCE(sysctl_sched_energy_aware)" not in hmp_h or "READ_ONCE(sysctl_sched_migration_mode)" not in hmp_h:
     raise SystemExit("EAS overutilization migration fallback audit failed")
 (root / "kernel/sched/hmp.h").write_text(hmp_h)
 
@@ -606,7 +611,7 @@ entry = '''#ifdef CONFIG_SCHED_HMP
 	},
 #endif
 '''
-if ".procname\t\t= \"sched_migration_mode\"" not in sysctl_text:
+if ".procname\t= \"sched_migration_mode\"" not in sysctl_text:
     if entry_anchor not in sysctl_text:
         raise SystemExit("sched_migration_mode sysctl table anchor missing")
     sysctl_text = sysctl_text.replace(entry_anchor, entry + entry_anchor, 1)
