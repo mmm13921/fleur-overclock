@@ -48,3 +48,14 @@ The `mdm` branch is derived from `meys-v7-eas` and keeps the existing Fleux V12 
 The experiment extends the existing lifecycle guard: DPMAIF syscore suspend now returns without touching the transport when the CCCI FSM is `GATED`, `WAITING_TO_STOP`, or `INVALID`. The existing NULL-safe DPMAIF suspend/resume and CLDMA resume checks remain. For other FSM states, the original per-HIF suspend/resume path and hardware-state checks remain in force.
 
 **Evidence boundary:** the supplied radio log shows an AT command timeout (`AT+ERFTX=11`, 300000 ms), RILMUXD write failures (`ENODEV`), then a `muxreport` MD1 restart. The supplied file has no kernel log after its `KERNEL LOG` marker. Therefore this change is a targeted suspend/resume mitigation experiment, not a proven root-cause fix. CI can validate patch application and compilation only; prolonged screen-off/idle, wake, LTE data, calls, and airplane-mode recovery must be tested on the phone.
+
+
+## MEYS V8.8 SEA noirq hook experiment
+
+The separate branch `test/meys-v8.8-sea-noirq-hooks` adds the two strong platform callbacks present in Xiaomi's official `sea-t-oss` MT6781 source:
+- `ccci_modem_suspend_noirq()` delegates to `dpmaif_suspend_noirq()`.
+- `ccci_modem_resume_noirq()` delegates to `dpmaif_resume_noirq()`.
+
+Fleux V12 already has the DPMAIF noirq implementations and declares them in `hif/ccci_hif_dpmaif.h`, but its `modem_sys1.c` supplies only weak no-op compatibility fallbacks. The SEA platform file includes the DPMAIF header and provides strong definitions that override those fallbacks. This experiment ports only that narrow hook wiring; it does not copy the SEA transport driver wholesale or alter modem firmware, RF, clocks, regulators, device tree, or PMIC sequencing.
+
+The existing V8.8 DPMAIF/CLDMA FSM compatibility patch is retained unchanged. In particular, its active-MD1 DPMAIF syscore-suspend bypass remains in place so this build isolates the additional official noirq device-PM hook wiring. This is a diagnostic experiment, not a confirmed antenna-loss fix. A successful compile cannot prove radio recovery; device testing must include prolonged screen-off idle, wake, LTE data, calls, and airplane-mode cycling.
