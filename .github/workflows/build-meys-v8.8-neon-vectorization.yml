@@ -1,6 +1,5 @@
 name: MEYS V8.8
-# Re-run after wiring LICM through LLVM MemorySSA's loop-mssa adaptor.
-# NEON Vectorization experiment based on the published and boot-confirmed MEYS V8.6 tag.
+# NEON Vectorization experiment based on the boot-confirmed MEYS V8.7 commit.
 # Build identifier is intentionally fixed at MEYS V8.8.
 run-name: MEYS V8.8
 
@@ -120,7 +119,7 @@ jobs:
             compiler-codegen-audit.txt \
             loop-optimization-audit.txt \
             neon-vectorization-audit.txt; do
-            test -s "artifacts/$required_audit" || { echo "Required V8.7 baseline audit missing: $required_audit" >&2; exit 1; }
+            test -s "artifacts/$required_audit" || { echo "Required inherited baseline audit missing: $required_audit" >&2; exit 1; }
             cp "artifacts/$required_audit" "$AK_DIR/"
           done
           ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"

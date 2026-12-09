@@ -37,7 +37,7 @@ grep -Eiq 'vectorized loop|vectorized' "$TMP_DIR/vectorizer.log"
   -march=armv8-a+simd -fvectorize -fslp-vectorize \
   -c "$TMP_DIR/neon-probe.c" -o "$TMP_DIR/neon-probe.o"
 "$OBJDUMP" -d "$TMP_DIR/neon-probe.o" > "$TMP_DIR/neon-probe.dis"
-grep -Eiq '\\b(ld1|st1|ldr[[:space:]]+q|str[[:space:]]+q|mul[[:space:]]+v|add[[:space:]]+v)\\b' "$TMP_DIR/neon-probe.dis"
+grep -Eiq '\b(ld1|st1|ldr[[:space:]]+q|str[[:space:]]+q|mul[[:space:]]+v|add[[:space:]]+v)\b' "$TMP_DIR/neon-probe.dis"
 
 {
   echo "neon_vectorization=AARCH64_ADVANCED_SIMD_AUTO_VECTORIZATION"
