@@ -1,0 +1,83 @@
+name: Publish MEYS V8.6
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/publish-meys-v8.6.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish boot-verified MEYS V8.6
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUILD_RUN_ID: '48201529231'
+      ARTIFACT_NAME: 'MEYS V8.6'
+      TAG_NAME: 'meys-v8.6'
+      RELEASE_NAME: 'MEYS V8.6'
+      TARGET_COMMIT: 'b9dea43315d5382c51dcd0b931f4d034155ee885'
+    steps:
+      - name: Download boot-verified build artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+          name: ${{ env.ARTIFACT_NAME }}
+          path: release-assets
+
+      - name: Verify AnyKernel3 package and checksum
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ZIP="$(find release-assets -type f -name 'MEYS V8.6-AnyKernel3.zip' -print -quit)"
+          SHA="$ZIP.sha256"
+          test -n "$ZIP"
+          test -s "$ZIP"
+          test -s "$SHA"
+          unzip -t "$ZIP"
+          EXPECTED="$(awk '{print $1}' "$SHA")"
+          ACTUAL="$(sha256sum "$ZIP" | awk '{print $1}')"
+          test "$EXPECTED" = "$ACTUAL"
+          echo "ZIP_PATH=$ZIP" >> "$GITHUB_ENV"
+          echo "SHA_PATH=$SHA" >> "$GITHUB_ENV"
+          echo "Verified SHA256: $ACTUAL"
+
+      - name: Create or update MEYS V8.6 Latest Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          NOTES="$(cat <<'EOF'
+          changelog:
+          - Compiler Code Generation
+          - Cache Optimization
+          - Previous boot-verified MEYS V8.6 compiler stages retained.
+
+          build: workflow run 48201529231
+          source commit: b9dea43315d5382c51dcd0b931f4d034155ee885
+          device boot: user-confirmed
+          EOF
+          )"
+
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG_NAME" --title "$RELEASE_NAME" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG_NAME" "$ZIP_PATH" "$SHA_PATH" \
+              --target "$TARGET_COMMIT" \
+              --title "$RELEASE_NAME" \
+              --notes "$NOTES" \
+              --latest \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+
+          gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json name,tagName,url,isLatest
