@@ -5,8 +5,9 @@ TOOLCHAIN_DIR="${1:?usage: neon_vectorization_audit.sh TOOLCHAIN_DIR OUTPUT}"
 OUTPUT="${2:?usage: neon_vectorization_audit.sh TOOLCHAIN_DIR OUTPUT}"
 CLANG="$TOOLCHAIN_DIR/bin/clang"
 OBJDUMP="$TOOLCHAIN_DIR/bin/llvm-objdump"
-test -x "$CLANG"
-test -x "$OBJDUMP"
+test -x "$CLANG" || { echo "NEON audit: Clang missing: $CLANG" >&2; exit 1; }
+test -x "$OBJDUMP" || { echo "NEON audit: llvm-objdump missing: $OBJDUMP" >&2; exit 1; }
+echo "NEON audit: toolchain present"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -29,15 +30,17 @@ EOF
   "$TMP_DIR/neon-probe.c" -o "$TMP_DIR/neon-probe.ll" \
   2>"$TMP_DIR/vectorizer.log"
 
-grep -q 'define .*@neon_vectorization_probe' "$TMP_DIR/neon-probe.ll"
-grep -Eq '<[0-9]+ x i32>' "$TMP_DIR/neon-probe.ll"
-grep -Eq '<[0-9]+ x i32>' "$TMP_DIR/neon-probe.ll"
+grep -q 'define .*@neon_vectorization_probe' "$TMP_DIR/neon-probe.ll" || { echo "NEON audit: probe function missing from LLVM IR" >&2; exit 1; }
+echo "NEON audit: probe compiled to LLVM IR"
+grep -Eq '<[0-9]+ x i32>' "$TMP_DIR/neon-probe.ll" || { echo "NEON audit: no vector integer IR found" >&2; sed -n '1,160p' "$TMP_DIR/neon-probe.ll" >&2; exit 1; }
+echo "NEON audit: vector integer IR verified"
 
 "$CLANG" --target=aarch64-linux-gnu -O3 -mtune=generic \
   -march=armv8-a+simd -fvectorize -fslp-vectorize \
   -c "$TMP_DIR/neon-probe.c" -o "$TMP_DIR/neon-probe.o"
 "$OBJDUMP" -d "$TMP_DIR/neon-probe.o" > "$TMP_DIR/neon-probe.dis"
-grep -Eiq '(^|[[:space:]])(ld1|st1|ldr[[:space:]]+q[0-9]|str[[:space:]]+q[0-9]|mul[[:space:]]+v[0-9]|add[[:space:]]+v[0-9])' "$TMP_DIR/neon-probe.dis"
+grep -Eiq '(^|[^[:alnum:]_])(v[0-9]+\.[0-9]+|q[0-9]+)([^[:alnum:]_]|$)' "$TMP_DIR/neon-probe.dis" || { echo "NEON audit: no Advanced SIMD vector registers found in disassembly" >&2; cat "$TMP_DIR/neon-probe.dis" >&2; exit 1; }
+echo "NEON audit: Advanced SIMD machine code verified"
 
 {
   echo "neon_vectorization=AARCH64_ADVANCED_SIMD_AUTO_VECTORIZATION"
