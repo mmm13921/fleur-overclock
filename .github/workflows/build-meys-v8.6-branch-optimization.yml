@@ -11,7 +11,8 @@ on:
       - 'scripts/apply_cpu_core_optimization.py'
       - 'scripts/apply_memory_optimization.py'
       - 'scripts/instruction_scheduling_audit.sh'
-      - 'scripts/register_allocation_audit.sh'\n      - 'scripts/branch_optimization_audit.sh'
+      - 'scripts/register_allocation_audit.sh'
+      - 'scripts/branch_optimization_audit.sh'
       - 'scripts/compiler_stack_audit.sh'
       - 'scripts/propeller_metadata_audit.sh'
       - 'scripts/machine_outliner_audit.sh'
@@ -23,7 +24,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: meys-v8.6-instruction-scheduling-${{ github.ref }}
+  group: meys-v8.6-branch-optimization-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -44,7 +45,7 @@ jobs:
       BUILD_LABEL: ${{ matrix.label }}
       MEYS_CPU_TUNE: ${{ matrix.tune }}
     steps:
-      - name: Checkout instruction scheduling experiment
+      - name: Checkout branch optimization experiment
         uses: actions/checkout@v4
 
       - name: Install build dependencies
@@ -106,7 +107,8 @@ jobs:
             cpu-core-optimization-audit.txt \
             memory-optimization-audit.txt \
             instruction-scheduling-audit.txt \
-            register-allocation-audit.txt \\\n            branch-optimization-audit.txt; do
+            register-allocation-audit.txt \
+            branch-optimization-audit.txt; do
             test -s "artifacts/$required_audit" || { echo "Required V8.6 baseline audit missing: $required_audit" >&2; exit 1; }
             cp "artifacts/$required_audit" "$AK_DIR/"
           done
