@@ -409,7 +409,7 @@ fi
 # BOLT profile-base: pass LDFLAGS_vmlinux as a make command-line variable so Kbuild cannot discard --emit-relocs.
 BOLT_LDFLAGS=""
 if [[ "$BUILD_LABEL" == "MEYS BOLT PROFILE BASE" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
-  BOLT_LDFLAGS="--emit-relocs"
+  BOLT_LDFLAGS="--emit-relocs --build-id=sha1"
 fi
 KCFLAGS="$CPU_KCFLAGS" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LDFLAGS_vmlinux="${PROP_LDFLAGS:-} ${BOLT_LDFLAGS}"
 if [[ "$BUILD_LABEL" == "MEYS BOLT PROFILE BASE" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
