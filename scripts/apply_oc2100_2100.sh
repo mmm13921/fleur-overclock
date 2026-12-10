@@ -111,7 +111,9 @@ e=macro(e,"VMAX_VAL_BL","(0x73)","(0x74)","EEM B_LO VMAX","/* volt domain: 1.125
 pc=rd(PC);hy=rd(HY);mc=rd(MAIN);cf=rd(CONF)
 if "dds = ((khz / 1000) << 14) / 26;" not in pc or "adjust_armpll_dds" not in pc or "get_cur_phy_freq" not in pc:
     raise SystemExit("OC2100: native CPU PLL DDS/frequency readback path missing")
-pc=sub1(pc,r"freq = \\(\\(con1 \\* 26\\) >> 14\\) \\* 1000;", "freq = (((con1 * 26) + (1 << 13)) >> 14) * 1000;", "PLL readback rounding")
+if "freq = ((con1 * 26) >> 14) * 1000;" not in pc:
+    raise SystemExit("OC2100: expected native PLL readback expression missing")
+pc=pc.replace("freq = ((con1 * 26) >> 14) * 1000;", "freq = (((con1 * 26) + (1 << 13)) >> 14) * 1000;", 1)
 if "opp_tbl_method_L_6781T" not in o or "FP(1, 1)" not in o:
     raise SystemExit("OC2100: native BIG-cluster PLL divider method missing")
 if "unsigned int lv = CPU_LEVEL_0;" not in pc:raise SystemExit("OC2100: active CPU level is not CPU_LEVEL_0")
