@@ -227,7 +227,8 @@ hmp_c = replace_c_function(
     """static struct sched_entity *hmp_get_heaviest_task(
         struct sched_entity *se, int target_cpu)
 {
-    int num_tasks = min_t(unsigned int,\n\t\tREAD_ONCE(sysctl_sched_nr_migrate), cfs_rq_of(se)->h_nr_running);
+    int num_tasks = min_t(unsigned int,
+        READ_ONCE(sysctl_sched_nr_migrate), cfs_rq_of(se)->h_nr_running);
     struct sched_entity *max_se = se;
     struct sched_entity *iter;
     struct rb_node *node;
@@ -276,7 +277,8 @@ hmp_c = replace_c_function(
     """static struct sched_entity *hmp_get_lightest_task(
         struct sched_entity *se, int migrate_down)
 {
-    int num_tasks = min_t(unsigned int,\n\t\tREAD_ONCE(sysctl_sched_nr_migrate), cfs_rq_of(se)->h_nr_running);
+    int num_tasks = min_t(unsigned int,
+        READ_ONCE(sysctl_sched_nr_migrate), cfs_rq_of(se)->h_nr_running);
     struct sched_entity *min_se = NULL;
     struct sched_entity *iter;
     struct rb_node *node;
@@ -403,8 +405,8 @@ hmp_c = hmp_c.replace("rq->cfs.runnable_load_avg", "rq->cfs.avg.loadwop_avg")
 hmp_c = hmp_c.replace("cfs_rq->runnable_load_avg", "cfs_rq->avg.loadwop_avg")
 # The HMP candidate scan uses the same runtime budget as generic CFS balancing.
 hmp_c, hmp_task_limit_count = re.subn(
-    r"(?m)^/\\* must hold runqueue lock for queue se is currently on \\*/\\nstatic const int hmp_max_tasks = 5;\\n",
-    "/* Candidate scan budget is sched_nr_migrate, clamped to this CFS runqueue. */\\n",
+    r"(?m)^/\* must hold runqueue lock for queue se is currently on \*/\nstatic const int hmp_max_tasks = 5;\n",
+    "/* Candidate scan budget is sched_nr_migrate, clamped to this CFS runqueue. */\n",
     hmp_c, count=1)
 if hmp_task_limit_count != 1:
     raise SystemExit(f"HMP fixed five-task scan limit anchor missing or ambiguous: {hmp_task_limit_count}")
