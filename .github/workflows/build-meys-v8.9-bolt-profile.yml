@@ -14,6 +14,8 @@ on:
       - 'scripts/apply_cpu_core_optimization.py'
       - 'scripts/apply_memory_optimization.py'
       - 'scripts/apply_hmp_mt6781.py'
+      - 'scripts/apply_bolt_profile_base.py'
+      - 'docs/bolt-profile-collection.md'
       - 'scripts/build_kernel.sh'
       - 'scripts/apply_hmp_mt6781.py'
       - 'scripts/instruction_scheduling_audit.sh'
@@ -35,7 +37,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: meys-v8.8-eas-migration-${{ github.ref }}
+  group: meys-v8.9-bolt-profile-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -64,7 +66,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 python3-pip dwarves zip unzip bolt-24
+          sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 python3-pip dwarves zip unzip
 
       - name: Install LLVM/Clang 24
         run: |
@@ -72,12 +74,14 @@ jobs:
           curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
           chmod +x "$RUNNER_TEMP/llvm.sh"
           sudo "$RUNNER_TEMP/llvm.sh" 24
-          sudo apt-get install -y --no-install-recommends clang-24 lld-24 llvm-24 llvm-24-tools
+          sudo apt-get install -y --no-install-recommends clang-24 lld-24 llvm-24 llvm-24-tools bolt-24
           TOOLCHAIN_DIR=/usr/lib/llvm-24
           test -x "$TOOLCHAIN_DIR/bin/clang"
           test -x "$TOOLCHAIN_DIR/bin/ld.lld"
-          test -x "$TOOLCHAIN_DIR/bin/llvm-bolt"
-          test -x "$TOOLCHAIN_DIR/bin/perf2bolt"
+          BOLT_BIN="$(command -v llvm-bolt-24 || command -v llvm-bolt || true)"
+          PERF2BOLT_BIN="$(command -v perf2bolt-24 || command -v perf2bolt || true)"
+          test -n "$BOLT_BIN"
+          test -n "$PERF2BOLT_BIN"
           "$TOOLCHAIN_DIR/bin/clang" --version | head -n 1 | grep -F "24.0.0"
           echo "$TOOLCHAIN_DIR/bin" >> "$GITHUB_PATH"
           echo "TOOLCHAIN_DIR=$TOOLCHAIN_DIR" >> "$GITHUB_ENV"
@@ -129,7 +133,7 @@ jobs:
             dead-code-elimination-audit.txt \
             neon-vectorization-audit.txt \\
             bolt-profile-base-audit.txt; do
-            test -s "artifacts/$required_audit" || { echo "Required V8.8 baseline audit missing: $required_audit" >&2; exit 1; }
+            test -s "artifacts/$required_audit" || { echo "Required V8.9 BOLT profile-base audit missing: $required_audit" >&2; exit 1; }
             cp "artifacts/$required_audit" "$AK_DIR/"
           done
           ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"
