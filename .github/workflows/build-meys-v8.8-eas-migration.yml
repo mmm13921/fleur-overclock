@@ -7,7 +7,7 @@ run-name: MEYS V8.8
 on:
   push:
     branches:
-      - test/meys-v8.8-hybrid-migration
+      - test/meys-v8.8-mode1-migration
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/apply_modem_sea_noirq.py'
@@ -15,6 +15,10 @@ on:
       - 'scripts/apply_cpu_core_optimization.py'
       - 'scripts/apply_memory_optimization.py'
       - 'scripts/apply_hmp_mt6781.py'
+      - 'scripts/apply_vsmt_lanes.py'
+      - 'scripts/apply_scheduler_modes.py'
+      - 'docs/scheduler-modes-port.md'
+      - 'docs/vsmt-domain2-load-balance.md'
       - 'scripts/build_kernel.sh'
       - 'scripts/apply_hmp_mt6781.py'
       - 'scripts/instruction_scheduling_audit.sh'
