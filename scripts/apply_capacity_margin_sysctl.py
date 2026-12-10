@@ -139,10 +139,11 @@ if not re.search(r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$"
 if "READ_ONCE(capacity_margin)" not in fair_path.read_text():
     raise SystemExit("runtime fits_capacity readback audit failed")
 final_sysctl = sysctl_path.read_text()
-if not re.search(r'\.procname\s*=\s*"sched_capacity_margin"', final_sysctl):
-    raise SystemExit("sysctl registration audit failed")
-if ".data\t\t= &capacity_margin" not in final_sysctl:
-    raise SystemExit("sysctl backing variable audit failed")
+for name in ("sched_capacity_margin", "cpu_capacity_margin_value"):
+    if not re.search(rf'\.procname\s*=\s*"{name}"', final_sysctl):
+        raise SystemExit(f"{name} sysctl registration audit failed")
+    if not re.search(rf'(?s)\.procname\s*=\s*"{name}".*?\.data\s*=\s*&capacity_margin', final_sysctl):
+        raise SystemExit(f"{name} is not wired to the live capacity_margin variable")
 if ".proc_handler\t= proc_douintvec_minmax" not in final_sysctl:
     raise SystemExit("sysctl unsigned handler audit failed")
 if ".extra2\t\t= &sched_capacity_margin_max" not in final_sysctl:
