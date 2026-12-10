@@ -1,17 +1,28 @@
 # Live CPU capacity margin
 
-The MEYS V8.8 build keeps the original parameter name:
+The public control is:
 
 ```sh
 cat /proc/sys/kernel/sched_capacity_margin
 echo 1280 > /proc/sys/kernel/sched_capacity_margin
 ```
 
-The sysctl writes directly to Fleux V12's `capacity_margin` backing variable. The EAS `fits_capacity()` test reads that variable at decision time through `READ_ONCE(capacity_margin)`; governor-independent HMP capacity checks use the same live value.
+This is a writable sysctl backed directly by Fleux V12's global `capacity_margin` variable. It is not a separate display value and is not copied into a boot-time snapshot.
 
-- Default: 1280.
-- Range: 0–4096.
-- Scale: 1024.
-- The parameter changes capacity admission and migration/load-balancing decisions that depend on `fits_capacity()`; it does not select or set CPU frequency.
+The scheduler reads the current value at decision time:
 
-This is the original `sched_capacity_margin` control, not a display-only setting or a second alias.
+- EAS / MTK `fits_capacity()`: `READ_ONCE(capacity_margin)`.
+- HMP big-cluster admission: `HMP_CAPACITY_MARGIN` resolves to `READ_ONCE(capacity_margin)`.
+- HMP little-cluster affordability and down-migration: reads the same live value.
+
+Therefore changing the sysctl affects subsequent capacity-fit and migration decisions in EAS, HMP, and Hybrid (where the active policy invokes those checks). It does not directly set CPU frequency.
+
+**Scale and range**
+
+- Default: `1280` (25% headroom over the 1024 capacity scale).
+- Range: `0..4096`.
+- `1024`: no extra headroom.
+- Higher values: stricter capacity admission; tasks need more spare CPU capacity.
+- Lower values: more permissive capacity admission.
+
+The build audit checks the sysctl's backing pointer and bounds, plus live reads in EAS and both HMP migration directions. Runtime behavior still needs confirmation on the device.
