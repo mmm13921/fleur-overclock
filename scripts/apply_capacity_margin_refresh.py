@@ -209,9 +209,15 @@ if "mutex_lock(&sched_energy_mutex);" not in topology_after:
     raise SystemExit("capacity margin handler is not serialized with EAS mode changes")
 if "sched_energy_update = 1;" not in topology_after or "rebuild_sched_domains();" not in topology_after:
     raise SystemExit("capacity margin handler does not rebuild cached scheduler domains")
-if topology_after.index("WRITE_ONCE(capacity_margin, requested);") > topology_after.index("rebuild_sched_domains();"):
+handler_start, handler_end = function_region(
+    topology_after,
+    r"int\\s+sched_capacity_margin_handler\\s*\\(",
+    "sched_capacity_margin_handler readback",
+)
+handler_source = topology_after[handler_start:handler_end]
+if handler_source.index("WRITE_ONCE(capacity_margin, requested);") > handler_source.index("rebuild_sched_domains();"):
     raise SystemExit("scheduler domains are rebuilt before the new margin is published")
-if topology_after.index("rebuild_sched_domains();") > topology_after.index("sched_capacity_margin_refresh();"):
+if handler_source.index("rebuild_sched_domains();") > handler_source.index("sched_capacity_margin_refresh();"):
     raise SystemExit("root-domain overutilization is refreshed before domain rebuild completes")
 fair_after = fair_path.read_text()
 if "void sched_capacity_margin_refresh(void)" not in fair_after:
