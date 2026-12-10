@@ -280,6 +280,19 @@ if "load_balance(" not in fair_path.read_text():
 trigger = re.search(r"(?s)void\s+trigger_load_balance\s*\(\s*struct rq\s*\*rq\s*\).*?\n\}", fair_path.read_text())
 if not trigger or "rq->next_balance" not in trigger.group(0):
     raise SystemExit("Fleux native trigger_load_balance cadence missing")
+# EAS mode must use the untouched generic Fleux balancing entry point:
+# no HMP timer, policy gate, or custom migration hook may be inserted into it.
+if re.search(r"(?s)void\\s+trigger_load_balance\\s*\\(\\s*struct rq\\s*\\*rq\\s*\\).*?\\n\\}", fair_path.read_text()):
+    trigger_body = re.search(
+        r"(?s)void\\s+trigger_load_balance\\s*\\(\\s*struct rq\\s*\\*rq\\s*\\).*?\\n\\}",
+        fair_path.read_text(),
+    ).group(0)
+    if "hmp_" in trigger_body or "should_hmp" in trigger_body or "sched_cpu_mode" in trigger_body:
+        raise SystemExit("HMP or CPU-mode policy has leaked into Fleux trigger_load_balance")
+if not re.search(r"(?m)^\\s*unsigned int sysctl_sched_cpu_mode\\s*=\\s*1\\s*;", topology_path.read_text()):
+    raise SystemExit("EAS is not configured as the default CPU scheduler mode")
+if not re.search(r"(?m)^\\s*unsigned int sysctl_sched_energy_aware\\s*=\\s*1\\s*;", topology_path.read_text()):
+    raise SystemExit("Fleux EAS is not enabled by default")
 if "static inline bool should_hmp_migrate(int cpu)" not in hmp_h_path.read_text():
     raise SystemExit("HMP migration policy helper missing")
 if "Mode 1 is native Fleux EAS migration" not in hmp_h_path.read_text():
