@@ -216,10 +216,10 @@ static inline bool should_hmp_migrate(int cpu)
 }""",
     "HMP mode and migration policy",
 )
-if ("if (mode == 0)" not in hmp_h ||
-    "static inline bool should_hmp_migrate(int cpu)" not in hmp_h ||
-    "mode == 0 || mode == 1" not in hmp_h ||
-    "READ_ONCE(rq->rd->overutilized)" not in hmp_h ||
+if ("if (mode == 0)" not in hmp_h or
+    "static inline bool should_hmp_migrate(int cpu)" not in hmp_h or
+    "mode == 0 || mode == 1" not in hmp_h or
+    "READ_ONCE(rq->rd->overutilized)" not in hmp_h or
     "READ_ONCE(sysctl_sched_migration_mode)" not in hmp_h):
     raise SystemExit("EAS placement/HMP migration policy audit failed")
 (root / "kernel/sched/hmp.h").write_text(hmp_h)
