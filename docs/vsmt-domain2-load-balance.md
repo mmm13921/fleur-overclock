@@ -31,7 +31,7 @@ VSMT is integrated into the existing DIE domain through a custom flag. This pres
 | 1 | Software lanes | Lane-aware placement and EEVDF tie-breaks; native DIE uses standard load balancing |
 | 2 | VSMT-aware balancing | Mode 1 plus lane-aware FAIR task-detach preference inside the existing DIE domain; ordinary migration checks and fallback remain authoritative |
 
-Changing sched_vcore_enable rebuilds scheduler domains at runtime. Mode 0 removes the VSMT marker without removing MC/DIE. Modes 1 and 2 mark DIE as the VSMT-aware balancing level.
+Changing sched_vcore_enable rebuilds scheduler domains at runtime. Mode 0 removes the VSMT marker without removing MC/DIE. Only mode 2 marks DIE as the VSMT-aware balancing level; mode 1 retains the native DIE flags.
 
 ## Migration path
 
@@ -58,7 +58,7 @@ for c in 0 1 2 3 4 5 6 7; do
 done
 ```
 
-Expected hierarchy in all modes: MC at domain0 and DIE at domain1. In modes 1 and 2, the DIE flags additionally include the VSMT marker. Domain1 should expose the normal balancing tunables. Runtime migration counters and device stress testing are still required; source audit and successful compilation cannot prove actual on-device migrations.
+Expected hierarchy in all modes: MC at domain0 and DIE at domain1. Only in mode 2, the DIE flags additionally include the VSMT marker. Switching VCore 1→2 therefore changes domain1/flags while retaining the same MC/DIE names and CPU spans. Domain1 should expose the normal balancing tunables. Runtime migration counters and device stress testing are still required; source audit and successful compilation cannot prove actual on-device migrations.
 
 ## Safety and evidence
 
@@ -69,7 +69,7 @@ Expected hierarchy in all modes: MC at domain0 and DIE at domain1. In modes 1 an
 
 ## EAS/Hybrid interaction
 
-sched_cpu_mode controls EAS versus HMP; sched_vcore_enable controls the independent software-lane policy. In EAS mode (1), HMP fallback is disabled. In Hybrid mode (2), EAS remains active until the root domain is overutilized; only then may HMP placement/active migration run when sched_migration_mode=1. VCore mode 1 adds lane-based placement/tie-breaks while leaving generic load balancing standard. VCore mode 2 adds a bounded lane-preferred candidate scan inside the existing DIE domain; if it finds no eligible task, normal detachment remains the fallback.
+sched_cpu_mode controls EAS versus HMP; sched_vcore_enable controls the independent software-lane policy. In EAS mode (1), EAS retains wake/fork placement while HMP active up/down migration and idle pull are independently triggered every 16 ms. In Hybrid mode (2), HMP placement and active migration remain gated until the root domain is overutilized and sched_migration_mode=1. VCore mode 1 adds lane-based placement/tie-breaks while leaving generic load balancing standard. VCore mode 2 adds a bounded lane-preferred candidate scan inside the existing DIE domain; if it finds no eligible task, normal detachment remains the fallback.
 
 ## Migration versus load balancing
 
