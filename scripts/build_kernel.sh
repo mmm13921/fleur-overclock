@@ -274,6 +274,8 @@ if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable MTK_SCHED_CPU_PREFER
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_SCHEDUTIL
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_DEFAULT_GOV_SCHEDUTIL
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_CONSERVATIVE
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_ONDEMAND
 fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.0" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_SUGOV_EXT
@@ -307,6 +309,8 @@ if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
   grep -qx "CONFIG_MTK_SCHED_EXTENSION=y" "$OUT_DIR/.config"
   grep -qx "CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y" "$OUT_DIR/.config"
   grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_CPU_FREQ_GOV_CONSERVATIVE=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_CPU_FREQ_GOV_ONDEMAND=y" "$OUT_DIR/.config"
   ! grep -qx "CONFIG_SCHED_HMP=y" "$OUT_DIR/.config"
   ! grep -qx "CONFIG_SCHED_WALT=y" "$OUT_DIR/.config"
 fi
