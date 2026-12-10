@@ -1,5 +1,6 @@
 name: MEYS V8.8
 # Build MEYS V8.8 with BOLT profile-base support.
+# BOLT ELF validation requires an explicit linker-generated SHA-1 build ID.
 # EAS/HMP exact-task migration fix based on the boot-confirmed MEYS V8.7 baseline.
 # Build identifier is intentionally fixed at MEYS V8.8.
 run-name: MEYS V8.8
