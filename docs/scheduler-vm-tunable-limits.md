@@ -9,7 +9,9 @@ The active patch is `scripts/apply_tunable_limits.py`; the archived copy in this
 - All custom `-1` adapters must match the Linux 4.19 `proc_handler` ABI: `void *buffer` is a kernel buffer. The previous adapters incorrectly declared `void __user *buffer` and called `memdup_user_nul()`, even though `proc_sys_call_handler()` had already copied userspace input into kernel memory. That ABI mismatch was the reason the sentinel writes were not reliable.
 - The adapters now copy the callback's kernel buffer with `kmalloc()` and `memcpy()`, recognize the exact `-1` token, and otherwise delegate to the native signed/unsigned parser. The build audit verifies the callback signature and rejects usercopy helpers in these handlers.
 - `sched_base_slice` is an unsigned-int EEVDF control. It uses the unsigned parser, an unsigned zero minimum, and the dedicated `sched_proc_douintvec_minus_one` wrapper. Writing `-1` stores `UINT_MAX`; ordinary writes accept `0..UINT_MAX`.
-- `sched_nr_migrate`, `sched_migration_cost_ns`, and `sched_walt_cpu_high_irqload` are explicitly treated as unsigned-int controls and use `-1 -> UINT_MAX`.
+- `sched_nr_migrate` and `sched_walt_cpu_high_irqload` are unsigned-int controls; `-1` maps to `UINT_MAX`. For `sched_nr_migrate`, the scheduler clamps that scan budget to the number of runnable tasks on the busiest runqueue.
+- `sched_migration_cost_ns` has an upstream `UINT_MAX` sentinel that means every CFS task is treated as cache-hot, which suppresses migration. Its dedicated handler therefore maps `-1` to `0` (no cache-hot delay) and rejects the reserved `UINT_MAX` value; ordinary positive values remain nanoseconds.
+- `sched_migration_mode` remains bounded to `0..1` and is the Hybrid HMP-fallback gate; `sched_cpu_mode` selects HMP/EAS/Hybrid.
 - Boolean, enumeration, percentage, window-size, utilization-clamp, HMP threshold-array, and coupled RT controls retain semantic bounds. They are not converted to unlimited numeric values; WALT flags and policies must remain within their documented domains.
 - Unsupported custom numeric handlers cause the patch audit to fail rather than silently claiming `-1` support.
 
