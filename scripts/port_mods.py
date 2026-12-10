@@ -1,10 +1,10 @@
 import sys,struct,zlib,hashlib,subprocess,re
 
-CPU_B=(2055000,111875)
+CPU_B=(2100000,112500)
 GPU_TOP=(1003000,1002000,1001000,1000000)
 GPU_VOLT=(93125,98125)
 GPU_VSRAM=103125
-DTB_ROWS={'B-table':(2055,99,1,1),'CCI-table':(1850,108,1,1)}
+DTB_ROWS={'B-table':(2100,100,1,1),'CCI-table':(1850,108,1,1)}
 DTB_FLAG=('change_flag',1)
 DTB_LAST={}
 KMIN={}
