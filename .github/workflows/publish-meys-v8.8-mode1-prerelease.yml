@@ -1,0 +1,81 @@
+name: Publish MEYS V8.8 Mode 1 Pre-release
+run-name: Publish MEYS V8.8 Mode 1 Pre-release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: meys-v8.8-mode1-prerelease
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish boot-tested MEYS V8.8
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the exact boot-tested build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MEYS V8.8
+          path: release-files
+          run-id: 48480642383
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify package and prepare release assets
+        id: assets
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          TARGET_SHA="f6a50b1cc75cfd8b7c86711225d6dcc8e6622508"
+          TAG="meys-v8.8-mode1-migration"
+          AK_ZIP="$(find release-files -type f -name '*AnyKernel3.zip' -print -quit)"
+          test -n "$AK_ZIP"
+          unzip -t "$AK_ZIP"
+          sha256sum "$AK_ZIP" | tee release-files/MEYS-V8.8-AnyKernel3.sha256
+          test -s release-files/build-manifest.txt
+          test -s release-files/kernel.config
+          echo "target_sha=$TARGET_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ak_zip=$AK_ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.assets.outputs.target_sha }}
+          TAG: ${{ steps.assets.outputs.tag }}
+          AK_ZIP: ${{ steps.assets.outputs.ak_zip }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ASSETS=(
+            "$AK_ZIP"
+            "release-files/MEYS-V8.8-AnyKernel3.sha256"
+            "release-files/build-manifest.txt"
+            "release-files/kernel.config"
+          )
+          NOTES="MEYS V8.8 — Mode 1 Migration
+
+          Boot-tested release for Redmi Note 11S 4G (fleur / MT6781).
+
+          - EAS CPU placement with independent HMP migration in Mode 1.
+          - Experimental pre-release; validate runtime behavior on-device.
+
+          Source commit: $TARGET_SHA"
+          printf '%s\n' "$NOTES" > release-files/RELEASE-NOTES.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "MEYS V8.8 — Mode 1 Migration" \
+              --notes-file release-files/RELEASE-NOTES.md --prerelease
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "MEYS V8.8 — Mode 1 Migration" \
+              --target "$TARGET_SHA" \
+              --notes-file release-files/RELEASE-NOTES.md \
+              --prerelease
+          fi
