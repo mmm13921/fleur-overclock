@@ -38,7 +38,7 @@ def sub1(s,pat,repl,label):
     if n!=1:raise SystemExit(f"OC2100: {label}: expected one match, got {n}")
     return x
 def macro(s,name,old,new,label,comment=None):
-    p=rf"(?m)^([ \t]*#define[ \t]+{name}[ \t]+)([^\s]+)([^\n]*)$"
+    p=rf"(?m)^([ \t]*#define[ \t]+{name}[ \t]+)([^\s/]+)([^\n]*)$"
     m=list(re.finditer(p,s))
     if len(m)!=1:raise SystemExit(f"OC2100: {label}: macro not unique")
     x=m[0]
