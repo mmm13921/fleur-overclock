@@ -1,4 +1,4 @@
-# EAS load-balance correction: enable the HMP fallback only when the EAS root domain is overutilized.
+# Keep EAS task placement separate from HMP cluster migration; gate Hybrid fallback on overutilization.
 import pathlib
 import re
 import sys
@@ -741,7 +741,7 @@ audit.write_text(
     "vcore_control=/proc/sys/kernel/sched_vcore_enable: 0 stock; 1 lane placement/tie-break; 2 lane-aware DIE load-balance detach\n"
     "eas_capacity_margin=1280 (stock default restored by final margin pass)\n"
     "hmp_native_capacity_margin=1280 (stock default restored by final margin pass)\n"
-    "eas_and_hybrid_overutilization=Fleux_root_domain_overutilized gates HMP fallback; native EAS remains active below overutilization\\n"
+    "eas_and_hybrid_overutilization=Mode2 HMP placement/migration gated by root-domain overutilization; Mode1 HMP correction runs independently while EAS placement remains active\\n"
     "core_ctl=existing MTK core_ctl path retained; Qualcomm core_ctl not imported\n"
     "related_thread_groups=not present in Fleur MTK 4.14 reference; Qualcomm RTG not imported\n"
     "hmp_plus=enabled; enhanced heaviest/lightest selection and guarded active migration\n"
