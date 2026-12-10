@@ -1,13 +1,13 @@
-name: MEYS BOLT PROFILE BASE
-# Build MEYS BOLT PROFILE BASE with task-specific EAS/HMP active migration.
+name: MEYS V8.8
+# Build MEYS V8.8 with BOLT profile-base support.
 # EAS/HMP exact-task migration fix based on the boot-confirmed MEYS V8.7 baseline.
-# Build identifier is intentionally fixed at MEYS BOLT PROFILE BASE.
-run-name: MEYS BOLT PROFILE BASE
+# Build identifier is intentionally fixed at MEYS V8.8.
+run-name: MEYS V8.8
 
 on:
   push:
     branches:
-      - test/bolt-profile-base
+      - test/meys-v8.8-bolt-profile-base
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/anykernel_meys_bolt_profile.sh'
@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ matrix.label }}
+    name: ${{ matrix.label }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -50,8 +50,8 @@ jobs:
       matrix:
         include:
           - tune: generic
-            label: MEYS BOLT PROFILE BASE
-            artifact: MEYS BOLT PROFILE BASE
+            label: MEYS V8.8
+            artifact: MEYS V8.8
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
@@ -96,7 +96,7 @@ jobs:
           python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
           python3 -m py_compile scripts/apply_cpu_core_optimization.py scripts/apply_memory_optimization.py scripts/apply_hmp_mt6781.py scripts/apply_bolt_profile_base.py
 
-      - name: Build ${{ matrix.label }}
+      - name: Build MEYS V8.8
         run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
 
       - name: Package AnyKernel3 test ZIP
@@ -145,7 +145,7 @@ jobs:
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
 
-      - name: Upload MEYS BOLT PROFILE BASE AnyKernel3 ZIP and audit
+      - name: Upload MEYS V8.8 AnyKernel3 ZIP and audit
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
