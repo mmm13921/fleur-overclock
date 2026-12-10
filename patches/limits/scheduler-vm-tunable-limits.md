@@ -4,12 +4,14 @@ The active patch is `scripts/apply_tunable_limits.py`; the archived copy in this
 
 ## Type-aware numeric handling
 
-- Numeric scheduler controls use a zero lower bound where supported and have no artificial `.extra2` ceiling. Their native C storage type remains the ultimate limit.
-- Signed `int`, unsigned `int`, and unsigned `long` use separate parser wrappers. The input `-1` maps to the maximum positive value of the backing type: `INT_MAX`, `UINT_MAX`, or `ULONG_MAX`.
+- Numeric scheduler controls use a zero lower bound where supported. Generic numeric controls have no artificial `.extra2` ceiling; their native C storage type remains the ultimate limit.
+- Signed `int`, unsigned `int`, and unsigned `long` use separate parser wrappers. Generic `-1` sentinels map to the maximum positive value of the backing type: `INT_MAX`, `UINT_MAX`, or `ULONG_MAX`.
 - All custom `-1` adapters must match the Linux 4.19 `proc_handler` ABI: `void *buffer` is a kernel buffer. The previous adapters incorrectly declared `void __user *buffer` and called `memdup_user_nul()`, even though `proc_sys_call_handler()` had already copied userspace input into kernel memory. That ABI mismatch was the reason the sentinel writes were not reliable.
-- The adapters now copy the callback's kernel buffer with `kmalloc()` and `memcpy()`, recognize the exact `-1` token, and otherwise delegate to the native signed/unsigned parser. The build audit verifies the callback signature and rejects usercopy helpers in these handlers.
-- `sched_base_slice` is an unsigned-int EEVDF control. It uses the unsigned parser, an unsigned zero minimum, and the dedicated `sched_proc_douintvec_minus_one` wrapper. Writing `-1` stores `UINT_MAX`; ordinary writes accept `0..UINT_MAX`.
-- `sched_nr_migrate`, `sched_migration_cost_ns`, and `sched_walt_cpu_high_irqload` are explicitly treated as unsigned-int controls and use `-1 -> UINT_MAX`.
+- The adapters copy the callback's kernel buffer with `kmalloc()` and `memcpy()`, recognize the exact `-1` token, and otherwise delegate to the native signed/unsigned parser. The build audit verifies the callback signature and rejects usercopy helpers in these handlers.
+- `sched_base_slice` is a live unsigned EEVDF request-size control. It uses `proc_douintvec_minmax` with a safe range of **100,000–100,000,000 ns** (100 µs–100 ms); default is 700,000 ns. Zero and `-1` are rejected to avoid zero-length or unreasonably long EEVDF requests.
+- The five EEVDF feature controls are live unsigned booleans with exact `0..1` bounds. Their scheduler call sites read the backing variables with `READ_ONCE()`; they are not merely exported names.
+- `sched_migration_cost_ns` is an unsigned-int control with range `0..UINT_MAX-1`. Writing `-1` maps to **0** (disable cache-hot migration delay); `UINT_MAX` is reserved and rejected because the upstream `task_hot()` sentinel treats every CFS task as cache-hot.
+- `sched_nr_migrate` and, when WALT is built, `sched_walt_cpu_high_irqload` are unsigned-int controls whose `-1` sentinel maps to `UINT_MAX`.
 - Boolean, enumeration, percentage, window-size, utilization-clamp, HMP threshold-array, and coupled RT controls retain semantic bounds. They are not converted to unlimited numeric values; WALT flags and policies must remain within their documented domains.
 - Unsupported custom numeric handlers cause the patch audit to fail rather than silently claiming `-1` support.
 
