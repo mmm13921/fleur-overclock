@@ -121,6 +121,32 @@ hmp_h_path.write_text(hmp_h)
 if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
     raise SystemExit("HMP runtime margin readback failed")
 
+# End-to-end source audit: every scheduling policy path must consume the
+# same live sysctl-backed variable, not a copied boot-time constant.
+fair_after = one_file("kernel/sched/fair.c").read_text()
+if "READ_ONCE(capacity_margin)" not in fair_after:
+    raise SystemExit("EAS fits_capacity is not reading the live sysctl value")
+hmp_after = hmp_c_path.read_text()
+if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_after:
+    raise SystemExit("HMP big-cluster admission is not reading the live sysctl value")
+if "se_load(se) * READ_ONCE(capacity_margin)" not in hmp_after:
+    raise SystemExit("HMP little-cluster affordability/down-migration is not reading the live sysctl value")
+if "extern unsigned int capacity_margin;" not in hmp_h_path.read_text():
+    raise SystemExit("HMP does not reference the EAS-owned live capacity_margin symbol")
+sysctl_source = one_file("kernel/sysctl.c").read_text()
+capacity_entry = re.search(
+    r'(?s)\\.procname\\s*=\\s*"sched_capacity_margin".*?'
+    r'\\.data\\s*=\\s*&capacity_margin.*?'
+    r'\\.proc_handler\\s*=\\s*proc_douintvec_minmax.*?'
+    r'\\.extra1\\s*=\\s*&sched_capacity_margin_min.*?'
+    r'\\.extra2\\s*=\\s*&sched_capacity_margin_max',
+    sysctl_source,
+)
+if not capacity_entry:
+    raise SystemExit("sched_capacity_margin is not a bounded writable sysctl over the live variable")
+if "static unsigned int sched_capacity_margin_max = 4096;" not in sysctl_source:
+    raise SystemExit("sched_capacity_margin maximum bound is not 4096")
+
 # Apply the same live margin to LITTLE-cluster affordability during HMP
 # down-migration. Match the EAS/MTK and BIG-cluster HMP comparison semantics.
 old_slow = "#define hmp_task_slow_cpu_afford(L, se) \\\n\t(L->acap > 0 && L->acap >= se_load(se))"
@@ -158,6 +184,9 @@ audit.write_text("\n".join([
     "HMP_big_cluster_admission=shared_live_margin",
     "HMP_little_cluster_affordability=shared_live_margin",
     "HMP_up_and_down_migration=shared_live_margin",
+    "sysctl_backing=live capacity_margin symbol; bounded writable unsigned sysctl",
+    "runtime_mutability=EAS and HMP read with READ_ONCE at scheduling decision time",
+    "constant_copy_or_boot_snapshot=none",
     "capacity_margin_scope=EAS+MTK_fits_capacity+HMP_big_and_little_capacity_checks",
     "shared_margin=PASS",
     "EAS_mode=preserved; mode 1 never falls back to HMP",
