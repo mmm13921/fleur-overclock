@@ -227,7 +227,7 @@ hmp_c = replace_c_function(
     """static struct sched_entity *hmp_get_heaviest_task(
         struct sched_entity *se, int target_cpu)
 {
-    int num_tasks = min_t(unsigned int,\n\t\tREAD_ONCE(sysctl_sched_nr_migrate), cfs_rq->h_nr_running);
+    int num_tasks = min_t(unsigned int,\n\t\tREAD_ONCE(sysctl_sched_nr_migrate), cfs_rq_of(se)->h_nr_running);
     struct sched_entity *max_se = se;
     struct sched_entity *iter;
     struct rb_node *node;
@@ -276,7 +276,7 @@ hmp_c = replace_c_function(
     """static struct sched_entity *hmp_get_lightest_task(
         struct sched_entity *se, int migrate_down)
 {
-    int num_tasks = min_t(unsigned int,\n\t\tREAD_ONCE(sysctl_sched_nr_migrate), cfs_rq->h_nr_running);
+    int num_tasks = min_t(unsigned int,\n\t\tREAD_ONCE(sysctl_sched_nr_migrate), cfs_rq_of(se)->h_nr_running);
     struct sched_entity *min_se = NULL;
     struct sched_entity *iter;
     struct rb_node *node;
@@ -402,11 +402,12 @@ out_unlock:
 hmp_c = hmp_c.replace("rq->cfs.runnable_load_avg", "rq->cfs.avg.loadwop_avg")
 hmp_c = hmp_c.replace("cfs_rq->runnable_load_avg", "cfs_rq->avg.loadwop_avg")
 # The HMP candidate scan uses the same runtime budget as generic CFS balancing.
-hmp_task_limit = "/* must hold runqueue lock for queue se is currently on */\\nstatic const int hmp_max_tasks = 5;\\n"
-if hmp_c.count(hmp_task_limit) != 1:
-    raise SystemExit("HMP fixed five-task scan limit anchor missing")
-hmp_c = hmp_c.replace(hmp_task_limit,
-    "/* Candidate scan budget is sched_nr_migrate, clamped to this CFS runqueue. */\\n", 1)
+hmp_c, hmp_task_limit_count = re.subn(
+    r"(?m)^/\\* must hold runqueue lock for queue se is currently on \\*/\\nstatic const int hmp_max_tasks = 5;\\n",
+    "/* Candidate scan budget is sched_nr_migrate, clamped to this CFS runqueue. */\\n",
+    hmp_c, count=1)
+if hmp_task_limit_count != 1:
+    raise SystemExit(f"HMP fixed five-task scan limit anchor missing or ambiguous: {hmp_task_limit_count}")
 # Set Fleur's native HMP capacity guard to the same test margin as EAS.
 old_hmp_capacity = """#define hmp_fast_cpu_has_spare_cycles(B, cpu_load) \\
 		((cpu_load * capacity_margin) < (SCHED_CAPACITY_SCALE * 1024))"""
@@ -645,7 +646,7 @@ for path, needle in [
     ("kernel/sched/hmp.c", "hmp_cpu_mask_setup"),
     ("kernel/sched/hmp.c", "hmp_get_heaviest_task"),
     ("kernel/sched/hmp.c", "hmp_get_lightest_task"),
-    ("kernel/sched/hmp.c", "READ_ONCE(sysctl_sched_nr_migrate), cfs_rq->h_nr_running"),
+    ("kernel/sched/hmp.c", "READ_ONCE(sysctl_sched_nr_migrate), cfs_rq_of(se)->h_nr_running"),
     ("kernel/sched/hmp.c", "src_rq->nr_running <= 1 && !upward_migration"),
     ("kernel/sched/fair.c", "unsigned int capacity_margin\t\t\t\t= 1280;"),
     ("kernel/sched/fair.c", "#define fits_capacity(cap, max) ((cap) * 1280 < (max) * 1024)"),
@@ -693,7 +694,7 @@ audit.write_text(
     "core_ctl=existing MTK core_ctl path retained; Qualcomm core_ctl not imported\n"
     "related_thread_groups=not present in Fleur MTK 4.14 reference; Qualcomm RTG not imported\n"
     "hmp_plus=enabled; enhanced heaviest/lightest selection and guarded active migration\n"
-    "hmp_scan_budget=sched_nr_migrate; clamped to cfs_rq->h_nr_running; -1 scans the available CFS task set\n"
+    "hmp_scan_budget=sched_nr_migrate; clamped to cfs_rq_of(se)->h_nr_running; -1 scans the available CFS task set\n"
     "hmp_single_task_up_migration=allowed only when target architectural capacity exceeds source; down-migration guard preserved\n"
     "hardware_validation=not performed by CI\n"
 )
