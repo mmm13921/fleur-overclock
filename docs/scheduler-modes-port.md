@@ -1,23 +1,35 @@
-# Fleux-native migration in EAS mode
+# MEYS V8.8 scheduler mode separation
 
-## Policy
+## Mode contract
 
-The MEYS V8.8 EAS mode uses Fleux V12's original Linux 4.19 scheduler migration and load-balancing path. The additional Fleur 4.14 HMP active-migration engine is not allowed to override EAS migration in mode 1.
+The selector remains `/proc/sys/kernel/sched_cpu_mode`:
 
-- `sched_cpu_mode=0`: explicit Fleur HMP policy, including its HMP placement and migration paths.
-- `sched_cpu_mode=1`: Fleux-native EAS placement and Fleux-native scheduler migration/load balancing. No HMP active migration, idle pull, or independent 16 ms HMP trigger is run.
-- `sched_cpu_mode=2`: Hybrid policy; HMP placement/migration becomes eligible only when the EAS root domain is overutilized.
+- `0 = HMP`: Fleur HMP placement and migration are active. EAS energy-aware placement is disabled.
+- `1 = EAS`: Fleux V12's native EAS placement, migration, generic load balancing, scheduler-domain hierarchy and `next_balance` cadence remain authoritative. No HMP placement, active migration, periodic push or idle pull may override them.
+- `2 = Hybrid`: Fleux EAS remains active. Fleur HMP placement/migration is admitted only when the relevant root domain is overutilized.
 
-The separate `sched_migration_mode` sysctl and backing variable are removed. `sched_cpu_mode` remains the only policy selector. The legacy `sched_energy_aware` interface continues to map 0 to HMP mode and 1 to EAS mode.
+EAS is the boot default (`sched_cpu_mode=1`, `sched_energy_aware=1`).
 
-## Migration separation
+## Separation of topology and balancing
 
-EAS task placement and Fleux's scheduler migration are retained as the normal mode-1 path. Generic scheduler-domain load balancing, periodic balancing, newly-idle balancing, and native misfit handling are not replaced with the custom HMP task-specific active balancer. The HMP engine remains available to the explicit HMP and Hybrid policies, but its migration hooks are gated off in EAS mode.
+HMP's `hmp_domains` is a separate cluster map used by HMP policy. On MT6781 it must remain two physical clusters: CPUs 0–5 (LITTLE/A55) and CPUs 6–7 (BIG/A76). It is not a replacement for Linux `sched_domain`.
+
+The generic Fleux scheduler-domain hierarchy and its load-balance flags are not rewritten by the HMP port. HMP active migration only walks the existing domain hierarchy and selects a domain carrying `SD_LOAD_BALANCE`; it does not mutate domain flags. In EAS mode, generic Fleux `load_balance()`, periodic balancing, newly-idle balancing, misfit handling and `next_balance` cadence remain intact. The custom 16 ms HMP timer is removed.
+
+## Runtime mode-switch safety
+
+Both mode sysctls parse writes into temporary values before publishing them. During a transition, a gate disables HMP hooks while the EAS energy-aware static key and scheduler domains are updated under `sched_energy_mutex`. The requested mode is published only after the EAS state is ready. This prevents a transient interval in which EAS and HMP both control placement or migration.
+
+Writing the legacy `sched_energy_aware` interface continues to select mode 1 (EAS) or mode 0 (HMP). Writing `sched_cpu_mode` selects 0, 1 or 2 and synchronizes the EAS energy-aware state.
 
 ## Capacity margin
 
-Both `/proc/sys/kernel/sched_capacity_margin` and `/proc/sys/kernel/cpu_capacity_margin_value` address the same live `capacity_margin` variable. The EAS `fits_capacity()` test reads it using `READ_ONCE()`. The governor-independent HMP capacity admission/down-migration checks also read the same live value. Default is 1280, valid range is 0–4096, with a 1024 capacity scale.
+Only `/proc/sys/kernel/sched_capacity_margin` is exposed. It writes directly to Fleux's live `capacity_margin` backing variable, read dynamically by EAS `fits_capacity()` and the governor-independent HMP capacity checks. Default 1280, range 0–4096, scale 1024.
+
+## Vcore boundary
+
+Vcore controls are kept separate from `sched_cpu_mode`. This patch set does not add a `sched_vcore_enable` scheduler implementation or use Vcore state to select HMP/EAS migration. Existing Vcore behavior must not be changed by the scheduler-mode patch.
 
 ## Validation
 
-CI verifies that the migration-mode sysctl/global are absent, the custom 16 ms EAS-mode HMP timer is removed, Fleux's native `load_balance()` and `next_balance` path remain present, and both capacity sysctl names share the live backing variable. A successful build/audit is not a substitute for on-device validation of migration behavior and frame-time stability.
+CI audits mode gates, serialized transitions, HMP's two-cluster map, use of existing `SD_LOAD_BALANCE` domains without changing their flags, native Fleux load-balancing cadence, removal of `sched_migration_mode`, and the single live capacity-margin sysctl. CI compilation is not a substitute for on-device validation of load balance, migration, frame times and mode switching.
