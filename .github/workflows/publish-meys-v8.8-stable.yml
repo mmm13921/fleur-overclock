@@ -1,0 +1,74 @@
+name: Publish MEYS V8.8 Stable
+run-name: Publish MEYS V8.8 Stable
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-meys-v8.8-stable
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out release metadata
+        uses: actions/checkout@v4
+      - name: Download the boot-confirmed V8.8 build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: '48488650303'
+        run: |
+          set -Eeuo pipefail
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "MEYS V8.8" --dir "$RUNNER_TEMP/v88-artifact"
+          FULL_ZIP="$(find "$RUNNER_TEMP/v88-artifact" -type f -name 'MEYS V8.8-AnyKernel3.zip' -print -quit)"
+          test -n "$FULL_ZIP"
+          unzip -t "$FULL_ZIP"
+          mkdir -p "$RUNNER_TEMP/v88-full" "$RUNNER_TEMP/v88-release"
+          unzip -q "$FULL_ZIP" -d "$RUNNER_TEMP/v88-full"
+          SRC="$RUNNER_TEMP/v88-full"
+          DST="$RUNNER_TEMP/v88-release"
+          for item in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            test -e "$SRC/$item"
+            cp -a "$SRC/$item" "$DST/"
+          done
+          (
+            cd "$DST"
+            zip -r9 "$GITHUB_WORKSPACE/MEYS.V8.8-AnyKernel3.zip" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -t "$GITHUB_WORKSPACE/MEYS.V8.8-AnyKernel3.zip"
+          sha256sum "$GITHUB_WORKSPACE/MEYS.V8.8-AnyKernel3.zip" | tee "$GITHUB_WORKSPACE/MEYS.V8.8-AnyKernel3.zip.sha256"
+          ls -lh "$GITHUB_WORKSPACE/MEYS.V8.8-AnyKernel3.zip"
+      - name: Publish stable public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          TAG="meys-v8.8-stable"
+          SOURCE_SHA="a635e9e80031f13d1d9b066ec8d4396bf71cc2ff"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists; refusing to move it." >&2
+            exit 1
+          fi
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          changelog (relative to MEYS V8.7):
+          - Fleux-native EAS placement and load balancing enabled by default.
+          - EAS placement separated from HMP active-migration policy.
+          - Added runtime sched_migration_mode control.
+          - Fixed HMP task-specific migration, target-CPU checks and fallback handling.
+          - Connected sched_capacity_margin to live EAS and HMP migration decisions; it is no longer a cosmetic parameter.
+          - Preserved the boot-verified V8.7 compiler and optimization stages (instruction scheduling, register allocation, branch/cache/codegen, loop optimization, DCE and NEON).
+          - Included SEA modem noirq PM-hook integration.
+
+          notes:
+          - Boot: user-confirmed on device.
+          - Modem signal stability during extended screen-off periods is not confirmed; this release does not claim that the antenna-drop issue is fixed.
+
+          build: workflow run 48488650303
+          source commit: a635e9e80031f13d1d9b066ec8d4396bf71cc2ff
+          EOF
+          gh release create "$TAG" "$GITHUB_WORKSPACE/MEYS.V8.8-AnyKernel3.zip" "$GITHUB_WORKSPACE/MEYS.V8.8-AnyKernel3.zip.sha256" --repo "$GITHUB_REPOSITORY" --title "MEYS V8.8" --target "$SOURCE_SHA" --latest --notes-file "$RUNNER_TEMP/release-notes.md"
