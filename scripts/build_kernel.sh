@@ -213,6 +213,12 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 "$WORKSPACE/scripts/apply_capacity_margin_governor_independent.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-governor-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-governor-audit.txt"
 fi
+if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable MTK_SCHED_EXTENSION
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable MTK_SCHED_CPU_PREFER
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_SCHEDUTIL
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_DEFAULT_GOV_SCHEDUTIL
+fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.0" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_sugov_ext.py"
   python3 "$WORKSPACE/scripts/apply_sugov_ext.py" "$SRC_DIR" "$ARTIFACT_DIR/sugov-ext-patch-audit.txt"
@@ -296,6 +302,16 @@ if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_FEATURE_LABE
   grep -qx "CONFIG_TOUCHSCREEN_COMMON=y" "$OUT_DIR/.config" || { echo "LCT common touch features did not survive olddefconfig." >&2; exit 1; }
 fi
 grep -qx "CONFIG_SCHED_DEBUG=y" "$OUT_DIR/.config" || { echo "CONFIG_SCHED_DEBUG is unavailable; scheduler sysctl bounds cannot be patched safely." >&2; exit 1; }
+if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
+  grep -qx "CONFIG_MACH_MT6781=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_ENERGY_MODEL=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_MTK_SCHED_EXTENSION=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_MTK_SCHED_CPU_PREFER=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config"
+  ! grep -qx "CONFIG_SCHED_HMP=y" "$OUT_DIR/.config"
+  ! grep -qx "CONFIG_SCHED_WALT=y" "$OUT_DIR/.config"
+fi
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   grep -qx "CONFIG_SCHED_WALT=y" "$OUT_DIR/.config" || { echo "Native Fleur WALT demand accounting is required by HMP and did not survive olddefconfig." >&2; exit 1; }
   grep -qx "CONFIG_MTK_SCHED_EXTENSION=y" "$OUT_DIR/.config" || { echo "MTK_SCHED_EXTENSION is required for native CPU isolation masks." >&2; exit 1; }
