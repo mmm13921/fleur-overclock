@@ -37,6 +37,18 @@ if not topology_path.is_file() or not sysctl_path.is_file():
 
 topology = topology_path.read_text()
 sysctl = sysctl_path.read_text()
+fair_path = root / "kernel/sched/fair.c"
+hmp_path = root / "kernel/sched/hmp.c"
+if not fair_path.is_file() or not hmp_path.is_file():
+    raise SystemExit("EAS/HMP capacity source missing")
+fair = fair_path.read_text()
+hmp = hmp_path.read_text()
+if "READ_ONCE(capacity_margin)" not in fair:
+    raise SystemExit("EAS/MTK fit checks are not bound to the live capacity margin")
+if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp:
+    raise SystemExit("HMP big-cluster admission is not bound to the live capacity margin")
+if "se_load(se) * READ_ONCE(capacity_margin)" not in hmp:
+    raise SystemExit("HMP little-cluster affordability is not bound to the live capacity margin")
 
 if "DEFINE_MUTEX(sched_energy_mutex);" not in topology:
     raise SystemExit("scheduler energy mutex missing; cannot serialize margin refresh")
@@ -172,5 +184,7 @@ audit.write_text("\n".join([
     "governor_policy=unchanged; no EAS gate or CPUFreq governor behavior modified",
     "frequency_mapping=unchanged",
     "purpose=refresh cached root-domain overutilized state after runtime margin changes",
+    "eas_live_read=READ_ONCE(capacity_margin)",
+    "hmp_big_and_little_live_read=PASS",
 ]) + "\n")
 print(audit.read_text(), end="")
