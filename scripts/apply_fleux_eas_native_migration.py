@@ -119,7 +119,7 @@ if "extern bool sysctl_sched_cpu_mode_transition;" not in hmp_h_path.read_text()
 
 replace_function(
     "kernel/sched/topology.c",
-    r"int\s+sched_energy_aware_handler\s*\\(",
+    r"int\s+sched_energy_aware_handler\s*\(",
     """int sched_energy_aware_handler(struct ctl_table *table, int write,
 		void *buffer, size_t *lenp, loff_t *ppos)
 {
@@ -160,7 +160,7 @@ replace_function(
 
 replace_function(
     "kernel/sched/topology.c",
-    r"int\s+sched_cpu_mode_handler\s*\\(",
+    r"int\s+sched_cpu_mode_handler\s*\(",
     """int sched_cpu_mode_handler(struct ctl_table *table, int write,
 		void *buffer, size_t *lenp, loff_t *ppos)
 {
