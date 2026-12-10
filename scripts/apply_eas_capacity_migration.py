@@ -74,7 +74,7 @@ macro = re.compile(
     r"(?P<tail>[ \t]*<[ \t]*\(max\)[ \t]*\*[ \t]*1024[ \t]*\)[ \t]*)$"
 )
 fair, macro_count = macro.subn(
-    lambda m: m.group("indent") + "((cap) * READ_ONCE(capacity_margin)" + m.group("tail"),
+    lambda m: m.group("indent") + "READ_ONCE(capacity_margin)" + m.group("tail"),
     fair,
 )
 if macro_count != 1:
@@ -93,13 +93,6 @@ fair = "\n".join(lines) + "\n"
 
 # Cache-hot suppression must not prevent a genuine misfit task from moving
 # upward to a CPU with greater architectural capacity.
-hot = re.compile(
-    r"(?m)^(\tif \(sysctl_sched_migration_cost == -1\)\n"
-    r"\t\treturn 1;\n"
-    r"\tif \(sysctl_sched_migration_cost == 0\)\n"
-    r"\t\treturn 0;\n"
-    r"\n\t delta = )"
-)
 # Do the exact, simpler replacement of the three live migration-cost reads.
 old_cost = (
     "\tif (sysctl_sched_migration_cost == -1)\n"
