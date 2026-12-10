@@ -59,8 +59,7 @@ for path in (root / "kernel/sched").rglob("*.c"):
         path.write_text(updated)
         schedutil_hits += count
 
-# Register an unsigned, bounded sysctl. 4096 avoids overflow in the 32-bit
-# utilization products while leaving ample tuning headroom above stock 1280.
+# Register the original parameter name only, backed by the live EAS variable.
 sysctl_path = root / "kernel/sysctl.c"
 sysctl = sysctl_path.read_text()
 if 'extern unsigned int capacity_margin;' not in sysctl:
@@ -76,6 +75,8 @@ if 'extern unsigned int capacity_margin;' not in sysctl:
 
 if re.search(r'\.procname\s*=\s*"sched_capacity_margin"', sysctl):
     raise SystemExit("sched_capacity_margin sysctl already exists")
+if re.search(r'\.procname\s*=\s*"cpu_capacity_margin_value"', sysctl):
+    raise SystemExit("unexpected renamed capacity sysctl already exists")
 
 mode_match = re.search(r'\.procname\s*=\s*"sched_cpu_mode"', sysctl)
 if not mode_match:
@@ -108,25 +109,13 @@ capacity_entry = """
 \t\t.extra2\t\t= &sched_capacity_margin_max,
 \t},
 """
-
-capacity_alias_entry = """
-\t{
-\t\t.procname\t= "cpu_capacity_margin_value",
-\t\t.data\t\t= &capacity_margin,
-\t\t.maxlen\t\t= sizeof(unsigned int),
-\t\t.mode\t\t= 0644,
-\t\t.proc_handler\t= proc_douintvec_minmax,
-\t\t.extra1\t\t= &sched_capacity_margin_min,
-\t\t.extra2\t\t= &sched_capacity_margin_max,
-\t},
-"""
 comma_pos = entry_end
 while comma_pos < len(sysctl) and sysctl[comma_pos].isspace():
     comma_pos += 1
 if comma_pos >= len(sysctl) or sysctl[comma_pos] != ",":
     raise SystemExit("sched_cpu_mode entry has no trailing comma")
 insert_at = comma_pos + 1
-sysctl = sysctl[:insert_at] + capacity_entry + capacity_alias_entry + sysctl[insert_at:]
+sysctl = sysctl[:insert_at] + capacity_entry + sysctl[insert_at:]
 sysctl_path.write_text(sysctl)
 
 # HMP's native migration guard is intentionally independent.
@@ -135,15 +124,16 @@ hmp = hmp_path.read_text()
 if not re.search(r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$", hmp):
     raise SystemExit("native HMP capacity guard changed; expected independent HMP_CAPACITY_MARGIN=1280")
 
-# Structural readback checks.
+# Structural readback checks: the sole public name is live and writable.
 if "READ_ONCE(capacity_margin)" not in fair_path.read_text():
     raise SystemExit("runtime fits_capacity readback audit failed")
 final_sysctl = sysctl_path.read_text()
-for name in ("sched_capacity_margin", "cpu_capacity_margin_value"):
-    if not re.search(rf'\.procname\s*=\s*"{name}"', final_sysctl):
-        raise SystemExit(f"{name} sysctl registration audit failed")
-    if not re.search(rf'(?s)\.procname\s*=\s*"{name}".*?\.data\s*=\s*&capacity_margin', final_sysctl):
-        raise SystemExit(f"{name} is not wired to the live capacity_margin variable")
+if not re.search(r'\.procname\s*=\s*"sched_capacity_margin"', final_sysctl):
+    raise SystemExit("sched_capacity_margin sysctl registration audit failed")
+if not re.search(r'(?s)\.procname\s*=\s*"sched_capacity_margin".*?\.data\s*=\s*&capacity_margin', final_sysctl):
+    raise SystemExit("sched_capacity_margin is not wired to the live capacity_margin variable")
+if re.search(r'\.procname\s*=\s*"cpu_capacity_margin_value"', final_sysctl):
+    raise SystemExit("unexpected cpu_capacity_margin_value alias was registered")
 if ".proc_handler\t= proc_douintvec_minmax" not in final_sysctl:
     raise SystemExit("sysctl unsigned handler audit failed")
 if ".extra2\t\t= &sched_capacity_margin_max" not in final_sysctl:
@@ -153,8 +143,6 @@ audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text("\n".join([
     "result=PASS",
     "sysctl=/proc/sys/kernel/sched_capacity_margin",
-    "sysctl_alias=/proc/sys/kernel/cpu_capacity_margin_value",
-    "shared_backing_variable=capacity_margin",
     "backing_variable=capacity_margin",
     "boot_default=1280",
     "range=0..4096",
@@ -163,6 +151,6 @@ audit.write_text("\n".join([
     "runtime_read=READ_ONCE",
     f"schedutil_capacity_frequency_reads={schedutil_hits}",
     "hmp_guard=stock_precondition=1280; unified by governor-independent capacity pass",
-    "semantics=both sysctl names write the same live EAS fits_capacity backing variable; governor-independent HMP capacity checks also read it",
+    "semantics=the original sched_capacity_margin sysctl writes the live EAS fits_capacity backing variable; governor-independent HMP capacity checks also read it",
 ]) + "\n")
 print(audit.read_text(), end="")
