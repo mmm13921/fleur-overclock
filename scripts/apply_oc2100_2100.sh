@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-SRC_DIR="${1:?Usage: apply_oc2_2100.sh <kernel-source-directory>}"
+SRC_DIR="${1:?Usage: apply_oc2100_2100.sh <kernel-source-directory>}"
 python3 - "$SRC_DIR" "${2:-}" <<'PY'
 from pathlib import Path
 import re, subprocess, sys
@@ -94,9 +94,9 @@ def doe(x):
 d=editblock(d,"dvfsp: dvfsp@0011bc00","DVFSP node",doe)
 o=rd(OPP)
 o=macro(o,"CPU_DVFS_FREQ0_L_6781T","2050000","2100000","active big CPU frequency")
-o=macro(o,"CPU_DVFS_VOLT0_VPROC2100_6781T","111875","112500","active big CPU VPROC")
+o=macro(o,"CPU_DVFS_VOLT0_VPROC2_6781T","111875","112500","active big CPU VPROC")
 o=macro(o,"CPU_DVFS_FREQ0_L_6781","2002000","2100000","fallback big CPU frequency")
-o=macro(o,"CPU_DVFS_VOLT0_VPROC2100_6781","110000","112500","fallback big CPU VPROC")
+o=macro(o,"CPU_DVFS_VOLT0_VPROC2_6781","110000","112500","fallback big CPU VPROC")
 v=rd(PVT)
 v=pvtrow(v,"OPP_6781T_Tbl",(2050,99,1,1),(2100,100,1,1))
 v=pvtrow(v,"OPP_6781_Tbl",(2002,96,1,1),(2100,100,1,1))
@@ -118,7 +118,7 @@ for t in ("if (d->change_flag)","d->doe_flag |= BIT(i);","update_pvt_tbl_by_doe(
 for t in ("CONFIG_MTK_TINYSYS_SSPM_SUPPORT=y","CONFIG_MTK_TINYSYS_SSPM_V2=y","CONFIG_THERMAL=y","CONFIG_CPU_THERMAL=y"):
     if t not in cf:raise SystemExit(f"OC2100: config missing: {t}")
 if "volt = MIN(volt, MAX_VPROC_VOLT);" not in mc:raise SystemExit("OC2100: AP VPROC clamp missing")
-for t in ("CPU_DVFS_FREQ0_L_6781T 2100000","CPU_DVFS_VOLT0_VPROC2100_6781T 112500","CPU_DVFS_FREQ0_L_6781 2100000","CPU_DVFS_VOLT0_VPROC2100_6781 112500"):
+for t in ("CPU_DVFS_FREQ0_L_6781T 2100000","CPU_DVFS_VOLT0_VPROC2_6781T 112500","CPU_DVFS_FREQ0_L_6781 2100000","CPU_DVFS_VOLT0_VPROC2_6781 112500"):
     if t not in o:raise SystemExit(f"OC2100: Linux OPP macro check failed: {t}")
 if v.count("{ 2100, 100, 1, 1 },")<2:raise SystemExit("OC2100: both SSPM PVT tables not set to 2100/100")
 if not re.search(r"(?m)^[ \t]*#define[ \t]+MAX_VPROC_VOLT[ \t]+112500\b",h):raise SystemExit("OC2100: VPROC ceiling mismatch")
