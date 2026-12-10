@@ -58,13 +58,17 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     EXPECTED_SOURCE_COMMIT="6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9"
     LOCALVERSION="-Meys-Build62-WALT-Full"
     ;;
+  "v12:meys-v12-eas-only-mt6781")
+    EXPECTED_SOURCE_COMMIT="6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9"
+    LOCALVERSION="-Meys-EAS-Only"
+    ;;
   *)
     echo "Unsupported source/profile pair: $SOURCE_REF / $BUILD_PROFILE" >&2
     exit 2
     ;;
 esac
-if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ) && -n "$BUILD_LABEL" ]]; then
-  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-VSMT" || "$BUILD_LABEL" == "MEYS-V7.8" || "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" || "$BUILD_LABEL" == "MEYS-V8.3" || "$BUILD_LABEL" == "MEYS-V8.4" || "$BUILD_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_LABEL" == "MEYS-V8.6-CPU-CORE" || "$BUILD_LABEL" == "MEYS-V8.5" || "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS-V7.9" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
+if [[ ( "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" || "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ) && -n "$BUILD_LABEL" ]]; then
+  [[ "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-XIAOMI-TOUCH-FULL414" || "$BUILD_LABEL" == "MEYS-V7.7-VSMT" || "$BUILD_LABEL" == "MEYS-V7.8" || "$BUILD_LABEL" == "MEYS-V8.0" || "$BUILD_LABEL" == "MEYS-V8.1" || "$BUILD_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" || "$BUILD_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_LABEL" == "MEYS-V8.2" || "$BUILD_LABEL" == "MEYS-V8.3" || "$BUILD_LABEL" == "MEYS-V8.4" || "$BUILD_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_LABEL" == "MEYS-V8.6-CPU-CORE" || "$BUILD_LABEL" == "MEYS-V8.5" || "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" || "$BUILD_LABEL" == "MEYS-V7.9" || "$BUILD_LABEL" == "MEYS-V7.6" || "$BUILD_LABEL" == "MEYS-V7-IDLE" || "$BUILD_LABEL" == "MEYS-V6" || "$BUILD_LABEL" == "MEYS-V7" || "$BUILD_LABEL" == "MEYS-V7.2" || "$BUILD_LABEL" == "MEYS-V7.3" || "$BUILD_LABEL" == "MEYS-V7.3-FS-APPDATA" || "$BUILD_LABEL" == "MEYS-V7.2-MDM-TEST" || "$BUILD_LABEL" == "MEYS-V7-EAS" || "$BUILD_LABEL" == "MEYS-V7-EAS-MDM" || "$BUILD_LABEL" == "MEYS-V7-EAS-EEVDF-618" || "$BUILD_LABEL" =~ ^(CAPACITY-FREQ-CONSERVATIVE-UNLIMITED-SAMPLING-BUILD|LIMIT-)[0-9]+$ ]] || { echo "Invalid capacity/conservative build label: $BUILD_LABEL" >&2; exit 2; }
   LOCALVERSION="-$BUILD_LABEL"
 fi
 if [[ -z "$TOOLCHAIN_DIR" || ! -x "$TOOLCHAIN_DIR/bin/clang" ]]; then
@@ -91,17 +95,17 @@ test -f "$WLAN_DOMAIN_SOURCE" || { echo "Expected rlm_domain.c source missing." 
 grep -qF '#pragma clang diagnostic ignored "-Wconstant-conversion"' "$WLAN_DOMAIN_SOURCE" || sed -i '1i#pragma clang diagnostic ignored "-Wconstant-conversion"' "$WLAN_DOMAIN_SOURCE"
 git -C "$SRC_DIR" submodule sync --recursive
 git -C "$SRC_DIR" submodule update --init --depth=1 --recursive
-if [[ "$BUILD_LABEL" == "MEYS-V8.6-CPU-CORE" || "$BUILD_LABEL" == "MEYS-V8.5" || "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.6-CPU-CORE" || "$BUILD_LABEL" == "MEYS-V8.5" || "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_cpu_core_optimization.py"
   python3 "$WORKSPACE/scripts/apply_cpu_core_optimization.py" "$SRC_DIR" "$ARTIFACT_DIR/cpu-core-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/cpu-core-optimization-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS-V8.5" || "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS-V8.5" || "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_memory_optimization.py"
   python3 "$WORKSPACE/scripts/apply_memory_optimization.py" "$SRC_DIR" "$ARTIFACT_DIR/memory-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/memory-optimization-audit.txt"
 BUILD_FEATURE_LABEL="$BUILD_LABEL"
-if [[ "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   BUILD_FEATURE_LABEL="MEYS-V8.6-CPU-CORE"
 fi
 fi
@@ -350,35 +354,35 @@ elif [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-CPU-STACK-TEST" ]]; then
 else
   CPU_KCFLAGS="-O3 -mtune=cortex-a55 -fno-vectorize -fno-slp-vectorize"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -enable-misched -mllvm -misched-regpressure=true -mllvm -misched-cluster=true"
   bash "$WORKSPACE/scripts/instruction_scheduling_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/instruction-scheduling-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/instruction-scheduling-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -regalloc=greedy -mllvm -split-spill-mode=speed"
   bash "$WORKSPACE/scripts/register_allocation_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/register-allocation-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/register-allocation-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   # Enable AArch64 conditional-compare and early if-conversion passes explicitly.
   # These are compiler code-generation controls; kernel runtime policy is untouched.
   CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -aarch64-enable-ccmp=true -mllvm -aarch64-enable-early-ifcvt=true -mllvm -aarch64-enable-condopt=true -mllvm -aarch64-enable-cond-br-tune=true"
   bash "$WORKSPACE/scripts/branch_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/branch-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/branch-optimization-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   # Validate LLVM LoopInterchange through the supported opt pass interface; Clang uses its native -O3 pipeline.
   bash "$WORKSPACE/scripts/cache_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/cache-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/cache-optimization-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   # Run explicit LLVM loop transforms on an isolated AArch64 probe; retain the
   # boot-verified kernel -O3 pipeline and keep vectorization disabled.
   bash "$WORKSPACE/scripts/loop_optimization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/loop-optimization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/loop-optimization-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   # Verify Clang -O3 local DCE and ThinLTO cross-translation-unit GlobalDCE
   # on an isolated AArch64 probe; do not add section-GC flags to kernel objects.
   bash "$WORKSPACE/scripts/dead_code_elimination_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/dead-code-elimination-audit.txt"
@@ -390,7 +394,7 @@ if [[ "${MEYS_NEON_EXPERIMENT:-0}" == "1" ]]; then
   bash "$WORKSPACE/scripts/neon_vectorization_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/neon-vectorization-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/neon-vectorization-audit.txt"
 fi
-if [[ "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   # Enable AArch64 GlobalISel's post-legalizer load/store optimization pass.
   CPU_KCFLAGS="$CPU_KCFLAGS -mllvm -aarch64-enable-gisel-ldst-postlegal=true"
   bash "$WORKSPACE/scripts/compiler_codegen_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/compiler-codegen-audit.txt"
