@@ -658,7 +658,7 @@ replace_once(
     "\tp->se.rel_deadline\t\t= 0;\n"
     "\tp->se.custom_slice\t\t= 0;\n"
     "\tp->se.sched_delayed\t\t= 0;\n"
-    "\tp->se.slice\t\t\t= sysctl_sched_base_slice;",
+    "\tp->se.slice\t\t\t= READ_ONCE(sysctl_sched_base_slice);",
     "EEVDF task initialization",
 )
 
