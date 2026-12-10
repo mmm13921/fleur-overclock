@@ -1,0 +1,157 @@
+name: MEYS V8.9 OC2100
+# Build MEYS V8.9 OC2100 from the boot-confirmed V8.8 baseline with runtime capacity-margin refresh.
+# Capacity-margin sysctl writes rebuild scheduler domains to refresh cached overutilization.
+# Build identifier is intentionally fixed at MEYS V8.9 OC2100.
+run-name: MEYS V8.9 OC2100
+
+on:
+  push:
+    branches:
+      - test/meys-v8.9-capacity-margin-refresh
+    paths:
+      - 'scripts/build_kernel.sh'
+      - 'scripts/apply_modem_sea_noirq.py'
+      - 'scripts/anykernel_meys_v8.5.sh'
+      - 'scripts/apply_cpu_core_optimization.py'
+      - 'scripts/apply_memory_optimization.py'
+      - 'scripts/apply_hmp_mt6781.py'
+      - 'scripts/apply_fleux_eas_native_migration.py'
+      - 'scripts/apply_capacity_margin_sysctl.py'
+      - 'scripts/apply_capacity_margin_governor_independent.py'
+      - 'scripts/apply_capacity_margin_refresh.py'
+      - 'scripts/apply_oc2100_2100.sh'
+      - 'scripts/apply_vsmt_lanes.py'
+      - 'scripts/apply_scheduler_modes.py'
+      - 'docs/scheduler-modes-port.md'
+      - 'docs/vsmt-domain2-load-balance.md'
+      - 'scripts/build_kernel.sh'
+      - 'scripts/apply_hmp_mt6781.py'
+      - 'scripts/instruction_scheduling_audit.sh'
+      - 'scripts/register_allocation_audit.sh'
+      - 'scripts/branch_optimization_audit.sh'
+      - 'scripts/cache_optimization_audit.sh'
+      - 'scripts/compiler_codegen_audit.sh'
+      - 'scripts/loop_optimization_audit.sh'
+      - 'scripts/dead_code_elimination_audit.sh'
+      - 'scripts/neon_vectorization_audit.sh'
+      - 'scripts/compiler_stack_audit.sh'
+      - 'scripts/propeller_metadata_audit.sh'
+      - 'scripts/machine_outliner_audit.sh'
+      - '.github/workflows/build-meys-v8.9-capacity-margin-refresh.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: meys-v8.9-capacity-margin-refresh-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tune: generic
+            label: MEYS V8.9
+            artifact: MEYS V8.9 OC2100
+    env:
+      MEYS_CPU_OC2100: "1"
+      SOURCE_REF: v12
+      BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
+      BUILD_LABEL: ${{ matrix.label }}
+      MEYS_CPU_TUNE: ${{ matrix.tune }}
+      MEYS_NEON_EXPERIMENT: "1"
+    steps:
+      - name: Checkout EAS migration experiment
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 python3-pip dwarves zip unzip
+
+      - name: Install LLVM/Clang 24
+        run: |
+          set -Eeuo pipefail
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          chmod +x "$RUNNER_TEMP/llvm.sh"
+          sudo "$RUNNER_TEMP/llvm.sh" 24
+          sudo apt-get install -y --no-install-recommends clang-24 lld-24 llvm-24 llvm-24-tools
+          TOOLCHAIN_DIR=/usr/lib/llvm-24
+          test -x "$TOOLCHAIN_DIR/bin/clang"
+          test -x "$TOOLCHAIN_DIR/bin/ld.lld"
+          "$TOOLCHAIN_DIR/bin/clang" --version | head -n 1 | grep -F "24.0.0"
+          echo "$TOOLCHAIN_DIR/bin" >> "$GITHUB_PATH"
+          echo "TOOLCHAIN_DIR=$TOOLCHAIN_DIR" >> "$GITHUB_ENV"
+          echo "EXPECTED_CLANG_VERSION=24.0.0" >> "$GITHUB_ENV"
+
+      - name: Validate build scripts
+        run: |
+          set -Eeuo pipefail
+          bash -n scripts/build_kernel.sh scripts/branch_optimization_audit.sh scripts/cache_optimization_audit.sh scripts/compiler_codegen_audit.sh scripts/loop_optimization_audit.sh scripts/dead_code_elimination_audit.sh scripts/neon_vectorization_audit.sh scripts/propeller_metadata_audit.sh scripts/machine_outliner_audit.sh scripts/compiler_stack_audit.sh scripts/instruction_scheduling_audit.sh scripts/register_allocation_audit.sh
+          printf 'int x;\n' | clang-24 -target aarch64-linux-gnu -mtune=generic -x c -fsyntax-only -
+          python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py
+          python3 -m py_compile scripts/apply_cpu_core_optimization.py scripts/apply_memory_optimization.py scripts/apply_hmp_mt6781.py scripts/apply_fleux_eas_native_migration.py scripts/apply_capacity_margin_refresh.py
+
+      - name: Build ${{ matrix.label }}
+        run: bash scripts/build_kernel.sh "$SOURCE_REF" "$BUILD_PROFILE" "$BUILD_LABEL"
+
+      - name: Package AnyKernel3 test ZIP
+        env:
+          AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+        run: |
+          set -Eeuo pipefail
+          AK_DIR="$RUNNER_TEMP/AnyKernel3"
+          mkdir -p "$AK_DIR"
+          git -C "$AK_DIR" init
+          git -C "$AK_DIR" remote add origin https://github.com/osm0sis/AnyKernel3.git
+          git -C "$AK_DIR" fetch --depth=1 origin "$AK3_COMMIT"
+          git -C "$AK_DIR" checkout --detach FETCH_HEAD
+          rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
+          cp scripts/anykernel_meys_v8.5.sh "$AK_DIR/anykernel.sh"
+          cp scripts/walt_runtime_check.sh scripts/modem_runtime_check.sh "$AK_DIR/"
+          cp README.md docs/android-ebpf.md docs/scheduler-modes-port.md docs/vsmt-domain2-load-balance.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
+          cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
+          cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
+          cp artifacts/cpu-oc-2100-audit.txt artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/native-eas-migration-audit.txt artifacts/capacity-margin-refresh-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/vsmt-audit.txt artifacts/bpf-android-audit.txt "$AK_DIR/"
+          for required_audit in \
+            sugov-ext-patch-audit.txt \
+            sugov-ext-audit.txt \
+            propeller-metadata-audit.txt \
+            machine-outliner-audit.txt \
+            cpu-codegen-audit.txt \
+            cpu-core-optimization-audit.txt \
+            memory-optimization-audit.txt \
+            instruction-scheduling-audit.txt \
+            register-allocation-audit.txt \
+            branch-optimization-audit.txt \
+            cache-optimization-audit.txt \
+            compiler-codegen-audit.txt \
+            loop-optimization-audit.txt \
+            dead-code-elimination-audit.txt \
+            neon-vectorization-audit.txt; do
+            test -s "artifacts/$required_audit" || { echo "Required V8.9 baseline audit missing: $required_audit" >&2; exit 1; }
+            cp "artifacts/$required_audit" "$AK_DIR/"
+          done
+          ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"
+          (
+            cd "$AK_DIR"
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md scheduler-modes-port.md vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt native-eas-migration-audit.txt capacity-margin-refresh-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt bpf-android-audit.txt propeller-metadata-audit.txt machine-outliner-audit.txt cpu-codegen-audit.txt cpu-core-optimization-audit.txt memory-optimization-audit.txt instruction-scheduling-audit.txt register-allocation-audit.txt branch-optimization-audit.txt cache-optimization-audit.txt compiler-codegen-audit.txt loop-optimization-audit.txt dead-code-elimination-audit.txt neon-vectorization-audit.txt
+          )
+          unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
+          sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
+
+      - name: Upload MEYS V8.9 OC2100 AnyKernel3 ZIP and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
