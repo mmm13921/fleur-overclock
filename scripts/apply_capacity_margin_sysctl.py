@@ -108,13 +108,25 @@ capacity_entry = """
 \t\t.extra2\t\t= &sched_capacity_margin_max,
 \t},
 """
+
+capacity_alias_entry = """
+\t{
+\t\t.procname\t= "cpu_capacity_margin_value",
+\t\t.data\t\t= &capacity_margin,
+\t\t.maxlen\t\t= sizeof(unsigned int),
+\t\t.mode\t\t= 0644,
+\t\t.proc_handler\t= proc_douintvec_minmax,
+\t\t.extra1\t\t= &sched_capacity_margin_min,
+\t\t.extra2\t\t= &sched_capacity_margin_max,
+\t},
+"""
 comma_pos = entry_end
 while comma_pos < len(sysctl) and sysctl[comma_pos].isspace():
     comma_pos += 1
 if comma_pos >= len(sysctl) or sysctl[comma_pos] != ",":
     raise SystemExit("sched_cpu_mode entry has no trailing comma")
 insert_at = comma_pos + 1
-sysctl = sysctl[:insert_at] + capacity_entry + sysctl[insert_at:]
+sysctl = sysctl[:insert_at] + capacity_entry + capacity_alias_entry + sysctl[insert_at:]
 sysctl_path.write_text(sysctl)
 
 # HMP's native migration guard is intentionally independent.
@@ -140,6 +152,8 @@ audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text("\n".join([
     "result=PASS",
     "sysctl=/proc/sys/kernel/sched_capacity_margin",
+    "sysctl_alias=/proc/sys/kernel/cpu_capacity_margin_value",
+    "shared_backing_variable=capacity_margin",
     "backing_variable=capacity_margin",
     "boot_default=1280",
     "range=0..4096",
@@ -148,6 +162,6 @@ audit.write_text("\n".join([
     "runtime_read=READ_ONCE",
     f"schedutil_capacity_frequency_reads={schedutil_hits}",
     "hmp_guard=stock_precondition=1280; unified by governor-independent capacity pass",
-    "semantics=live EAS fits_capacity margin; the subsequent governor-independent pass binds native HMP migration guard to the same runtime value",
+    "semantics=both sysctl names write the same live EAS fits_capacity backing variable; governor-independent HMP capacity checks also read it",
 ]) + "\n")
 print(audit.read_text(), end="")
