@@ -165,42 +165,63 @@ hmp_h = replace_c_function(
     r"static inline bool\s+should_hmp\s*\(\s*int cpu\s*\)",
     """static inline bool should_hmp(int cpu)
 {
+	unsigned int mode;
+	struct rq *rq;
+
 	if (!sched_smp_initialized || !sched_feat(SCHED_HMP))
 		return false;
 #ifdef CONFIG_MACH_MT6781
-	/*
-	 * Mode 1 is strict EAS: never invoke the HMP fallback.
-	 * Mode 2 follows Fleur SEA Hybrid: keep EAS until the root
-	 * domain is overutilized, then permit HMP placement/migration.
-	 */
-	if (READ_ONCE(sysctl_sched_cpu_mode) == 2 &&
-	    READ_ONCE(sysctl_sched_energy_aware)) {
-		struct rq *rq = cpu_rq(cpu);
+	mode = READ_ONCE(sysctl_sched_cpu_mode);
+	/* Mode 0 is native HMP; Mode 1 keeps EAS wake/fork placement. */
+	if (mode == 0)
+		return true;
+	/* Hybrid may replace EAS placement only after root-domain overload. */
+	if (mode != 2 || !READ_ONCE(sysctl_sched_energy_aware) ||
+	    !READ_ONCE(sysctl_sched_migration_mode))
+		return false;
 
-		/*
-		 * sched_migration_mode=0 leaves placement to native EAS.
-		 * When enabled, HMP fallback is used only for an overutilized
-		 * root domain; native EAS remains active below that threshold.
-		 */
-		if (!READ_ONCE(sysctl_sched_migration_mode))
-			return false;
-		return rq->rd && READ_ONCE(rq->rd->overutilized);
-	}
-#endif
+	rq = cpu_rq(cpu);
+	return rq->rd && READ_ONCE(rq->rd->overutilized);
+#else
 	return true;
+#endif
+}
+
+/*
+ * Keep cluster migration independent from EAS wake/fork placement.
+ * Mode 1 runs the Fleur HMP capacity/threshold correction periodically,
+ * while EAS remains the sole task-placement policy. Hybrid migration is
+ * admitted only after root-domain overutilization.
+ */
+static inline bool should_hmp_migrate(int cpu)
+{
+	unsigned int mode;
+	struct rq *rq;
+
+	if (!sched_smp_initialized || !sched_feat(SCHED_HMP))
+		return false;
+#ifdef CONFIG_MACH_MT6781
+	mode = READ_ONCE(sysctl_sched_cpu_mode);
+	if (mode == 0 || mode == 1)
+		return true;
+	if (mode != 2 || !READ_ONCE(sysctl_sched_energy_aware) ||
+	    !READ_ONCE(sysctl_sched_migration_mode))
+		return false;
+
+	rq = cpu_rq(cpu);
+	return rq->rd && READ_ONCE(rq->rd->overutilized);
+#else
+	return true;
+#endif
 }""",
-    "HMP mode policy",
+    "HMP mode and migration policy",
 )
-expected_hybrid_gate = (
-    "if (READ_ONCE(sysctl_sched_cpu_mode) == 2 &&\n"
-    "\t    READ_ONCE(sysctl_sched_energy_aware)) {"
-)
-if (expected_hybrid_gate not in hmp_h or
-        "READ_ONCE(sysctl_sched_cpu_mode) == 1 ||" in hmp_h or
-        "READ_ONCE(rq->rd->overutilized)" not in hmp_h or
-        "READ_ONCE(sysctl_sched_energy_aware)" not in hmp_h or
-        "READ_ONCE(sysctl_sched_migration_mode)" not in hmp_h):
-    raise SystemExit("EAS/Hybrid migration-mode separation audit failed")
+if ("if (mode == 0)" not in hmp_h ||
+    "static inline bool should_hmp_migrate(int cpu)" not in hmp_h ||
+    "mode == 0 || mode == 1" not in hmp_h ||
+    "READ_ONCE(rq->rd->overutilized)" not in hmp_h ||
+    "READ_ONCE(sysctl_sched_migration_mode)" not in hmp_h):
+    raise SystemExit("EAS placement/HMP migration policy audit failed")
 (root / "kernel/sched/hmp.h").write_text(hmp_h)
 
 # Build 47: preserve Fleux V12 native EAS capacity margin default (1280).
