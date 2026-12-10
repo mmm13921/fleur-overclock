@@ -133,6 +133,33 @@ if fair.count(running_guard) != 1:
 fair = fair.replace(running_guard, misfit_bypass, 1)
 
 # Allow active balancing to push a sole task only for an upward misfit move.
+old_prefer = (
+    "#ifdef CONFIG_MTK_SCHED_CPU_PREFER\n"
+    "\t\t\tif (task_prefer_fit(busiest->curr, cpu_of(busiest))) {\n"
+    "\t\t\t\traw_spin_unlock_irqrestore(&busiest->lock,\n"
+    "\t\t\t\t\t\t\t    flags);\n"
+    "\t\t\t\tenv.flags |= LBF_ALL_PINNED;\n"
+    "\t\t\t\tgoto out_one_pinned;\n"
+    "\t\t\t}\n"
+    "#endif"
+)
+new_prefer = (
+    "#ifdef CONFIG_MTK_SCHED_CPU_PREFER\n"
+    "\t\t\tif (task_prefer_fit(busiest->curr, cpu_of(busiest)) &&\n"
+    "\t\t\t    !(READ_ONCE(sysctl_sched_energy_aware) &&\n"
+    "\t\t\t      !task_fits_capacity(busiest->curr, capacity_of(cpu_of(busiest))) &&\n"
+    "\t\t\t      capacity_of(this_cpu) > capacity_of(cpu_of(busiest)))) {\n"
+    "\t\t\t\traw_spin_unlock_irqrestore(&busiest->lock,\n"
+    "\t\t\t\t\t\t\t    flags);\n"
+    "\t\t\t\tenv.flags |= LBF_ALL_PINNED;\n"
+    "\t\t\t\tgoto out_one_pinned;\n"
+    "\t\t\t}\n"
+    "#endif"
+)
+if fair.count(old_prefer) != 1:
+    raise SystemExit("MTK task_prefer_fit active-balance guard missing or ambiguous")
+fair = fair.replace(old_prefer, new_prefer, 1)
+
 old_single = "\tif (busiest_rq->nr_running <= 1)\n\t\tgoto out_unlock;"
 new_single = (
     "\tif (busiest_rq->nr_running <= 1 &&\n"
@@ -215,6 +242,8 @@ for token in (
     "READ_ONCE(sysctl_sched_migration_cost)",
     "capacity_of(env->dst_cpu) > capacity_of(env->src_cpu)",
     "READ_ONCE(busiest_rq->misfit_task_load)",
+    "task_prefer_fit(busiest->curr, cpu_of(busiest)) &&",
+    "capacity_of(this_cpu) > capacity_of(cpu_of(busiest))",
 ):
     if token not in final_fair:
         raise SystemExit("EAS capacity/migration readback missing: " + token)
@@ -243,6 +272,7 @@ audit_text = "\n".join([
     "migration_cost=-1 maps to 0; UINT_MAX reserved; reads use READ_ONCE",
     "misfit_migration=cache-hot bypass only for a misfit task moving to a higher-capacity CPU while sched_energy_aware=1",
     "single_task_active_balance=allowed only for upward misfit migration while sched_energy_aware=1",
+    "mtk_cpu_prefer_guard=EAS misfit upward exception only; non-misfit task preference remains protected",
     "down_migration=existing single-task protection retained",
     "HMP=V8.8 baseline HMP patcher retained unchanged; EAS patcher does not edit HMP source",
     "WALT=V8.8 baseline WALT patcher retained unchanged; EAS patcher does not edit WALT source",
