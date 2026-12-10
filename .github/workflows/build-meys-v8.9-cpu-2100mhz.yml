@@ -22,6 +22,7 @@ on:
       - 'scripts/apply_capacity_margin_governor_independent.py'
       - 'scripts/apply_capacity_margin_refresh.py'
       - 'scripts/apply_oc2100_2100.sh'
+      - 'scripts/port_mods.py'
       - 'scripts/apply_vsmt_lanes.py'
       - 'scripts/apply_scheduler_modes.py'
       - 'docs/scheduler-modes-port.md'
