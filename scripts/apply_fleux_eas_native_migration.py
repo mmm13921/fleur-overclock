@@ -97,29 +97,29 @@ replace_function(
 # overlap the EAS static-key/domain rebuild when users switch CPU modes.
 topology_path = root / "kernel/sched/topology.c"
 topology = topology_path.read_text()
-mode_anchor = "unsigned int sysctl_sched_cpu_mode = 1;\\n"
+mode_anchor = "unsigned int sysctl_sched_cpu_mode = 1;\n"
 if "bool sysctl_sched_cpu_mode_transition;" not in topology:
     if topology.count(mode_anchor) != 1:
         raise SystemExit("CPU-mode transition state anchor missing or ambiguous")
     topology = topology.replace(
         mode_anchor,
-        mode_anchor + "bool sysctl_sched_cpu_mode_transition;\\n",
+        mode_anchor + "bool sysctl_sched_cpu_mode_transition;\n",
         1,
     )
     topology_path.write_text(topology)
 
 if "extern bool sysctl_sched_cpu_mode_transition;" not in hmp_h_path.read_text():
     hmp_h = hmp_h_path.read_text()
-    anchor = "extern unsigned int sysctl_sched_cpu_mode;\\n"
+    anchor = "extern unsigned int sysctl_sched_cpu_mode;\n"
     if hmp_h.count(anchor) != 1:
         raise SystemExit("CPU-mode transition extern anchor missing or ambiguous")
     hmp_h_path.write_text(hmp_h.replace(
-        anchor, anchor + "extern bool sysctl_sched_cpu_mode_transition;\\n", 1
+        anchor, anchor + "extern bool sysctl_sched_cpu_mode_transition;\n", 1
     ))
 
 replace_function(
     "kernel/sched/topology.c",
-    r"int\\s+sched_energy_aware_handler\\s*\\(",
+    r"int\s+sched_energy_aware_handler\s*\\(",
     """int sched_energy_aware_handler(struct ctl_table *table, int write,
 		void *buffer, size_t *lenp, loff_t *ppos)
 {
@@ -160,7 +160,7 @@ replace_function(
 
 replace_function(
     "kernel/sched/topology.c",
-    r"int\\s+sched_cpu_mode_handler\\s*\\(",
+    r"int\s+sched_cpu_mode_handler\s*\\(",
     """int sched_cpu_mode_handler(struct ctl_table *table, int write,
 		void *buffer, size_t *lenp, loff_t *ppos)
 {
@@ -299,7 +299,7 @@ if "hmp_arch_get_cluster_cpus(&cpu_mask, id);" not in hmp_c or "hmp_cpu_mask_set
     raise SystemExit("HMP cluster-domain initialization or CPU mapping is missing")
 if "for_each_domain(target_cpu, sd)" not in hmp_c or "(sd->flags & SD_LOAD_BALANCE)" not in hmp_c:
     raise SystemExit("HMP active migration is not using the existing scheduler-domain load-balance hierarchy")
-if re.search(r"sd->flags\\s*=", hmp_c):
+if re.search(r"sd->flags\s*=", hmp_c):
     raise SystemExit("HMP code unexpectedly mutates Linux sched_domain flags")
 if "hmp_idle_pull(this_cpu)" not in fair_path.read_text():
     raise SystemExit("HMP idle-pull hook missing")
