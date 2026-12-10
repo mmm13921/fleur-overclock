@@ -203,6 +203,9 @@ if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_fleux_eas_native_migration.py"
   python3 "$WORKSPACE/scripts/apply_fleux_eas_native_migration.py" "$SRC_DIR" "$ARTIFACT_DIR/native-eas-migration-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/native-eas-migration-audit.txt"
+  python3 -m py_compile "$WORKSPACE/scripts/apply_capacity_margin_refresh.py"
+  python3 "$WORKSPACE/scripts/apply_capacity_margin_refresh.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-refresh-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-refresh-audit.txt"
 fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.0" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-A55-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-CPU-COMPILER-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_sugov_ext.py"
