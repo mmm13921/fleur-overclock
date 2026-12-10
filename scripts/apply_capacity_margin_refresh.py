@@ -63,6 +63,9 @@ fit_start, fit_end = function_region(
 refresh_helper = r"""
 
 #ifdef CONFIG_SMP
+/* The helper is defined later in fair.c; declare it before the refresh hook. */
+static inline void update_overutilized_status(struct rq *rq);
+
 void sched_capacity_margin_refresh(void)
 {
     int cpu;
