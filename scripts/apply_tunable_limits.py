@@ -134,6 +134,7 @@ SCHED_PROTECTED = {
     "sched_rt_runtime_us",
     "sched_rr_timeslice_ms",
     "sched_base_slice",
+    "sched_capacity_margin",
     "sched_eevdf_place_lag",
     "sched_eevdf_place_deadline_initial",
     "sched_eevdf_place_rel_deadline",
@@ -289,26 +290,6 @@ for match in matches:
             raise SystemExit(f"{name}: expected VM bounds were not found")
         edits.append((start, end, new_entry))
         vm_changed.append(name)
-        continue
-
-    # EEVDF base slice is unsigned int; use the unsigned parser and sentinel.
-    if name == "sched_base_slice":
-        data = re.search(r'\.data\s*=\s*&([A-Za-z0-9_]+)', entry)
-        if not data or data.group(1) != "sysctl_sched_base_slice":
-            raise SystemExit("sched_base_slice: unexpected backing variable")
-        new_entry = re.sub(r'(?m)^\s*\.extra1\s*=.*\n', "", entry)
-        new_entry = re.sub(r'(?m)^\s*\.extra2\s*=.*\n', "", new_entry)
-        new_entry = re.sub(
-            r'(\.proc_handler\s*=\s*)[A-Za-z0-9_]+(\s*,)',
-            r'\1sched_proc_douintvec_minus_one\2', new_entry, count=1)
-        if new_entry == entry or "sched_proc_douintvec_minus_one" not in new_entry:
-            raise SystemExit("sched_base_slice: unsigned -1 handler conversion failed")
-        new_entry = new_entry.replace(
-            "\t\t.proc_handler\t= sched_proc_douintvec_minus_one,",
-            "\t\t.extra1\t\t= &sched_minimum_zero_uint,\n"
-            "\t\t.proc_handler\t= sched_proc_douintvec_minus_one,")
-        edits.append((start, end, new_entry))
-        changed.append(name)
         continue
 
     if name == "sched_migration_cost_ns":
