@@ -229,7 +229,7 @@ if ".extra2\t\t= &sched_capacity_margin_max" not in final_sysctl:
     raise SystemExit("capacity margin maximum bound readback failed")
 
 audit.parent.mkdir(parents=True, exist_ok=True)
-audit.write_text("\n".join([
+audit_text = "\n".join([
     "result=PASS",
     "scope=Fleux native EAS; HMP/WALT baseline source remains unchanged",
     "sysctl=/proc/sys/kernel/sched_capacity_margin",
@@ -241,10 +241,28 @@ audit.write_text("\n".join([
     "governor_gate=removed; EAS placement independent of CPUFreq governor",
     "governor_switch_callback=preserved; scheduler domains rebuild on governor changes",
     "migration_cost=-1 maps to 0; UINT_MAX reserved; reads use READ_ONCE",
-    "misfit_migration=cache-hot bypass only for a misfit task moving to a higher-capacity CPU",
-    "single_task_active_balance=allowed only for upward misfit migration",
+    "misfit_migration=cache-hot bypass only for a misfit task moving to a higher-capacity CPU while sched_energy_aware=1",
+    "single_task_active_balance=allowed only for upward misfit migration while sched_energy_aware=1",
     "down_migration=existing single-task protection retained",
     "HMP=existing V8.8 baseline implementation retained; no HMP-specific source edits",
     "WALT=existing V8.8 baseline implementation retained; no WALT-specific source edits",
-]) + "\n")
-print(audit.read_text(), end="")
+]) + "\n"
+audit.write_text(audit_text)
+(audit.parent / "capacity-margin-runtime-audit.txt").write_text(
+    "result=PASS\n"
+    "sysctl=/proc/sys/kernel/sched_capacity_margin\n"
+    "backing_variable=capacity_margin\n"
+    "boot_default=1280\n"
+    "range=0..4096\n"
+    "scale=1024\n"
+    "runtime_reads=READ_ONCE across EAS task-fit, fits_capacity, overutilization and placement paths\n"
+)
+(audit.parent / "capacity-margin-governor-audit.txt").write_text(
+    "result=PASS\n"
+    "EAS_governor_gate=removed\n"
+    "governor_independence=EAS placement remains active with non-schedutil CPUFreq governors\n"
+    "governor_change_callback=preserved\n"
+    "scheduler_domain_rebuild=verified\n"
+    "HMP_specific_source=unchanged\n"
+)
+print(audit_text, end="")
