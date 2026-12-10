@@ -74,7 +74,7 @@ jobs:
       MEYS_CPU_TUNE: ${{ matrix.tune }}
       MEYS_NEON_EXPERIMENT: "1"
     steps:
-      - name: Checkout EAS-only V8.9 experiment
+      - name: Checkout V8.9 EAS migration experiment
         uses: actions/checkout@v4
 
       - name: Install build dependencies
