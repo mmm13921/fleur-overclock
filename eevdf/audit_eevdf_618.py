@@ -23,6 +23,29 @@ if missing:
     sys.exit(2)
 
 src = {k: p.read_text(errors="replace") for k, p in paths.items()}
+def sysctl_entry(name):
+    match = re.search(r'\.procname\s*=\s*"' + re.escape(name) + r'"', src["sysctl"])
+    if not match:
+        return ""
+    start = src["sysctl"].rfind("{", 0, match.start())
+    depth = 0
+    for pos in range(start, len(src["sysctl"])):
+        if src["sysctl"][pos] == "{":
+            depth += 1
+        elif src["sysctl"][pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return src["sysctl"][start:pos + 1]
+    return ""
+
+feature_controls = (
+    ("sched_eevdf_place_lag", "sysctl_sched_eevdf_place_lag"),
+    ("sched_eevdf_place_deadline_initial", "sysctl_sched_eevdf_place_deadline_initial"),
+    ("sched_eevdf_place_rel_deadline", "sysctl_sched_eevdf_place_rel_deadline"),
+    ("sched_eevdf_run_to_parity", "sysctl_sched_eevdf_run_to_parity"),
+    ("sched_eevdf_preempt_short", "sysctl_sched_eevdf_preempt_short"),
+)
+
 checks = [
     ("base.avg_vruntime", "avg_vruntime(" in src["fair"]),
     ("base.entity_eligible", "entity_eligible(" in src["fair"]),
@@ -43,19 +66,15 @@ checks = [
     ("runtime.feature_run_to_parity", "READ_ONCE(sysctl_sched_eevdf_run_to_parity)" in src["fair"] and "sched_feat(RUN_TO_PARITY)" not in src["fair"]),
     ("runtime.feature_preempt_short", "READ_ONCE(sysctl_sched_eevdf_preempt_short)" in src["fair"] and "sched_feat(PREEMPT_SHORT)" not in src["fair"]),
     ("runtime.feature_sysctl_unsigned", all(
-        ('"'+name+'"') in src["sysctl"] and
-        "&"+var in src["sysctl"] and
-        "proc_douintvec_minmax" in src["sysctl"]
-        for name, var in (
-            ("sched_eevdf_place_lag", "sysctl_sched_eevdf_place_lag"),
-            ("sched_eevdf_place_deadline_initial", "sysctl_sched_eevdf_place_deadline_initial"),
-            ("sched_eevdf_place_rel_deadline", "sysctl_sched_eevdf_place_rel_deadline"),
-            ("sched_eevdf_run_to_parity", "sysctl_sched_eevdf_run_to_parity"),
-            ("sched_eevdf_preempt_short", "sysctl_sched_eevdf_preempt_short")))),
+        "&" + var in sysctl_entry(name) and
+        "proc_douintvec_minmax" in sysctl_entry(name) and
+        "&sched_eevdf_feature_min" in sysctl_entry(name) and
+        "&sched_eevdf_feature_max" in sysctl_entry(name)
+        for name, var in feature_controls)),
     ("runtime.feature_bounds", "sched_eevdf_feature_min = 0" in src["sysctl"] and "sched_eevdf_feature_max = 1" in src["sysctl"]),
     ("runtime.base_slice_bounds", "sched_eevdf_base_slice_min = 100000" in src["sysctl"] and "sched_eevdf_base_slice_max = 100000000" in src["sysctl"]),
     ("runtime.base_slice_sysctl_bounded", "sched_eevdf_base_slice_min" in src["sysctl"] and "sched_eevdf_base_slice_max" in src["sysctl"] and "proc_douintvec_minmax" in src["sysctl"]),
-    ("runtime.base_slice_live_reads", "READ_ONCE(sysctl_sched_base_slice)" in src["fair"] and "sysctl_sched_base_slice;" not in src["fair"].replace("READ_ONCE(sysctl_sched_base_slice);", "")),
+    ("runtime.base_slice_live_reads", "READ_ONCE(sysctl_sched_base_slice)" in src["fair"] and "se->slice = sysctl_sched_base_slice" not in src["fair"] and "p->se.slice = READ_ONCE(sysctl_sched_base_slice)" in src["core"] and "p->se.slice = sysctl_sched_base_slice" not in src["core"]),
 
     # Delayed dequeue is a lifecycle/state-machine feature, not just two flags.
     ("delay.feature_dequeue", "SCHED_FEAT(DELAY_DEQUEUE, true)" in src["features"]),
