@@ -132,7 +132,7 @@ jobs:
             compiler-codegen-audit.txt \
             loop-optimization-audit.txt \
             dead-code-elimination-audit.txt \
-            neon-vectorization-audit.txt \\
+            neon-vectorization-audit.txt \
             bolt-profile-base-audit.txt; do
             test -s "artifacts/$required_audit" || { echo "Required BOLT PROFILE BASE profile-base audit missing: $required_audit" >&2; exit 1; }
             cp "artifacts/$required_audit" "$AK_DIR/"
