@@ -123,7 +123,7 @@ running_guard = (
 )
 misfit_bypass = running_guard + (
     "\n\t/* A cache-hot EAS misfit must not be stranded on a slower CPU. */\n"
-    "\tif (capacity_orig_of(env->dst_cpu) > capacity_orig_of(env->src_cpu) &&\n"
+    "\tif (capacity_of(env->dst_cpu) > capacity_of(env->src_cpu) &&\n"
     "\t    !task_fits_capacity(p, capacity_of(env->src_cpu)))\n"
     "\t\treturn 1;\n"
 )
@@ -136,7 +136,7 @@ old_single = "\tif (busiest_rq->nr_running <= 1)\n\t\tgoto out_unlock;"
 new_single = (
     "\tif (busiest_rq->nr_running <= 1 &&\n"
     "\t    (!READ_ONCE(busiest_rq->misfit_task_load) ||\n"
-    "\t     capacity_orig_of(target_cpu) <= capacity_orig_of(busiest_cpu)))\n"
+    "\t     capacity_of(target_cpu) <= capacity_of(busiest_cpu)))\n"
     "\t\tgoto out_unlock;"
 )
 if fair.count(old_single) != 1:
@@ -200,10 +200,18 @@ sysctl_path.write_text(sysctl)
 
 # Fail closed on all intended live reads and migration-only changes.
 final_fair = fair_path.read_text()
+unwrapped_margin_reads = [
+    line for line in final_fair.splitlines()
+    if "capacity_margin" in line
+    and "unsigned int capacity_margin" not in line
+    and "READ_ONCE(capacity_margin)" not in line
+]
+if unwrapped_margin_reads:
+    raise SystemExit("capacity_margin reads bypass READ_ONCE: " + " | ".join(unwrapped_margin_reads[:4]))
 for token in (
     "READ_ONCE(capacity_margin)",
     "READ_ONCE(sysctl_sched_migration_cost)",
-    "capacity_orig_of(env->dst_cpu) > capacity_orig_of(env->src_cpu)",
+    "capacity_of(env->dst_cpu) > capacity_of(env->src_cpu)",
     "READ_ONCE(busiest_rq->misfit_task_load)",
 ):
     if token not in final_fair:
