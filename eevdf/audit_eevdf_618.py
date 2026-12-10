@@ -5,6 +5,7 @@ This is deliberately a fail-closed source audit, not a substitute for compiling,
 runtime scheduler tests, or device boot validation.
 """
 import pathlib
+import re
 import sys
 
 root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "kernel-src")
