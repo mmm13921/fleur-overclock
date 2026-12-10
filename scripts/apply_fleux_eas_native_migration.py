@@ -140,7 +140,8 @@ replace_function(
 		return ret;
 
 	mutex_lock(&sched_energy_mutex);
-	if (requested != READ_ONCE(sysctl_sched_energy_aware)) {
+	if (requested != READ_ONCE(sysctl_sched_energy_aware) ||
+	    READ_ONCE(sysctl_sched_cpu_mode) != (requested ? 1U : 0U)) {
 		WRITE_ONCE(sysctl_sched_cpu_mode_transition, true);
 		WRITE_ONCE(sysctl_sched_energy_aware, requested);
 		state = static_branch_unlikely(&sched_energy_present);
@@ -181,7 +182,8 @@ replace_function(
 		return ret;
 
 	mutex_lock(&sched_energy_mutex);
-	if (requested_mode != READ_ONCE(sysctl_sched_cpu_mode)) {
+	if (requested_mode != READ_ONCE(sysctl_sched_cpu_mode) ||
+	    (requested_mode != 0) != READ_ONCE(sysctl_sched_energy_aware)) {
 		/* Gate HMP first; publish the new mode only after EAS is ready. */
 		WRITE_ONCE(sysctl_sched_cpu_mode_transition, true);
 		enable_eas = requested_mode != 0;
