@@ -131,13 +131,13 @@ if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.re
 # CPU so EAS can promote a solitary heavy workload instead of leaving it on LITTLE.
 fair_c = fair_path.read_text()
 single_task_guard = re.compile(
-    r"(?m)^\\tif \\(busiest_rq->nr_running <= 1\\)\\n\\t\\tgoto out_unlock;"
+    r"(?m)^\tif \(busiest_rq->nr_running <= 1\)\n\t\tgoto out_unlock;"
 )
 new_single_misfit = (
-    "\\tif (busiest_rq->nr_running <= 1 &&\\n"
-    "\\t    !(busiest_rq->misfit_task_load &&\\n"
-    "\\t      capacity_orig_of(target_cpu) > capacity_orig_of(busiest_cpu)))\\n"
-    "\\t\\tgoto out_unlock;"
+    "\tif (busiest_rq->nr_running <= 1 &&\n"
+    "\t    !(busiest_rq->misfit_task_load &&\n"
+    "\t      capacity_orig_of(target_cpu) > capacity_orig_of(busiest_cpu)))\n"
+    "\t\tgoto out_unlock;"
 )
 fair_c, single_task_count = single_task_guard.subn(new_single_misfit, fair_c, count=1)
 if single_task_count != 1:
