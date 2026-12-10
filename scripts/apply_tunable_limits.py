@@ -54,6 +54,43 @@ static int sched_proc_douintvec_minus_one(struct ctl_table *table, int write,
 	kfree(kbuf);
 	return ret;
 }
+
+static int sched_proc_douintvec_migration_cost(struct ctl_table *table,
+		int write, void *buffer, size_t *lenp, loff_t *ppos)
+{
+	char *kbuf, *value;
+	size_t len = *lenp;
+	int ret;
+
+	if (!write)
+		return proc_douintvec_minmax(table, write, buffer, lenp, ppos);
+
+	if (!table->data || table->maxlen != sizeof(unsigned int) ||
+	    !len || len > PAGE_SIZE - 1 || *ppos)
+		return -EINVAL;
+
+	kbuf = kmalloc(len + 1, GFP_KERNEL);
+	if (!kbuf)
+		return -ENOMEM;
+	memcpy(kbuf, buffer, len);
+	kbuf[len] = '\0';
+
+	value = strim(kbuf);
+	/*
+	 * UINT_MAX is an upstream task_hot() sentinel meaning "always hot",
+	 * which blocks migration. For this control, -1 means no cache-hot
+	 * delay so that the scheduler may migrate eligible tasks immediately.
+	 */
+	if (!strcmp(value, "-1")) {
+		*(unsigned int *)table->data = 0;
+		*ppos += len;
+		ret = 0;
+	} else {
+		ret = proc_douintvec_minmax(table, write, buffer, lenp, ppos);
+	}
+	kfree(kbuf);
+	return ret;
+}
 '''
 source = source.replace(
     "static struct ctl_table kern_table[] = {",
@@ -129,6 +166,7 @@ SCHED_PROTECTED = {
     "sched_autogroup_enabled",
     "sched_energy_aware",
     "sched_cpu_mode",
+    "sched_migration_mode",
     "sched_vcore_enable",
     "sched_rt_period_us",
     "sched_rt_runtime_us",
@@ -163,7 +201,6 @@ SCHED_PROTECTED = {
 VM_TARGETS = {"extfrag_threshold", "watermark_scale_factor", "swappiness"}
 UNSIGNED_INT_TARGETS = {
     "sched_nr_migrate",
-    "sched_migration_cost_ns",
     "sched_walt_cpu_high_irqload",
 }
 GENERIC_MINMAX = {
@@ -193,7 +230,8 @@ if source.count(anchor) != 1:
 zero_decls = (
     "static int sched_minimum_zero = 0;\n"
     "static unsigned int sched_minimum_zero_uint = 0;\n"
-    "static unsigned long sched_minimum_zero_ul = 0;\n\n"
+    "static unsigned long sched_minimum_zero_ul = 0;\n"
+    "static unsigned int sched_migration_cost_max = UINT_MAX - 1;\n\n"
 )
 if "static int sched_minimum_zero = 0;" not in source:
     source = source.replace(anchor, zero_decls + anchor, 1)
@@ -325,6 +363,26 @@ for match in matches:
         continue
 
     if handler_name == "proc_dointvec":
+        if name == "sched_migration_cost_ns":
+            new_entry = re.sub(
+                r'(\.proc_handler\s*=\s*)proc_dointvec(\s*,)',
+                r'\1sched_proc_douintvec_migration_cost\2', entry, count=1)
+            if new_entry == entry:
+                raise SystemExit("sched_migration_cost_ns handler conversion failed")
+            new_entry = re.sub(r'(?m)^\s*\.extra1\s*=.*\n', "", new_entry)
+            new_entry = re.sub(r'(?m)^\s*\.extra2\s*=.*\n', "", new_entry)
+            handler_line = re.search(r'(?m)^\s*\.proc_handler\s*=.*\n', new_entry)
+            if not handler_line:
+                raise SystemExit("sched_migration_cost_ns handler line disappeared")
+            new_entry = new_entry[:handler_line.start()] + (
+                "\t\t.extra1\t\t= &sched_minimum_zero_uint,\n"
+                "\t\t.extra2\t\t= &sched_migration_cost_max,\n"
+                "\t\t.proc_handler\t= sched_proc_douintvec_migration_cost,\n"
+            ) + new_entry[handler_line.end():]
+            edits.append((start, end, new_entry))
+            changed.append(name)
+            custom_handlers.append(name)
+            continue
         if name in UNSIGNED_INT_TARGETS:
             new_entry = re.sub(
                 r'(\.proc_handler\s*=\s*)proc_dointvec(\s*,)',
@@ -388,8 +446,10 @@ for match in list(re.finditer(r'\.procname\s*=\s*"([^"]+)"', source)):
     start = source.rfind("{", 0, match.start())
     end = matching_brace(source, start)
     entry = source[start:end]
-    if ".extra2" in entry:
+    if ".extra2" in entry and name != "sched_migration_cost_ns":
         raise SystemExit(f"{name}: scheduler maximum pointer remains")
+    if name == "sched_migration_cost_ns" and "&sched_migration_cost_max" not in entry:
+        raise SystemExit("sched_migration_cost_ns: reserved UINT_MAX sentinel must be blocked")
     if name in changed and ".extra1" not in entry and "proc_douintvec" not in entry:
         raise SystemExit(f"{name}: scheduler zero minimum pointer missing")
 
@@ -398,6 +458,7 @@ for adapter in (
     "sched_proc_douintvec_minus_one",
     "sched_proc_dointvec_minmax_minus_one",
     "sched_proc_doulongvec_minmax_minus_one",
+    "sched_proc_douintvec_migration_cost",
 ):
     start = source.find("static int " + adapter + "(")
     if start < 0:
@@ -413,6 +474,12 @@ for adapter in (
 
 if "static int sched_minimum_zero = 0;" not in source:
     raise SystemExit("signed scheduler zero value missing")
+migration_cost_handler_check = source.find("static int sched_proc_douintvec_migration_cost(")
+if migration_cost_handler_check < 0:
+    raise SystemExit("sched_migration_cost_ns semantic handler missing")
+migration_cost_handler_body = source[migration_cost_handler_check:source.find("\n}", migration_cost_handler_check) + 2]
+if 'if (!strcmp(value, "-1"))' not in migration_cost_handler_body or "*(unsigned int *)table->data = 0;" not in migration_cost_handler_body:
+    raise SystemExit("sched_migration_cost_ns -1 must map to zero migration delay")
 base_entry_match = re.search(r'\.procname\s*=\s*"sched_base_slice"([\s\S]*?\n\t\},)', source)
 if not base_entry_match:
     raise SystemExit("sched_base_slice sysctl entry missing after patch")
@@ -434,9 +501,10 @@ audit.write_text(
     "result=PASS\n"
     "scope=all numeric scheduler sysctls except protected booleans/enums/RT-coupled controls\n"
     "scheduler_minimum=0\n"
-    "scheduler_maximum=no artificial extra2 cap; native C storage/type limits remain\n"
+    "scheduler_maximum=no artificial extra2 cap except the reserved sched_migration_cost_ns UINT_MAX sentinel\n"
     "sched_base_slice=unsigned parser; minimum=0; -1 maps to UINT_MAX; ordinary values accept 0..UINT_MAX\n"
-    "unsigned_int_scheduler_targets=sched_nr_migrate,sched_migration_cost_ns,sched_walt_cpu_high_irqload; -1 maps to UINT_MAX\n"
+    "unsigned_int_scheduler_targets=sched_nr_migrate,sched_walt_cpu_high_irqload; -1 maps to UINT_MAX\n"
+    "sched_migration_cost_ns=unsigned; -1 maps to 0 (disable cache-hot migration delay); valid range 0..UINT_MAX-1; UINT_MAX sentinel rejected\n"
     "semantic_scheduler_controls=EEVDF booleans and WALT bool/enums/percentages/windows retain their original bounds\n"
     "scheduler_bounds_normalized=" + (",".join(sorted(changed)) or "none") + "\n"
     "scheduler_already_unbounded=" + (",".join(sorted(already_unbounded)) or "none") + "\n"
