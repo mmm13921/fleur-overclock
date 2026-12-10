@@ -1,5 +1,6 @@
 import sys,struct,zlib,hashlib,subprocess,re
 
+# MEYS OC2100: keep the post-build boot patcher aligned with the native 2100 MHz OPP.
 CPU_B=(2100000,112500)
 GPU_TOP=(1003000,1002000,1001000,1000000)
 GPU_VOLT=(93125,98125)
