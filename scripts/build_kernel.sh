@@ -408,11 +408,11 @@ if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABE
 fi
 # BOLT profile-base: pass LDFLAGS_vmlinux as a make command-line variable so Kbuild cannot discard --emit-relocs.
 BOLT_LDFLAGS=""
-if [[ "$BUILD_LABEL" == "MEYS BOLT PROFILE BASE" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS BOLT PROFILE BASE" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
   BOLT_LDFLAGS="--emit-relocs"
 fi
 KCFLAGS="$CPU_KCFLAGS" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LDFLAGS_vmlinux="${PROP_LDFLAGS:-} ${BOLT_LDFLAGS}"
-if [[ "$BUILD_LABEL" == "MEYS BOLT PROFILE BASE" ]]; then
+if [[ "$BUILD_LABEL" == "MEYS BOLT PROFILE BASE" || "$BUILD_LABEL" == "MEYS V8.8" ]]; then
   test -s "$OUT_DIR/vmlinux" || { echo "BOLT profile base requires the unstripped vmlinux ELF." >&2; exit 1; }
   python3 -m py_compile "$WORKSPACE/scripts/apply_bolt_profile_base.py"
   python3 "$WORKSPACE/scripts/apply_bolt_profile_base.py" "$OUT_DIR/vmlinux" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/bolt-profile-base-audit.txt"
