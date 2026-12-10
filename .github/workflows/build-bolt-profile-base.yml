@@ -7,7 +7,7 @@ run-name: MEYS BOLT PROFILE BASE
 on:
   push:
     branches:
-      - test/meys-bolt-profile-base
+      - test/bolt-profile-base
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/anykernel_meys_bolt_profile.sh'
@@ -29,7 +29,7 @@ on:
       - 'scripts/compiler_stack_audit.sh'
       - 'scripts/propeller_metadata_audit.sh'
       - 'scripts/machine_outliner_audit.sh'
-      - '.github/workflows/build-meys-bolt-profile-base.yml'
+      - '.github/workflows/build-bolt-profile-base.yml'
   workflow_dispatch:
 
 permissions:
