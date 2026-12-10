@@ -126,7 +126,12 @@ python3 "$WORKSPACE/scripts/apply_official_419191_fs_mount.py" "$SRC_DIR" "$ARTI
 python3 -m py_compile "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py"
 python3 "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py" "$SRC_DIR" "$ARTIFACT_DIR/projectid-compatibility-audit.txt"
 python3 "$WORKSPACE/scripts/apply_f2fs_projectid_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/storage-projectid-audit.txt"
-python3 "$WORKSPACE/scripts/apply_scheduler_modes.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
+if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_eas_only_mode.py"
+  python3 "$WORKSPACE/scripts/apply_eas_only_mode.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
+else
+  python3 "$WORKSPACE/scripts/apply_scheduler_modes.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
+fi
 grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 python3 "$WORKSPACE/scripts/apply_modem_pm_compat.py" "$SRC_DIR" > "$ARTIFACT_DIR/modem-pm-audit.txt"
 grep -q "Applied MT6781 DPMAIF and CLDMA syscore NULL-safety." "$ARTIFACT_DIR/modem-pm-audit.txt"
@@ -190,10 +195,15 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimi
   python3 "$WORKSPACE/scripts/patch_dbs_sampling_rate.py" "$SRC_DIR" "$ARTIFACT_DIR/dbs-sampling-rate-patch-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/dbs-sampling-rate-patch-audit.txt"
 fi
-if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
+if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" || "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_tunable_limits.py"
   python3 "$WORKSPACE/scripts/apply_tunable_limits.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-vm-tunable-limits-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-vm-tunable-limits-audit.txt"
+fi
+if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_eas_capacity_migration.py"
+  python3 "$WORKSPACE/scripts/apply_eas_capacity_migration.py" "$SRC_DIR" "$ARTIFACT_DIR/eas-capacity-migration-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/eas-capacity-migration-audit.txt"
 fi
 if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_capacity_margin_sysctl.py"
