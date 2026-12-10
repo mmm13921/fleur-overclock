@@ -19,7 +19,7 @@ PATCH_VBMETA_FLAG=auto;
 ui_print " ";
 ui_print "MEYS V8.9 BOLT";
 ui_print "Target: Redmi Note 11S 4G / POCO M4 Pro 4G / MT6781";
-ui_print "Memory hot paths: memcpy/memmove optimization + native memset/page routines";
+ui_print "BOLT profile base: AArch64 vmlinux relocation metadata; no BOLT rewrite without a matching runtime profile";
 ui_print "Experimental build; keep a known-good boot image available";
 ui_print " ";
 dump_boot;
