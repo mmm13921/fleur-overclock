@@ -466,10 +466,14 @@ if "proc_douintvec_minmax" not in base_entry:
     raise SystemExit("sched_base_slice unsigned minmax handler missing")
 if "&sched_eevdf_base_slice_min" not in base_entry or "&sched_eevdf_base_slice_max" not in base_entry:
     raise SystemExit("sched_base_slice safe 100us..100ms bounds missing")
-for required in ('"sched_nr_migrate"', '"sched_migration_cost_ns"', '"sched_walt_cpu_high_irqload"',
+for required in ('"sched_nr_migrate"', '"sched_migration_cost_ns"',
                  '"extfrag_threshold"', '"watermark_scale_factor"', '"swappiness"'):
     if required not in source:
         raise SystemExit(f"required tunable missing from sysctl.c: {required}")
+# WALT controls are optional in EAS-only builds; audit them when that layer exists.
+if '"sched_walt_cpu_high_irqload"' in source:
+    if "sysctl_sched_walt_cpu_high_irqload" not in source:
+        raise SystemExit("WALT high-IRQ sysctl has no backing variable")
 
 path.write_text(source)
 audit.parent.mkdir(parents=True, exist_ok=True)
