@@ -532,12 +532,14 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   fi
   if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" || "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
     echo "cpufreq_conservative=Linux 4.19 native conservative governor built-in; schedutil remains default"
-    echo "conservative_audit=conservative-governor-audit.txt"
+    if [[ "$BUILD_PROFILE" != "meys-v12-eas-only-mt6781" ]]; then echo "conservative_audit=conservative-governor-audit.txt"; fi
   fi
   if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" || "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
     echo "cpufreq_ondemand=Linux 4.19 native ondemand governor built-in; schedutil remains default"
-    echo "dbs_sampling_rate=conservative and ondemand accept 0..UINT_MAX; no userspace minimum or artificial maximum"
-    echo "dbs_sampling_rate_audit=dbs-sampling-rate-audit.txt"
+    if [[ "$BUILD_PROFILE" != "meys-v12-eas-only-mt6781" ]]; then
+      echo "dbs_sampling_rate=conservative and ondemand accept 0..UINT_MAX; no userspace minimum or artificial maximum"
+      echo "dbs_sampling_rate_audit=dbs-sampling-rate-audit.txt"
+    fi
   fi
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-audit.txt" ]]; then echo "xiaomi_touch=Fleur Xiaomi Touch Feature framework imported; see xiaomi-touch-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt" ]]; then echo "xiaomi_touch_full414=official Fleur 4.14 touch stack integration audit passed; see xiaomi-touch-full414-audit.txt"; fi
