@@ -1,13 +1,13 @@
-name: MEYS V8.9
-# Build MEYS V8.9 with task-specific EAS/HMP active migration.
+name: MEYS V8.8
+# Build MEYS V8.8 with task-specific EAS/HMP active migration.
 # EAS/HMP exact-task migration fix based on the boot-confirmed MEYS V8.7 baseline.
-# Build identifier is intentionally fixed at MEYS V8.9.
-run-name: MEYS V8.9
+# Build identifier is intentionally fixed at MEYS V8.8.
+run-name: MEYS V8.8
 
 on:
   push:
     branches:
-      - test/meys-v8.9-hybrid-migration
+      - test/meys-v8.8-hybrid-migration
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/apply_modem_sea_noirq.py'
@@ -49,8 +49,8 @@ jobs:
       matrix:
         include:
           - tune: generic
-            label: MEYS V8.9
-            artifact: MEYS V8.9
+            label: MEYS V8.8
+            artifact: MEYS V8.8
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
@@ -127,7 +127,7 @@ jobs:
             loop-optimization-audit.txt \
             dead-code-elimination-audit.txt \
             neon-vectorization-audit.txt; do
-            test -s "artifacts/$required_audit" || { echo "Required V8.9 baseline audit missing: $required_audit" >&2; exit 1; }
+            test -s "artifacts/$required_audit" || { echo "Required V8.8 baseline audit missing: $required_audit" >&2; exit 1; }
             cp "artifacts/$required_audit" "$AK_DIR/"
           done
           ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"
@@ -138,7 +138,7 @@ jobs:
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
 
-      - name: Upload MEYS V8.9 AnyKernel3 ZIP and audit
+      - name: Upload MEYS V8.8 AnyKernel3 ZIP and audit
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
