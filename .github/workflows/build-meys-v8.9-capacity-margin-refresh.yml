@@ -1,8 +1,8 @@
-name: MEYS V8.9 - Capacity Margin Refresh
+name: MEYS V8.9
 # Build MEYS V8.9 from the boot-confirmed V8.8 baseline with runtime capacity-margin refresh.
 # Capacity-margin sysctl writes rebuild scheduler domains to refresh cached overutilization.
 # Build identifier is intentionally fixed at MEYS V8.9.
-run-name: MEYS V8.9 - Capacity Margin Refresh
+run-name: MEYS V8.9
 
 on:
   push:
