@@ -46,20 +46,20 @@ if macro_count != 1:
 # leave direct capacity_margin reads that a compiler could reuse across a
 # scheduling loop after userspace changes the parameter.
 fair_lines = fair.splitlines()
-live_read = re.compile(r"(?<!READ_ONCE\\()\\bcapacity_margin\\b")
+live_read = re.compile(r"(?<!READ_ONCE\()\bcapacity_margin\b")
 for index, line in enumerate(fair_lines):
     stripped = line.lstrip()
-    if re.match(r"unsigned\\s+int\\s+capacity_margin\\s*=", stripped):
+    if re.match(r"unsigned\s+int\s+capacity_margin\s*=", stripped):
         continue
     if stripped.startswith(("//", "/*", "*", "*/")):
         continue
     fair_lines[index] = live_read.sub("READ_ONCE(capacity_margin)", line)
-fair = "\\n".join(fair_lines) + "\\n"
+fair = "\n".join(fair_lines) + "\n"
 
 unwrapped_reads = []
 for index, line in enumerate(fair.splitlines(), start=1):
     stripped = line.lstrip()
-    if re.match(r"unsigned\\s+int\\s+capacity_margin\\s*=", stripped):
+    if re.match(r"unsigned\s+int\s+capacity_margin\s*=", stripped):
         continue
     if stripped.startswith(("//", "/*", "*", "*/")):
         continue
