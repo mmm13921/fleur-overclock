@@ -326,7 +326,7 @@ s = replace_once(
     " */\n"
     "static int cpu_vsmtdomain_flags(void)\n"
     "{\n"
-    "\treturn READ_ONCE(sysctl_sched_vcore_enable) ? SD_VSMT : 0;\n"
+    "\treturn READ_ONCE(sysctl_sched_vcore_enable) == 2 ? SD_VSMT : 0;\n"
     "}\n"
     "\n"
     "/*\n * Topology list, bottom-up.\n */\n"
@@ -433,7 +433,7 @@ checks = {
     "native_mc_die_order": read("kernel/sched/topology.c").find("SD_INIT_NAME(MC)") < read("kernel/sched/topology.c").find("SD_INIT_NAME(DIE)"),
     "no_synthetic_pair_domain": "SD_INIT_NAME(VSMT_PAIR)" not in read("kernel/sched/topology.c"),
     "no_synthetic_top_domain": "SD_INIT_NAME(VSMT)" not in read("kernel/sched/topology.c"),
-    "vsmt_die_flag_callback": "return READ_ONCE(sysctl_sched_vcore_enable) ? SD_VSMT : 0;" in read("kernel/sched/topology.c"),
+    "vsmt_die_flag_callback": "return READ_ONCE(sysctl_sched_vcore_enable) == 2 ? SD_VSMT : 0;" in read("kernel/sched/topology.c"),
     "migration_scan_never_zero": "max_t(int, 1, sched_nr_migrate_break)" in read("kernel/sched/fair.c"),
     "vcore_domain_rebuild_handler": "rebuild_sched_domains();" in read("kernel/sysctl.c"),
     "vsmt_lane_aware_lb_helper": "sched_vsmt_preferred_group" in read("kernel/sched/fair.c"),
