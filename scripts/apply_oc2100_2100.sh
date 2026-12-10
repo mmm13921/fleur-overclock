@@ -138,7 +138,7 @@ print("PMIC ceilings unchanged; SSPM/PPM thermal throttling and IMAX retained")
 print("Little cluster, CCI, GPU, thermal trips, watchdog and SSPM firmware unchanged")
 if audit:
     audit.parent.mkdir(parents=True, exist_ok=True)
-    audit.write_text("\\n".join([
+    audit.write_text("\n".join([
         "result=PASS",
         "target=MT6781 BIG cluster CPU6/CPU7 2100 MHz",
         "opp=DTB+Linux DVFS OPP+SSPM PVT+EEM synchronized",
