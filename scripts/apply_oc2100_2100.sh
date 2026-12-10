@@ -130,6 +130,7 @@ if not re.search(r"(?m)^[ \t]*#define[ \t]+MAX_VSRAM_VOLT[ \t]+122500\b",h):rais
 if not re.search(r"(?m)^[ \t]*#define[ \t]+B_FREQ_BASE[ \t]+2100000\b",e):raise SystemExit("OC2100: EEM frequency mismatch")
 if not re.search(r"(?m)^[ \t]*#define[ \t]+VMAX_VAL_B[ \t]+\(0x74\)",e):raise SystemExit("OC2100: EEM B VMAX mismatch")
 if not re.search(r"(?m)^[ \t]*#define[ \t]+VMAX_VAL_BH[ \t]+\(0x74\)",e):raise SystemExit("OC2100: EEM B_HI VMAX mismatch")
+if not re.search(r"(?m)^[ \t]*#define[ \t]+VMAX_VAL_BL[ \t]+\(0x74\)",e):raise SystemExit("OC2100: EEM B_LO VMAX mismatch")
 if d.count("clock-frequency = <2100000000>;")<2 or "change_flag = <1>;" not in d:raise SystemExit("OC2100: CPU6/CPU7 or DOE DTB check failed")
 for path,data in ((DTS,d),(OPP,o),(PVT,v),(PH,h),(EEM,e),(PC,pc)):wr(path,data)
 changed=set(subprocess.check_output(["git","-C",str(r),"diff","--name-only"],text=True).splitlines())
