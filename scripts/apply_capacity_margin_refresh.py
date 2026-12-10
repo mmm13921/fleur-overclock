@@ -211,7 +211,7 @@ if "sched_energy_update = 1;" not in topology_after or "rebuild_sched_domains();
     raise SystemExit("capacity margin handler does not rebuild cached scheduler domains")
 handler_start, handler_end = function_region(
     topology_after,
-    r"int\\s+sched_capacity_margin_handler\\s*\\(",
+    r"int\s+sched_capacity_margin_handler\s*\(",
     "sched_capacity_margin_handler readback",
 )
 handler_source = topology_after[handler_start:handler_end]
