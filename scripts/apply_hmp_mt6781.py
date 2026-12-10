@@ -227,7 +227,7 @@ hmp_c = replace_c_function(
     """static struct sched_entity *hmp_get_heaviest_task(
         struct sched_entity *se, int target_cpu)
 {
-    int num_tasks = hmp_max_tasks;
+    int num_tasks = min_t(unsigned int,\n\t\tREAD_ONCE(sysctl_sched_nr_migrate), cfs_rq->h_nr_running);
     struct sched_entity *max_se = se;
     struct sched_entity *iter;
     struct rb_node *node;
@@ -276,7 +276,7 @@ hmp_c = replace_c_function(
     """static struct sched_entity *hmp_get_lightest_task(
         struct sched_entity *se, int migrate_down)
 {
-    int num_tasks = hmp_max_tasks;
+    int num_tasks = min_t(unsigned int,\n\t\tREAD_ONCE(sysctl_sched_nr_migrate), cfs_rq->h_nr_running);
     struct sched_entity *min_se = NULL;
     struct sched_entity *iter;
     struct rb_node *node;
@@ -328,6 +328,7 @@ hmp_c = replace_c_function(
 	struct task_struct *moved = NULL;
 	int src_cpu = cpu_of(src_rq);
 	int target_cpu;
+	bool upward_migration;
 	struct rq *target_rq = NULL;
 	struct sched_domain *sd = NULL;
 
@@ -337,9 +338,12 @@ hmp_c = replace_c_function(
 	if (!task_to_move || target_cpu < 0 || target_cpu >= nr_cpu_ids)
 		goto out_unlock;
 	target_rq = cpu_rq(target_cpu);
+	upward_migration = capacity_orig_of(target_cpu) >
+			   capacity_orig_of(src_cpu);
 	if (!cpu_active(src_cpu) || !cpu_active(target_cpu) ||
 	    src_cpu != smp_processor_id() || !src_rq->active_balance ||
-	    src_rq->nr_running <= 1 || src_rq == target_rq ||
+	    (src_rq->nr_running <= 1 && !upward_migration) ||
+	    src_rq == target_rq ||
 	    task_rq(task_to_move) != src_rq ||
 	    !cpumask_test_cpu(target_cpu, &task_to_move->cpus_allowed))
 		goto out_unlock;
@@ -397,6 +401,12 @@ out_unlock:
 )
 hmp_c = hmp_c.replace("rq->cfs.runnable_load_avg", "rq->cfs.avg.loadwop_avg")
 hmp_c = hmp_c.replace("cfs_rq->runnable_load_avg", "cfs_rq->avg.loadwop_avg")
+# The HMP candidate scan uses the same runtime budget as generic CFS balancing.
+hmp_task_limit = "/* must hold runqueue lock for queue se is currently on */\\nstatic const int hmp_max_tasks = 5;\\n"
+if hmp_c.count(hmp_task_limit) != 1:
+    raise SystemExit("HMP fixed five-task scan limit anchor missing")
+hmp_c = hmp_c.replace(hmp_task_limit,
+    "/* Candidate scan budget is sched_nr_migrate, clamped to this CFS runqueue. */\\n", 1)
 # Set Fleur's native HMP capacity guard to the same test margin as EAS.
 old_hmp_capacity = """#define hmp_fast_cpu_has_spare_cycles(B, cpu_load) \\
 		((cpu_load * capacity_margin) < (SCHED_CAPACITY_SCALE * 1024))"""
@@ -635,6 +645,8 @@ for path, needle in [
     ("kernel/sched/hmp.c", "hmp_cpu_mask_setup"),
     ("kernel/sched/hmp.c", "hmp_get_heaviest_task"),
     ("kernel/sched/hmp.c", "hmp_get_lightest_task"),
+    ("kernel/sched/hmp.c", "READ_ONCE(sysctl_sched_nr_migrate), cfs_rq->h_nr_running"),
+    ("kernel/sched/hmp.c", "src_rq->nr_running <= 1 && !upward_migration"),
     ("kernel/sched/fair.c", "unsigned int capacity_margin\t\t\t\t= 1280;"),
     ("kernel/sched/fair.c", "#define fits_capacity(cap, max) ((cap) * 1280 < (max) * 1024)"),
     ("kernel/sched/hmp.c", "#define HMP_CAPACITY_MARGIN 1"),
@@ -657,6 +669,11 @@ for path, needle in [
     if needle not in (root / path).read_text():
         raise SystemExit(f"HMP audit failed: {path} missing {needle}")
 
+if "hmp_max_tasks" in hmp_c:
+    raise SystemExit("HMP hard-coded five-task scan limit remains")
+if "src_rq->nr_running <= 1 && !upward_migration" not in hmp_c:
+    raise SystemExit("HMP single-task upward migration exception missing")
+
 audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text(
     "result=PASS\n"
@@ -676,6 +693,8 @@ audit.write_text(
     "core_ctl=existing MTK core_ctl path retained; Qualcomm core_ctl not imported\n"
     "related_thread_groups=not present in Fleur MTK 4.14 reference; Qualcomm RTG not imported\n"
     "hmp_plus=enabled; enhanced heaviest/lightest selection and guarded active migration\n"
+    "hmp_scan_budget=sched_nr_migrate; clamped to cfs_rq->h_nr_running; -1 scans the available CFS task set\n"
+    "hmp_single_task_up_migration=allowed only when target architectural capacity exceeds source; down-migration guard preserved\n"
     "hardware_validation=not performed by CI\n"
 )
 print(audit.read_text(), end="")
