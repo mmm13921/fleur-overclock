@@ -500,16 +500,14 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   if [[ "$BUILD_PROFILE" == "meys-v12-capacity-margin-0" ]]; then
     echo "capacity_margin=0 in scheduler variable and MTK fits_capacity helper; capacity-based misfit/overutilized thresholds disabled"
   fi
-  if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
-    echo "capacity_margin=live EAS capacity_margin and MTK fits_capacity; sysctl range 0..4096; default 1280"
-    echo "scheduler_modes=EAS-only; native HMP and WALT are not built or patched"
-    echo "scheduler_mode_default=EAS; runtime control sched_energy_aware"
+  if [[ "$BUILD_LABEL" == "MEYS V8.9" ]]; then
+    echo "capacity_margin=live EAS capacity_margin and MTK fits_capacity; sysctl range 0..4096; default 1280; HMP native capacity path unchanged"
   else
     echo "capacity_margin=1280 stock default in EAS capacity_margin, MTK fits_capacity, and Fleur HMP native capacity guard"
-    echo "scheduler_modes=Fleur 4.14 native HMP + existing Fleux EAS; runtime selector supports HMP/EAS/Hybrid"
-    echo "scheduler_mode_default=1"
-    echo "scheduler_hmp_port=Fleur-native MT6781 HMP engine; fork/wake placement, active up/down migration, idle pull, periodic migration and CPU hotplug hooks; WALT demand is internal HMP load input only"
   fi
+  echo "scheduler_modes=Fleur 4.14 native HMP + existing Fleux EAS; runtime selector supports HMP/EAS/Hybrid"
+  echo "scheduler_mode_default=1"
+  echo "scheduler_hmp_port=Fleur-native MT6781 HMP engine; fork/wake placement, active up/down migration, idle pull, periodic migration and CPU hotplug hooks; WALT demand is internal HMP load input only"
   echo "cgroup_v2=source-verified core, CPU, CPUSET, IO, memory and PID interfaces; see cgroup-interface-audit.txt"
   echo "cpuset_v2_runtime=explicit helper included as cpuset_v2.sh; supports status, enable, create, set, attach, show and remove; no boot-time changes"
   echo "android_ebpf=Linux 4.19 native BPF syscall, cgroup BPF, ARM64 JIT, netfilter/classifier, UDP diagnostics, perf/kprobe tracing and stream parser; see bpf-android-audit.txt"
