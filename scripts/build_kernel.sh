@@ -225,6 +225,10 @@ if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_FEATURE_LABE
     grep -qx "result=PASS" "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt"
   fi
 fi
+if [[ "${MEYS_CPU_OC2100:-0}" == "1" ]]; then
+  bash "$WORKSPACE/scripts/apply_oc2100_2100.sh" "$SRC_DIR" "$ARTIFACT_DIR/cpu-oc-2100-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/cpu-oc-2100-audit.txt"
+fi
 git -C "$SRC_DIR" diff HEAD --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
