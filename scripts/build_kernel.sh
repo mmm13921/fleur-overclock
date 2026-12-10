@@ -259,7 +259,6 @@ fi
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable SCHED_WALT
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable MTK_SCHED_EXTENSION
-  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable MTK_SCHED_CPU_PREFER
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable SCHED_HMP
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable SCHED_HMP_PLUS
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable IRQ_TIME_ACCOUNTING
@@ -306,7 +305,6 @@ if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
   grep -qx "CONFIG_MACH_MT6781=y" "$OUT_DIR/.config"
   grep -qx "CONFIG_ENERGY_MODEL=y" "$OUT_DIR/.config"
   grep -qx "CONFIG_MTK_SCHED_EXTENSION=y" "$OUT_DIR/.config"
-  grep -qx "CONFIG_MTK_SCHED_CPU_PREFER=y" "$OUT_DIR/.config"
   grep -qx "CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y" "$OUT_DIR/.config"
   grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config"
   ! grep -qx "CONFIG_SCHED_HMP=y" "$OUT_DIR/.config"
