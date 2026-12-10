@@ -123,7 +123,8 @@ running_guard = (
 )
 misfit_bypass = running_guard + (
     "\n\t/* A cache-hot EAS misfit must not be stranded on a slower CPU. */\n"
-    "\tif (capacity_of(env->dst_cpu) > capacity_of(env->src_cpu) &&\n"
+    "\tif (READ_ONCE(sysctl_sched_energy_aware) &&\n"
+    "\t    capacity_of(env->dst_cpu) > capacity_of(env->src_cpu) &&\n"
     "\t    !task_fits_capacity(p, capacity_of(env->src_cpu)))\n"
     "\t\treturn 1;\n"
 )
@@ -135,7 +136,8 @@ fair = fair.replace(running_guard, misfit_bypass, 1)
 old_single = "\tif (busiest_rq->nr_running <= 1)\n\t\tgoto out_unlock;"
 new_single = (
     "\tif (busiest_rq->nr_running <= 1 &&\n"
-    "\t    (!READ_ONCE(busiest_rq->misfit_task_load) ||\n"
+    "\t    (!READ_ONCE(sysctl_sched_energy_aware) ||\n"
+    "\t     !READ_ONCE(busiest_rq->misfit_task_load) ||\n"
     "\t     capacity_of(target_cpu) <= capacity_of(busiest_cpu)))\n"
     "\t\tgoto out_unlock;"
 )
@@ -229,7 +231,7 @@ if ".extra2\t\t= &sched_capacity_margin_max" not in final_sysctl:
 audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text("\n".join([
     "result=PASS",
-    "scope=Fleux native EAS only; HMP source untouched",
+    "scope=Fleux native EAS; HMP/WALT baseline source remains unchanged",
     "sysctl=/proc/sys/kernel/sched_capacity_margin",
     "backing_variable=capacity_margin",
     "boot_default=1280",
@@ -242,7 +244,7 @@ audit.write_text("\n".join([
     "misfit_migration=cache-hot bypass only for a misfit task moving to a higher-capacity CPU",
     "single_task_active_balance=allowed only for upward misfit migration",
     "down_migration=existing single-task protection retained",
-    "HMP=not modified",
-    "WALT=not imported",
+    "HMP=existing V8.8 baseline implementation retained; no HMP-specific source edits",
+    "WALT=existing V8.8 baseline implementation retained; no WALT-specific source edits",
 ]) + "\n")
 print(audit.read_text(), end="")
