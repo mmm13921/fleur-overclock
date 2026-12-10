@@ -7,7 +7,7 @@ run-name: MEYS V8.9 OC2100
 on:
   push:
     branches:
-      - test/meys-v8.9-capacity-margin-refresh
+      - test/meys-v8.9-cpu-2100mhz
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/apply_modem_sea_noirq.py'
