@@ -118,11 +118,13 @@ insert_at = comma_pos + 1
 sysctl = sysctl[:insert_at] + capacity_entry + sysctl[insert_at:]
 sysctl_path.write_text(sysctl)
 
-# HMP's native migration guard is intentionally independent.
+# The next governor-independent pass binds HMP to this same live variable.
+# At this stage the native HMP literal must still be intact so that the
+# follow-up pass can replace it exactly once and audit both migration paths.
 hmp_path = one_file("kernel/sched/hmp.c")
 hmp = hmp_path.read_text()
 if not re.search(r"(?m)^[ \t]*#define[ \t]+HMP_CAPACITY_MARGIN[ \t]+1280[ \t]*$", hmp):
-    raise SystemExit("native HMP capacity guard changed; expected independent HMP_CAPACITY_MARGIN=1280")
+    raise SystemExit("native HMP capacity guard is missing before live binding pass")
 
 # Structural readback checks: the sole public name is live and writable.
 if "READ_ONCE(capacity_margin)" not in fair_path.read_text():
@@ -150,7 +152,7 @@ audit.write_text("\n".join([
     "stock_1280=25_percent_headroom",
     "runtime_read=READ_ONCE",
     f"schedutil_capacity_frequency_reads={schedutil_hits}",
-    "hmp_guard=stock_precondition=1280; unified by governor-independent capacity pass",
-    "semantics=the original sched_capacity_margin sysctl writes the live EAS fits_capacity backing variable; governor-independent HMP capacity checks also read it",
+    "hmp_guard=live binding verified by the following governor-independent capacity pass",
+    "semantics=the original sysctl writes the live EAS fits_capacity backing variable; HMP live binding is separately verified by capacity-margin-governor-audit.txt",
 ]) + "\n")
 print(audit.read_text(), end="")
