@@ -200,12 +200,16 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimi
   python3 "$WORKSPACE/scripts/apply_tunable_limits.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-vm-tunable-limits-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-vm-tunable-limits-audit.txt"
 fi
-if [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
+if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" && "$BUILD_LABEL" == "MEYS V8.9" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_eas_capacity_migration.py"
+  python3 "$WORKSPACE/scripts/apply_eas_capacity_migration.py" "$SRC_DIR" "$ARTIFACT_DIR/eas-capacity-migration-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/eas-capacity-migration-audit.txt"
+elif [[ "$BUILD_PROFILE" == "meys-v12-eas-only-mt6781" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_eas_capacity_migration.py"
   python3 "$WORKSPACE/scripts/apply_eas_capacity_migration.py" "$SRC_DIR" "$ARTIFACT_DIR/eas-capacity-migration-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/eas-capacity-migration-audit.txt"
 fi
-if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
+if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" && "$BUILD_LABEL" != "MEYS V8.9" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_capacity_margin_sysctl.py"
   python3 "$WORKSPACE/scripts/apply_capacity_margin_sysctl.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-runtime-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-runtime-audit.txt"
