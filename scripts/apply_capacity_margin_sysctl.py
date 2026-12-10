@@ -41,6 +41,33 @@ fair, macro_count = macro_re.subn(
 )
 if macro_count != 1:
     raise SystemExit(f"expected one MTK fits_capacity margin literal, found {macro_count}")
+
+# Every lockless scheduler read must observe the live sysctl value. Do not
+# leave direct capacity_margin reads that a compiler could reuse across a
+# scheduling loop after userspace changes the parameter.
+fair_lines = fair.splitlines()
+live_read = re.compile(r"(?<!READ_ONCE\\()\\bcapacity_margin\\b")
+for index, line in enumerate(fair_lines):
+    stripped = line.lstrip()
+    if re.match(r"unsigned\\s+int\\s+capacity_margin\\s*=", stripped):
+        continue
+    if stripped.startswith(("//", "/*", "*", "*/")):
+        continue
+    fair_lines[index] = live_read.sub("READ_ONCE(capacity_margin)", line)
+fair = "\\n".join(fair_lines) + "\\n"
+
+unwrapped_reads = []
+for index, line in enumerate(fair.splitlines(), start=1):
+    stripped = line.lstrip()
+    if re.match(r"unsigned\\s+int\\s+capacity_margin\\s*=", stripped):
+        continue
+    if stripped.startswith(("//", "/*", "*", "*/")):
+        continue
+    if live_read.search(line):
+        unwrapped_reads.append(index)
+if unwrapped_reads:
+    raise SystemExit(f"non-READ_ONCE capacity_margin reads remain in fair.c at lines {unwrapped_reads}")
+
 fair_path.write_text(fair)
 
 # Keep the optional schedutil capacity/frequency mapping synchronized.
@@ -151,6 +178,7 @@ audit.write_text("\n".join([
     "scale=1024",
     "stock_1280=25_percent_headroom",
     "runtime_read=READ_ONCE",
+    "all_fair_scheduler_reads=READ_ONCE",
     f"schedutil_capacity_frequency_reads={schedutil_hits}",
     "hmp_guard=live binding verified by the following governor-independent capacity pass",
     "semantics=the original sysctl writes the live EAS fits_capacity backing variable; HMP live binding is separately verified by capacity-margin-governor-audit.txt",
