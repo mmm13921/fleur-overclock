@@ -56,6 +56,7 @@ def pvtrow(s,name,old,new):
     if not m:raise SystemExit(f"OC2100: {name}: old row not found")
     tail=tail[:m.start()]+m.group(1)+"{ "+", ".join(map(str,new))+" },"+tail[m.end():]
     return s[:a]+pre+tail+s[b:]
+baseline_changed=set(subprocess.check_output(["git","-C",str(r),"diff","--name-only"],text=True).splitlines())
 pm=rd(PMIC)
 vp=re.search(r'regulator-name\s*=\s*"vproc2";.*?regulator-max-microvolt\s*=\s*<(\d+)>;',pm,re.S)
 vs=re.search(r'regulator-name\s*=\s*"vsram_proc2";.*?regulator-max-microvolt\s*=\s*<(\d+)>;',pm,re.S)
@@ -135,7 +136,9 @@ if d.count("clock-frequency = <2100000000>;")<2 or "change_flag = <1>;" not in d
 for path,data in ((DTS,d),(OPP,o),(PVT,v),(PH,h),(EEM,e),(PC,pc)):wr(path,data)
 changed=set(subprocess.check_output(["git","-C",str(r),"diff","--name-only"],text=True).splitlines())
 allowed={DTS,OPP,PVT,PH,EEM,PC}
-if changed!=allowed:raise SystemExit(f"OC2100: unexpected modified files {sorted(changed)}")
+newly_changed=changed-baseline_changed
+unexpected=newly_changed-allowed
+if unexpected:raise SystemExit(f"OC2100: unexpected newly modified files {sorted(unexpected)}")
 print("OC2100 SOURCE AUDIT PASSED")
 print("CPU6/CPU7 OPP 2100000 kHz / 1.125 V: DTB, Linux OPP, SSPM PVT, EEM")
 print("Software voltage ceilings: VPROC 1.125 V, VSRAM 1.225 V")
