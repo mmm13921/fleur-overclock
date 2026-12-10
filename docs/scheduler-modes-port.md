@@ -2,40 +2,72 @@
 
 ## Source and destination
 
-- Reference: Xiaomi official Fleur kernel, MiCode-mirror/xiaomi_kernel_opensource, ref fleur-s-oss, Linux 4.14.186.
+- Reference: Xiaomi official Fleur kernel, MiCode/Xiaomi_Kernel_OpenSource, branch fleur-s-oss, Linux 4.14.186.
+- Reference commit used by the HMP port: 32022887f842ec64e317fc22745fedf35e982837.
 - Target: daliboss/fleux, ref v12, Linux 4.19.325.
 - The reference mode decision is the official should_hmp() logic in kernel/sched/hmp.h, together with the SELECT_TASK_RQ_FAIR() HMP path in the official kernel/sched/fair.c.
 
-## Runtime selector
+## Runtime controls: keep the two selectors separate
 
-Path: /proc/sys/kernel/sched_cpu_mode
+/proc/sys/kernel/sched_cpu_mode chooses the EAS/HMP policy:
 
-- 0: HMP — disable EAS placement and run the Fleur MTK HMP cluster policy.
-- 1: EAS — retain Fleux's existing Energy Aware Scheduling path.
-- 2: Hybrid — use EAS until Fleux 4.19 sets `rq->rd->overutilized`; then switch to Fleur HMP. This adapts the 4.14 per-domain overutilized decision to Fleux's root-domain EAS state.
+| Value | Mode | Placement and migration policy |
+|---|---|---|
+| 0 | HMP | Native Fleur HMP placement, WALT-demand-based up/down migration and idle pull; EAS disabled. |
+| 1 | EAS | Strict EAS. Keep Fleux EAS placement and normal Linux load balancing; do not invoke HMP fallback or HMP active migration. |
+| 2 | Hybrid | EAS remains the first placement policy. HMP fallback is permitted only after the root domain becomes overutilized and sched_migration_mode=1. |
 
-Default: 0 (HMP). HMP is active from boot; EAS and Hybrid remain selectable explicitly at runtime.
+Default at boot: **1 (EAS)**. The 1-to-2 transition does not need a scheduler-domain rebuild: the Hybrid gate is evaluated on the live HMP path. Transitions that enable or disable EAS update sched_energy_aware and rebuild scheduler domains through the existing handler.
+
+/proc/sys/kernel/sched_migration_mode is an additional Hybrid fallback gate, not a second EAS/HMP mode selector:
+
+- 0: disable the Hybrid HMP fallback; mode 2 behaves as EAS-only.
+- 1: allow HMP fallback only when sched_cpu_mode=2 and the root domain is overutilized. Default 1.
+
+The critical separation is intentional: sched_cpu_mode=1 is always EAS-only, even though sched_migration_mode defaults to 1. Mode 2 is the only mode that may enter the HMP fallback when overutilized.
 
 Examples as root:
 
     cat /proc/sys/kernel/sched_cpu_mode
-    echo 0 > /proc/sys/kernel/sched_cpu_mode
-    echo 1 > /proc/sys/kernel/sched_cpu_mode
-    echo 2 > /proc/sys/kernel/sched_cpu_mode
+    cat /proc/sys/kernel/sched_energy_aware
+    cat /proc/sys/kernel/sched_migration_mode
+    echo 1 > /proc/sys/kernel/sched_cpu_mode  # strict EAS
+    echo 2 > /proc/sys/kernel/sched_cpu_mode  # EAS + conditional HMP fallback
+    echo 0 > /proc/sys/kernel/sched_migration_mode  # suppress Hybrid fallback
+    echo 1 > /proc/sys/kernel/sched_migration_mode  # allow Hybrid fallback
 
-Writing the legacy /proc/sys/kernel/sched_energy_aware knob remains supported: 0 maps to mode 0 and 1 maps to mode 1.
+Writing the legacy /proc/sys/kernel/sched_energy_aware remains supported: 0 maps to HMP mode 0 and 1 maps to EAS mode 1.
+
+## HMP migration versus Linux load balancing
+
+These mechanisms solve related but different problems and must remain enabled as complementary paths:
+
+| Path | Trigger and scope | Main responsibility |
+|---|---|---|
+| EAS placement | Task wake/fork; energy model and CPU capacity | Select an energy-efficient CPU while keeping the task within available capacity. |
+| Generic scheduler load balancing | Periodic domain rebalance, newly-idle balance and nohz balance on domains with SD_LOAD_BALANCE | Correct runqueue/group imbalance using normal affinity, throttling, running-task and cache-hot checks. |
+| Fleur HMP migration | HMP wake/fork selection, periodic migration checks and idle pull | Select tasks using WALT loadwop_avg, cluster capacity and dynamic up/down thresholds; request targeted cross-cluster movement. |
+
+HMP active migration is not a replacement for generic load_balance(). It requests movement of a specific HMP-selected task, while the ported active-balance callback still applies can_migrate_task() and normal task-affinity checks before detaching and attaching it. Generic load balancing remains the fallback and continues to operate through the native scheduler-domain hierarchy.
+
+## VCore controls are orthogonal
+
+/proc/sys/kernel/sched_vcore_enable independently selects software-lane policy. It does not choose EAS versus HMP:
+
+| Value | Effect on topology and load balancing |
+|---|---|
+| 0 | Native MC/DIE scheduler domains; stock task selection and load balancing. |
+| 1 | Lane-aware wake/idle tie-break and EEVDF equal-vruntime tie-break; generic DIE load balancing remains standard. |
+| 2 | Mode 1 plus a bounded lane-preferred FAIR detach scan in the existing DIE domain; normal migration checks and generic detach fallback remain intact. |
+
+The combined settings are therefore meaningful: EAS + vcore 1/2 keeps EAS placement; Hybrid + vcore 1/2 adds conditional HMP migration when overutilized, with vcore 2 additionally biasing eligible DIE-domain load-balance candidates by software lane. Software lanes never create CPUs, extra capacity or simultaneous execution contexts.
 
 ## Port boundary
 
-The official 4.14 HMP implementation depends on WALT (loadwop_avg), HMP domains, dynamic up/down migration thresholds, active migration, periodic migration and idle pull. Fleux 4.19 does not carry that HMP/WALT implementation, so copying hmp.c directly is not a valid 4.19 backport.
+The official 4.14 HMP implementation depends on WALT (loadwop_avg), HMP cluster domains, dynamic up/down migration thresholds, active migration, periodic migration and idle pull. Fleux 4.19 does not carry that full HMP/WALT implementation, so copying hmp.c directly is not a valid 4.19 backport.
 
-The full Fleur 4.14 MTK HMP engine is being adapted as a dedicated scheduler component: HMP cluster domains, fork/wake placement, dynamic up/down migration, periodic forced up-migration, idle pull, and CPU hotplug integration. The original MTK HMP implementation consumes WALT loadwop_avg; therefore native Fleur WALT execution-window accounting is retained strictly as an internal HMP load source. The WALT CPUFreq governor and standalone WALT tuning interface are not part of this build. Qualcomm RTG and Qualcomm-specific core_ctl are not imported.
+The Fleur 4.14 MTK HMP engine is adapted as a dedicated scheduler component: HMP cluster domains, fork/wake placement, dynamic up/down migration, periodic forced up-migration, idle pull and CPU-hotplug integration. Native Fleur WALT runnable-demand accounting is retained as the internal HMP task-load source. The WALT CPUFreq governor and standalone WALT tuning interface are not required for this HMP policy. Qualcomm RTG and Qualcomm-specific core_ctl are not imported.
 
-## Validation
+## Validation boundary
 
-CI validates patch anchors, config requirements, compilation and package integrity. It cannot validate device boot, runtime mode transitions, touch latency, frame pacing, thermals or game performance. The previous test image failed to reach Android on the device; do not treat a successful new compile as proof of a successful boot. Keep a known-good boot image and recovery path.
-
-
-## Build scope
-
-WALT is not being developed as a standalone governor/build target in this branch. Its native Fleur 4.14 runnable-demand accounting remains enabled only because the original MTK HMP migration policy reads `loadwop_avg`. EAS continues to use the existing Fleux energy model and schedutil path. Runtime modes remain 0=HMP, 1=EAS, 2=Hybrid.
+Build-time audits verify the mode gate, HMP hook integration, native MC/DIE topology, VCore domain marker and bounded lane-aware detach. CI compilation and ZIP integrity do not establish device runtime migration or gaming performance. Hardware validation is still required for mode transitions, cross-cluster migration, suspend/resume, thermals and frame-time consistency.
