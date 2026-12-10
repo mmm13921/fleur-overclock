@@ -227,6 +227,12 @@ if ("if (mode == 0)" not in hmp_h ||
 # Build 47: preserve Fleux V12 native EAS capacity margin default (1280).
 # Do not rewrite fits_capacity() or capacity_margin; both remain at upstream defaults.
 hmp_c = (root / "kernel/sched/hmp.c").read_text()
+if hmp_c.count("static const int hmp_max_tasks = 5;") != 1:
+    raise SystemExit("HMP EEVDF migration scan bound anchor missing")
+# EEVDF orders by vruntime, not WALT demand. Inspect more eligible tasks so
+# high-load/low-load candidates beyond the first five are not systematically missed.
+hmp_c = hmp_c.replace("static const int hmp_max_tasks = 5;",
+                      "static const int hmp_max_tasks = 12;", 1)
 hmp_c = hmp_c.replace('#include <linux/list_sort.h>\n', '#include <linux/list_sort.h>\n#include "hmp.h"\n', 1)
 if "unsigned int sysctl_sched_migration_mode = 1;" not in hmp_c:
     hmp_c = hmp_c.replace(
@@ -499,7 +505,7 @@ replace_once(
 replace_once(
     "kernel/sched/sched.h",
     "\tstruct cpu_stop_work\tactive_balance_work;\n",
-    "\tstruct cpu_stop_work active_balance_work;\n#ifdef CONFIG_SCHED_HMP\n\tstruct task_struct *hmp_migrate_task;\n#endif\n",
+    "\tstruct cpu_stop_work active_balance_work;\n#ifdef CONFIG_SCHED_HMP\n\tstruct task_struct *hmp_migrate_task;\n\tunsigned long hmp_next_balance;\n#endif\n",
     "HMP active migration task pointer",
 )
 
@@ -574,7 +580,7 @@ regex_in_function(
     """pulled_task = aggressive_idle_pull(this_cpu);
 #endif
 #ifdef CONFIG_SCHED_HMP
-\tif (this_rq->online && !pulled_task && should_hmp(this_cpu))
+\tif (this_rq->online && !pulled_task && should_hmp_migrate(this_cpu))
 \t\tpulled_task = hmp_idle_pull(this_cpu);
 #endif
 \traw_spin_lock(&this_rq->lock);""",
@@ -585,7 +591,7 @@ replace_in_function(
     r"static(?:\s+__latent_entropy)?\s+void\s+run_rebalance_domains\s*\(",
     "if (nohz_idle_balance(this_rq, idle))",
     """#ifdef CONFIG_SCHED_HMP
-\tif (should_hmp(this_rq->cpu))
+\tif (should_hmp_migrate(this_rq->cpu))
 \t\thmp_force_up_migration(this_rq->cpu);
 #endif
 \tif (nohz_idle_balance(this_rq, idle))""",
@@ -593,9 +599,30 @@ replace_in_function(
 )
 replace_in_function(
     "kernel/sched/fair.c",
+    r"void\s+trigger_load_balance\s*\(\s*struct rq\s*\*rq\s*\)",
+    "if (time_after_eq(jiffies, rq->next_balance))",
+    """#ifdef CONFIG_SCHED_HMP
+	/*
+	 * EAS deliberately suppresses generic load_balance() until the
+	 * root domain is overutilized. Keep that policy, but do not let
+	 * the HMP migration hook inherit the long EAS next_balance delay.
+	 * Run the HMP capacity/threshold check every 16 ms in Mode 1.
+	 */
+	if (READ_ONCE(sysctl_sched_cpu_mode) == 1 &&
+	    time_after_eq(jiffies, READ_ONCE(rq->hmp_next_balance))) {
+		WRITE_ONCE(rq->hmp_next_balance,
+			   jiffies + msecs_to_jiffies(16));
+		raise_softirq(SCHED_SOFTIRQ);
+	}
+#endif
+	if (time_after_eq(jiffies, rq->next_balance))""",
+    "independent 16ms EAS-mode HMP migration trigger",
+)
+replace_in_function(
+    "kernel/sched/fair.c",
     r"static void\s+rq_online_fair\s*\(",
     "update_runtime_enabled(rq);",
-    "update_runtime_enabled(rq);\n#ifdef CONFIG_SCHED_HMP\n\tif (sched_feat(SCHED_HMP))\n\t\thmp_online_cpu(cpu_of(rq));\n#endif",
+    "update_runtime_enabled(rq);\n#ifdef CONFIG_SCHED_HMP\n\tWRITE_ONCE(rq->hmp_next_balance, jiffies);\n\tif (sched_feat(SCHED_HMP))\n\t\thmp_online_cpu(cpu_of(rq));\n#endif",
     "HMP CPU online",
 )
 replace_in_function(
@@ -675,6 +702,10 @@ for path, needle in [
     ("kernel/sched/hmp.c", "hmp_arch_get_cluster_cpus(&cpu_mask, id);"),
     ("kernel/sched/hmp.c", "hmp_arch_get_cluster_id(cpu)"),
     ("kernel/sched/hmp.h", "should_hmp"),
+    ("kernel/sched/hmp.h", "should_hmp_migrate"),
+    ("kernel/sched/fair.c", "rq->hmp_next_balance"),
+    ("kernel/sched/fair.c", "jiffies + msecs_to_jiffies(16)"),
+    ("kernel/sched/hmp.c", "static const int hmp_max_tasks = 12;"),
     ("kernel/sched/hmp.h", "READ_ONCE(sysctl_sched_migration_mode)"),
     ("kernel/sched/hmp.c", "unsigned int sysctl_sched_migration_mode = 1;"),
     ("kernel/sysctl.c", '.procname\t= "sched_migration_mode"'),
@@ -701,10 +732,12 @@ audit.write_text(
     "task_load_signal=WALT ravg demand normalized to 0..1024 in sched_avg.loadwop_avg\n"
     "integration=CFS enqueue/dequeue, fork/wake placement, idle pull, periodic up migration, CPU hotplug\n"
     "clusters=2; topology=MT6781 arch_cpu_cluster_id and arch_get_cluster_cpus\n"
-    "mode_control=/proc/sys/kernel/sched_cpu_mode: 0 HMP, 1 strict EAS, 2 Hybrid\n"
-    "mode_1_policy=EAS only; HMP placement and active migration fallback are disabled\n"
-    "mode_2_policy=EAS until root_domain overutilized; then HMP placement and active migration are eligible\n"
-    "migration_control=/proc/sys/kernel/sched_migration_mode: 0 disables Hybrid HMP fallback; 1 enables it only in mode 2 (default 1)\n"
+    "mode_control=/proc/sys/kernel/sched_cpu_mode: 0 HMP, 1 EAS placement plus HMP migration, 2 Hybrid\n"
+    "mode_1_policy=EAS wake/fork placement retained; HMP active up/down migration and idle pull use an independent 16ms trigger\n"
+    "mode_1_placement=should_hmp is false; HMP placement cannot override the EAS CPU decision\n"
+    "mode_2_policy=EAS placement until root_domain overutilized; then HMP placement and active migration are eligible\n"
+    "migration_control=/proc/sys/kernel/sched_migration_mode: 0 disables Hybrid HMP placement/migration; 1 enables it only in mode 2 (default 1)\n"
+    "hmp_task_scan=12 EEVDF timeline candidates per source runqueue (was 5)\n"
     "vcore_control=/proc/sys/kernel/sched_vcore_enable: 0 stock; 1 lane placement/tie-break; 2 lane-aware DIE load-balance detach\n"
     "eas_capacity_margin=1280 (stock default restored by final margin pass)\n"
     "hmp_native_capacity_margin=1280 (stock default restored by final margin pass)\n"
