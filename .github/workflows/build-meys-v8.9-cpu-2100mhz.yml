@@ -3,6 +3,7 @@ name: MEYS V8.9 OC2100
 # Capacity-margin sysctl writes rebuild scheduler domains to refresh cached overutilization.
 # Build identifier is intentionally fixed at MEYS V8.9 OC2100.
 # Re-run after EEM parser correction.
+# Re-run after OC2100 audit baseline-diff correction.
 run-name: MEYS V8.9 OC2100
 
 on:
