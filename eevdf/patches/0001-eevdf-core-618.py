@@ -328,10 +328,10 @@ replace_once(
 replace_once(
     "kernel/sysctl.c",
     "static struct ctl_table kern_table[] = {",
-    "static unsigned int sched_eevdf_feature_min = 0;\\n"
-    "static unsigned int sched_eevdf_feature_max = 1;\\n"
-    "static unsigned int sched_eevdf_base_slice_min = 100000;\\n"
-    "static unsigned int sched_eevdf_base_slice_max = 100000000;\\n\\n"
+    "static unsigned int sched_eevdf_feature_min = 0;\n"
+    "static unsigned int sched_eevdf_feature_max = 1;\n"
+    "static unsigned int sched_eevdf_base_slice_min = 100000;\n"
+    "static unsigned int sched_eevdf_base_slice_max = 100000000;\n\n"
     "static struct ctl_table kern_table[] = {",
     "EEVDF typed sysctl bounds",
 )
