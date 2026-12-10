@@ -60,7 +60,7 @@ if handler_name in topology or handler_name in sysctl:
 
 mode_start, mode_end = function_region(
     topology,
-    r"int\\s+sched_cpu_mode_handler\\s*\\(",
+    r"int\s+sched_cpu_mode_handler\s*\(",
     "sched_cpu_mode_handler",
 )
 
@@ -116,14 +116,14 @@ topology_path.write_text(topology)
 # Bind the sysctl entry to the validating handler; parse into a temporary
 # value first so a malformed/out-of-range write cannot partially update the
 # live scheduler variable.
-entry_match = re.search(r'(?s)\\.procname\\s*=\\s*"sched_capacity_margin".*?\\n\\s*\\},', sysctl)
+entry_match = re.search(r'(?s)\.procname\s*=\s*"sched_capacity_margin".*?\n\s*\},', sysctl)
 if not entry_match:
     raise SystemExit("sched_capacity_margin sysctl entry not found")
 entry = entry_match.group(0)
 if ".data" not in entry or "&capacity_margin" not in entry:
     raise SystemExit("sched_capacity_margin sysctl is not backed by capacity_margin")
-proc_re = re.compile(r"(?m)^(\\s*\\.proc_handler\\s*=\\s*)proc_douintvec_minmax(\\s*,?)$")
-entry_new, proc_count = proc_re.subn(r"\\1sched_capacity_margin_handler\\2", entry, count=1)
+proc_re = re.compile(r"(?m)^(\s*\.proc_handler\s*=\s*)proc_douintvec_minmax(\s*,?)$")
+entry_new, proc_count = proc_re.subn(r"\1sched_capacity_margin_handler\2", entry, count=1)
 if proc_count != 1:
     raise SystemExit("expected exactly one default uintvec handler in capacity sysctl entry")
 sysctl = sysctl[:entry_match.start()] + entry_new + sysctl[entry_match.end():]
@@ -149,7 +149,7 @@ if "mutex_lock(&sched_energy_mutex);" not in topology_after:
     raise SystemExit("capacity margin handler is not serialized with EAS mode changes")
 if "sched_energy_update = 1;" not in topology_after or "rebuild_sched_domains();" not in topology_after:
     raise SystemExit("capacity margin handler does not refresh scheduler domains")
-final_entry = re.search(r'(?s)\\.procname\\s*=\\s*"sched_capacity_margin".*?\\n\\s*\\},', sysctl_after)
+final_entry = re.search(r'(?s)\.procname\s*=\s*"sched_capacity_margin".*?\n\s*\},', sysctl_after)
 if not final_entry or ".data" not in final_entry.group(0) or "&capacity_margin" not in final_entry.group(0):
     raise SystemExit("sched_capacity_margin sysctl lost its live backing variable")
 if "sched_capacity_margin_handler" not in final_entry.group(0):
