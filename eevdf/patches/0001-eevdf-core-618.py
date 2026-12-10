@@ -212,7 +212,7 @@ old_picker = fair[a:b]
 new_picker = r'''static inline void set_protect_slice(struct cfs_rq *cfs_rq,
 				     struct sched_entity *se)
 {
-	u64 slice = sysctl_sched_base_slice;
+	u64 slice = READ_ONCE(sysctl_sched_base_slice);
 	u64 vprot = se->deadline;
 
 	if (sched_feat(RUN_TO_PARITY))
@@ -327,6 +327,16 @@ replace_once(
 )
 replace_once(
     "kernel/sysctl.c",
+    "static struct ctl_table kern_table[] = {",
+    "static unsigned int sched_eevdf_feature_min = 0;\\n"
+    "static unsigned int sched_eevdf_feature_max = 1;\\n"
+    "static unsigned int sched_eevdf_base_slice_min = 100000;\\n"
+    "static unsigned int sched_eevdf_base_slice_max = 100000000;\\n\\n"
+    "static struct ctl_table kern_table[] = {",
+    "EEVDF typed sysctl bounds",
+)
+replace_once(
+    "kernel/sysctl.c",
     "\t{\n"
     "\t\t.procname\t= \"sched_min_granularity_ns\",\n"
     "\t\t.data\t\t= &sysctl_sched_min_granularity,\n"
@@ -353,13 +363,13 @@ replace_once(
 replace_once(
     "kernel/sched/fair.c",
     "se->slice = sysctl_sched_min_granularity;\n\n\t/*\n\t * EEVDF: vd_i = ve_i + r_i / w_i",
-    "if (!se->custom_slice)\n\t\tse->slice = sysctl_sched_base_slice;\n\n\t/*\n\t * EEVDF: vd_i = ve_i + r_i / w_i",
+    "if (!se->custom_slice)\n\t\tse->slice = READ_ONCE(sysctl_sched_base_slice);\n\n\t/*\n\t * EEVDF: vd_i = ve_i + r_i / w_i",
     "EEVDF deadline request sizing",
 )
 replace_once(
     "kernel/sched/fair.c",
     "se->slice = sysctl_sched_min_granularity;\n\tvslice = calc_delta_fair(se->slice, se);",
-    "if (!se->slice)\n\t\tse->slice = sysctl_sched_base_slice;\n\tvslice = calc_delta_fair(se->slice, se);",
+    "if (!se->slice)\n\t\tse->slice = READ_ONCE(sysctl_sched_base_slice);\n\tvslice = calc_delta_fair(se->slice, se);",
     "EEVDF placement request sizing",
 )
 
@@ -495,7 +505,7 @@ replace_once(
     "\t\t\t\t\t      NSEC_PER_MSEC * 100);\n"
     "\t\t} else {\n"
     "\t\t\tp->se.custom_slice = 0;\n"
-    "\t\t\tp->se.slice = sysctl_sched_base_slice;\n"
+    "\t\t\tp->se.slice = READ_ONCE(sysctl_sched_base_slice);\n"
     "\t\t}\n"
     "\t}",
     "custom fair slice sched_setattr handling",
@@ -573,51 +583,53 @@ replace_once(
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
     "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
+    "\t\t.extra1\t\t= &sched_eevdf_base_slice_min,\n"
+    "\t\t.extra2\t\t= &sched_eevdf_base_slice_max,\n"
     "\t},\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_eevdf_place_lag\",\n"
     "\t\t.data\t\t= &sysctl_sched_eevdf_place_lag,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
+    "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
+    "\t\t.extra1\t\t= &sched_eevdf_feature_min,\n"
+    "\t\t.extra2\t\t= &sched_eevdf_feature_max,\n"
     "\t},\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_eevdf_place_deadline_initial\",\n"
     "\t\t.data\t\t= &sysctl_sched_eevdf_place_deadline_initial,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
+    "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
+    "\t\t.extra1\t\t= &sched_eevdf_feature_min,\n"
+    "\t\t.extra2\t\t= &sched_eevdf_feature_max,\n"
     "\t},\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_eevdf_place_rel_deadline\",\n"
     "\t\t.data\t\t= &sysctl_sched_eevdf_place_rel_deadline,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
+    "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
+    "\t\t.extra1\t\t= &sched_eevdf_feature_min,\n"
+    "\t\t.extra2\t\t= &sched_eevdf_feature_max,\n"
     "\t},\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_eevdf_run_to_parity\",\n"
     "\t\t.data\t\t= &sysctl_sched_eevdf_run_to_parity,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
+    "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
+    "\t\t.extra1\t\t= &sched_eevdf_feature_min,\n"
+    "\t\t.extra2\t\t= &sched_eevdf_feature_max,\n"
     "\t},\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_eevdf_preempt_short\",\n"
     "\t\t.data\t\t= &sysctl_sched_eevdf_preempt_short,\n"
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
+    "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
+    "\t\t.extra1\t\t= &sched_eevdf_feature_min,\n"
+    "\t\t.extra2\t\t= &sched_eevdf_feature_max,\n"
     "\t},\n"
     "#ifdef CONFIG_SCHED_DEBUG",
     "EEVDF runtime sysctl table",
