@@ -231,7 +231,7 @@ if ".extra2\t\t= &sched_capacity_margin_max" not in final_sysctl:
 audit.parent.mkdir(parents=True, exist_ok=True)
 audit_text = "\n".join([
     "result=PASS",
-    "scope=Fleux native EAS; HMP/WALT baseline source remains unchanged",
+    "scope=Fleux native EAS; HMP/WALT patches remain unchanged from V8.8 baseline",
     "sysctl=/proc/sys/kernel/sched_capacity_margin",
     "backing_variable=capacity_margin",
     "boot_default=1280",
@@ -244,8 +244,8 @@ audit_text = "\n".join([
     "misfit_migration=cache-hot bypass only for a misfit task moving to a higher-capacity CPU while sched_energy_aware=1",
     "single_task_active_balance=allowed only for upward misfit migration while sched_energy_aware=1",
     "down_migration=existing single-task protection retained",
-    "HMP=existing V8.8 baseline implementation retained; no HMP-specific source edits",
-    "WALT=existing V8.8 baseline implementation retained; no WALT-specific source edits",
+    "HMP=V8.8 baseline HMP patcher retained unchanged; EAS patcher does not edit HMP source",
+    "WALT=V8.8 baseline WALT patcher retained unchanged; EAS patcher does not edit WALT source",
 ]) + "\n"
 audit.write_text(audit_text)
 (audit.parent / "capacity-margin-runtime-audit.txt").write_text(
