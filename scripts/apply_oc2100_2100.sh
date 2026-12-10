@@ -111,6 +111,7 @@ e=macro(e,"VMAX_VAL_BL","(0x73)","(0x74)","EEM B_LO VMAX","/* volt domain: 1.125
 pc=rd(PC);hy=rd(HY);mc=rd(MAIN);cf=rd(CONF)
 if "dds = ((khz / 1000) << 14) / 26;" not in pc or "adjust_armpll_dds" not in pc or "get_cur_phy_freq" not in pc:
     raise SystemExit("OC2100: native CPU PLL DDS/frequency readback path missing")
+pc=sub1(pc,r"freq = \\(\\(con1 \\* 26\\) >> 14\\) \\* 1000;", "freq = (((con1 * 26) + (1 << 13)) >> 14) * 1000;", "PLL readback rounding")
 if "opp_tbl_method_L_6781T" not in o or "FP(1, 1)" not in o:
     raise SystemExit("OC2100: native BIG-cluster PLL divider method missing")
 if "unsigned int lv = CPU_LEVEL_0;" not in pc:raise SystemExit("OC2100: active CPU level is not CPU_LEVEL_0")
@@ -128,9 +129,9 @@ if not re.search(r"(?m)^[ \t]*#define[ \t]+B_FREQ_BASE[ \t]+2100000\b",e):raise 
 if not re.search(r"(?m)^[ \t]*#define[ \t]+VMAX_VAL_B[ \t]+\(0x74\)",e):raise SystemExit("OC2100: EEM B VMAX mismatch")
 if not re.search(r"(?m)^[ \t]*#define[ \t]+VMAX_VAL_BH[ \t]+\(0x74\)",e):raise SystemExit("OC2100: EEM B_HI VMAX mismatch")
 if d.count("clock-frequency = <2100000000>;")<2 or "change_flag = <1>;" not in d:raise SystemExit("OC2100: CPU6/CPU7 or DOE DTB check failed")
-for path,data in ((DTS,d),(OPP,o),(PVT,v),(PH,h),(EEM,e)):wr(path,data)
+for path,data in ((DTS,d),(OPP,o),(PVT,v),(PH,h),(EEM,e),(PC,pc)):wr(path,data)
 changed=set(subprocess.check_output(["git","-C",str(r),"diff","--name-only"],text=True).splitlines())
-allowed={DTS,OPP,PVT,PH,EEM}
+allowed={DTS,OPP,PVT,PH,EEM,PC}
 if changed!=allowed:raise SystemExit(f"OC2100: unexpected modified files {sorted(changed)}")
 print("OC2100 SOURCE AUDIT PASSED")
 print("CPU6/CPU7 OPP 2100000 kHz / 1.125 V: DTB, Linux OPP, SSPM PVT, EEM")
@@ -145,7 +146,7 @@ if audit:
         "opp=DTB+Linux DVFS OPP+SSPM PVT+EEM synchronized",
         "eem_banks=B+B_HI+B_LO VMAX synchronized",
         "vproc=1125000uV; vsram software ceiling=1225000uV",
-        "pll=native MediaTek ARMPLL DDS calculation and readback retained",
+        "pll=native MediaTek ARMPLL DDS programming retained; PLL readback rounded to nearest MHz",
         "divider=native BIG-cluster POS/CLK divider method retained",
         "ppm_thermal=retained; no thermal/SSPM/PPM bypass",
         "little_cluster=unchanged; CCI=unchanged; GPU=unchanged",
