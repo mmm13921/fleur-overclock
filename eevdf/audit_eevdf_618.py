@@ -37,6 +37,26 @@ checks = [
         "sched_eevdf_place_rel_deadline", "sched_eevdf_run_to_parity",
         "sched_eevdf_preempt_short"))),
 
+    ("runtime.feature_place_lag", "READ_ONCE(sysctl_sched_eevdf_place_lag)" in src["fair"] and "sched_feat(PLACE_LAG)" not in src["fair"]),
+    ("runtime.feature_initial_deadline", "READ_ONCE(sysctl_sched_eevdf_place_deadline_initial)" in src["fair"] and "sched_feat(PLACE_DEADLINE_INITIAL)" not in src["fair"]),
+    ("runtime.feature_relative_deadline", "READ_ONCE(sysctl_sched_eevdf_place_rel_deadline)" in src["fair"] and "sched_feat(PLACE_REL_DEADLINE)" not in src["fair"]),
+    ("runtime.feature_run_to_parity", "READ_ONCE(sysctl_sched_eevdf_run_to_parity)" in src["fair"] and "sched_feat(RUN_TO_PARITY)" not in src["fair"]),
+    ("runtime.feature_preempt_short", "READ_ONCE(sysctl_sched_eevdf_preempt_short)" in src["fair"] and "sched_feat(PREEMPT_SHORT)" not in src["fair"]),
+    ("runtime.feature_sysctl_unsigned", all(
+        ('"'+name+'"') in src["sysctl"] and
+        "&"+var in src["sysctl"] and
+        "proc_douintvec_minmax" in src["sysctl"]
+        for name, var in (
+            ("sched_eevdf_place_lag", "sysctl_sched_eevdf_place_lag"),
+            ("sched_eevdf_place_deadline_initial", "sysctl_sched_eevdf_place_deadline_initial"),
+            ("sched_eevdf_place_rel_deadline", "sysctl_sched_eevdf_place_rel_deadline"),
+            ("sched_eevdf_run_to_parity", "sysctl_sched_eevdf_run_to_parity"),
+            ("sched_eevdf_preempt_short", "sysctl_sched_eevdf_preempt_short")))),
+    ("runtime.feature_bounds", "sched_eevdf_feature_min = 0" in src["sysctl"] and "sched_eevdf_feature_max = 1" in src["sysctl"]),
+    ("runtime.base_slice_bounds", "sched_eevdf_base_slice_min = 100000" in src["sysctl"] and "sched_eevdf_base_slice_max = 100000000" in src["sysctl"]),
+    ("runtime.base_slice_sysctl_bounded", "sched_eevdf_base_slice_min" in src["sysctl"] and "sched_eevdf_base_slice_max" in src["sysctl"] and "proc_douintvec_minmax" in src["sysctl"]),
+    ("runtime.base_slice_live_reads", "READ_ONCE(sysctl_sched_base_slice)" in src["fair"] and "sysctl_sched_base_slice;" not in src["fair"].replace("READ_ONCE(sysctl_sched_base_slice);", "")),
+
     # Delayed dequeue is a lifecycle/state-machine feature, not just two flags.
     ("delay.feature_dequeue", "SCHED_FEAT(DELAY_DEQUEUE, true)" in src["features"]),
     ("delay.feature_zero", "SCHED_FEAT(DELAY_ZERO, true)" in src["features"]),
