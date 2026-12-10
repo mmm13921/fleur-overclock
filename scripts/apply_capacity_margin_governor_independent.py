@@ -121,6 +121,16 @@ hmp_h_path.write_text(hmp_h)
 if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
     raise SystemExit("HMP runtime margin readback failed")
 
+# Apply the same live margin to LITTLE-cluster affordability during HMP
+# down-migration. Match the EAS/MTK and BIG-cluster HMP comparison semantics.
+old_slow = "#define hmp_task_slow_cpu_afford(L, se) \\\n\t(L->acap > 0 && L->acap >= se_load(se))"
+new_slow = "#define hmp_task_slow_cpu_afford(L, se) \\\n\t(L->acap > 0 && (se_load(se) * READ_ONCE(capacity_margin)) <= \\\n\t ((L->acap) * 1024))"
+hmp_c_now = hmp_c_path.read_text()
+if hmp_c_now.count(old_slow) != 1:
+    raise SystemExit("expected exactly one native HMP LITTLE affordability check")
+hmp_c_now = hmp_c_now.replace(old_slow, new_slow, 1)
+hmp_c_path.write_text(hmp_c_now)
+
 # End-to-end source audit: every scheduling policy path must consume the
 # same live sysctl-backed variable, not a copied boot-time constant.
 fair_after = one_file("kernel/sched/fair.c").read_text()
@@ -147,15 +157,6 @@ if not capacity_entry:
 if "static unsigned int sched_capacity_margin_max = 4096;" not in sysctl_source:
     raise SystemExit("sched_capacity_margin maximum bound is not 4096")
 
-# Apply the same live margin to LITTLE-cluster affordability during HMP
-# down-migration. Match the EAS/MTK and BIG-cluster HMP comparison semantics.
-old_slow = "#define hmp_task_slow_cpu_afford(L, se) \\\n\t(L->acap > 0 && L->acap >= se_load(se))"
-new_slow = "#define hmp_task_slow_cpu_afford(L, se) \\\n\t(L->acap > 0 && (se_load(se) * READ_ONCE(capacity_margin)) <= \\\n\t ((L->acap) * 1024))"
-hmp_c_now = hmp_c_path.read_text()
-if hmp_c_now.count(old_slow) != 1:
-    raise SystemExit("expected exactly one native HMP LITTLE affordability check")
-hmp_c_now = hmp_c_now.replace(old_slow, new_slow, 1)
-hmp_c_path.write_text(hmp_c_now)
 if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text():
     raise SystemExit("HMP EAS-inactive fallback readback failed")
 if "return !static_branch_unlikely(&sched_energy_present);" in hmp_h_path.read_text():
