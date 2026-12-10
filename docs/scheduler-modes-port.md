@@ -14,17 +14,17 @@
 | Value | Mode | Placement and migration policy |
 |---|---|---|
 | 0 | HMP | Native Fleur HMP placement, WALT-demand-based up/down migration and idle pull; EAS disabled. |
-| 1 | EAS | Strict EAS. Keep Fleux EAS placement and normal Linux load balancing; do not invoke HMP fallback or HMP active migration. |
-| 2 | Hybrid | EAS remains the first placement policy. HMP fallback is permitted only after the root domain becomes overutilized and sched_migration_mode=1. |
+| 1 | EAS + migration | EAS owns wake/fork CPU placement. Fleur HMP active up/down migration and idle pull run from an independent 16 ms trigger; HMP does not replace the EAS placement decision. |
+| 2 | Hybrid | EAS remains first. HMP placement and active migration are allowed only after the root domain becomes overutilized and sched_migration_mode=1. |
 
-Default at boot: **1 (EAS)**. The 1-to-2 transition does not need a scheduler-domain rebuild: the Hybrid gate is evaluated on the live HMP path. Transitions that enable or disable EAS update sched_energy_aware and rebuild scheduler domains through the existing handler.
+Default at boot: **1 (EAS + independent cluster migration)**. Mode 1 and Mode 2 intentionally retain the same physical MC→DIE domain hierarchy because both keep EAS enabled; their difference is policy gating, not a new domain level. The 1-to-2 transition does not need a scheduler-domain rebuild: the Hybrid gate is evaluated on the live HMP path. Transitions that enable or disable EAS update sched_energy_aware and rebuild scheduler domains through the existing handler.
 
 /proc/sys/kernel/sched_migration_mode is an additional Hybrid fallback gate, not a second EAS/HMP mode selector:
 
-- 0: disable the Hybrid HMP fallback; mode 2 behaves as EAS-only.
-- 1: allow HMP fallback only when sched_cpu_mode=2 and the root domain is overutilized. Default 1.
+- 0: disable the Hybrid HMP placement/migration fallback; mode 2 behaves as EAS-only.
+- 1: allow HMP placement/migration fallback only when sched_cpu_mode=2 and the root domain is overutilized. It does not disable the independent Mode 1 migration path. Default 1.
 
-The critical separation is intentional: sched_cpu_mode=1 is always EAS-only, even though sched_migration_mode defaults to 1. Mode 2 is the only mode that may enter the HMP fallback when overutilized.
+The critical separation is intentional: sched_cpu_mode=1 keeps EAS as the sole wake/fork placement policy, while a separate 16 ms trigger runs HMP's WALT/capacity/threshold-based active migration and idle pull. Mode 2 adds HMP placement fallback, but only when the root domain is overutilized and sched_migration_mode=1.
 
 Examples as root:
 
