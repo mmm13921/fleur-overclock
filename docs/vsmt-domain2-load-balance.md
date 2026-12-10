@@ -8,7 +8,7 @@
 - Physical execution CPUs remain CPU0–CPU7: six Cortex-A55 and two Cortex-A76.
 - /proc/sys/kernel/sched_vcore_enable: 0..2, default 0.
 - /proc/sys/kernel/sched_vsmt_ratio: 2..128, default 2.
-- Software lanes are task scheduling tags only; they do not create hardware SMT or extra execution CPUs.
+- Software lanes are task scheduling tags only; they do not create hardware SMT or extra execution CPUs. The EAS/HMP selector (sched_cpu_mode) is independent of the VCore selector (sched_vcore_enable).
 
 ## Correct scheduler topology
 
@@ -66,3 +66,13 @@ Expected hierarchy in all modes: MC at domain0 and DIE at domain1. In modes 1 an
 - No fake CPU IDs, per-lane runqueues, or false capacity/utilization.
 - No bypass of normal affinity, cpuset, cgroup, thermal, or migration checks.
 - Hardware boot, cross-cluster stress, suspend/resume, radio, thermal, and game frame-time tests remain required.
+
+## EAS/Hybrid interaction
+
+sched_cpu_mode controls EAS versus HMP; sched_vcore_enable controls the independent software-lane policy. In EAS mode (1), HMP fallback is disabled. In Hybrid mode (2), EAS remains active until the root domain is overutilized; only then may HMP placement/active migration run when sched_migration_mode=1. VCore mode 1 adds lane-based placement/tie-breaks while leaving generic load balancing standard. VCore mode 2 adds a bounded lane-preferred candidate scan inside the existing DIE domain; if it finds no eligible task, normal detachment remains the fallback.
+
+## Migration versus load balancing
+
+- **Generic load balancing** is driven by scheduler domains (SD_LOAD_BALANCE) and handles periodic, newly-idle and nohz runqueue/group imbalance. It retains the normal affinity, throttling, task-state and cache-hot checks.
+- **HMP migration** is a cluster policy: WALT task demand and dynamic thresholds choose whether a selected task should move up from LITTLE to BIG or down from BIG to LITTLE. Active migration requests that specific task; the HMP callback applies the normal migration checks before moving it.
+- These are complementary paths. HMP does not replace the generic domain balancer, and VCore mode 2 changes candidate preference rather than bypassing normal migration eligibility.
