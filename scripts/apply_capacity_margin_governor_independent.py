@@ -135,11 +135,11 @@ if "extern unsigned int capacity_margin;" not in hmp_h_path.read_text():
     raise SystemExit("HMP does not reference the EAS-owned live capacity_margin symbol")
 sysctl_source = one_file("kernel/sysctl.c").read_text()
 capacity_entry = re.search(
-    r'(?s)\\.procname\\s*=\\s*"sched_capacity_margin".*?'
-    r'\\.data\\s*=\\s*&capacity_margin.*?'
-    r'\\.proc_handler\\s*=\\s*proc_douintvec_minmax.*?'
-    r'\\.extra1\\s*=\\s*&sched_capacity_margin_min.*?'
-    r'\\.extra2\\s*=\\s*&sched_capacity_margin_max',
+    r'(?s)\.procname\s*=\s*"sched_capacity_margin".*?'
+    r'\.data\s*=\s*&capacity_margin.*?'
+    r'\.proc_handler\s*=\s*proc_douintvec_minmax.*?'
+    r'\.extra1\s*=\s*&sched_capacity_margin_min.*?'
+    r'\.extra2\s*=\s*&sched_capacity_margin_max',
     sysctl_source,
 )
 if not capacity_entry:
