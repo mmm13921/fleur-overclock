@@ -204,7 +204,6 @@ audit.write_text("\n".join([
     "hybrid_hmp_migration=retained_only_when_root_domain_overutilized",
     "native_load_balance=verified",
     "capacity_sysctl=/proc/sys/kernel/sched_capacity_margin",
-    "capacity_alias=/proc/sys/kernel/cpu_capacity_margin_value",
     "capacity_backing_variable=capacity_margin",
     "eas_fits_capacity_runtime_read=READ_ONCE",
     "hmp_capacity_runtime_read=READ_ONCE",
