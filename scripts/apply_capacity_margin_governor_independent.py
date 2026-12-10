@@ -107,6 +107,7 @@ replacement = """static inline bool should_hmp(int cpu)
 		return false;
 	if (READ_ONCE(sysctl_sched_cpu_mode) == 2 &&
 	    READ_ONCE(sysctl_sched_energy_aware) &&
+	    READ_ONCE(sysctl_sched_migration_mode) &&
 	    static_branch_unlikely(&sched_energy_present)) {
 		struct rq *rq = cpu_rq(cpu);
 
@@ -117,9 +118,29 @@ replacement = """static inline bool should_hmp(int cpu)
 }"""
 hmp_h = hmp_h[:start] + replacement + hmp_h[end:]
 hmp_h_path.write_text(hmp_h)
+if "extern unsigned int sysctl_sched_migration_mode;" not in hmp_h_path.read_text():
+    raise SystemExit("Hybrid migration-mode declaration missing")
+if "READ_ONCE(sysctl_sched_migration_mode)" not in hmp_h_path.read_text():
+    raise SystemExit("Hybrid migration-mode gate readback failed")
 
 if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
     raise SystemExit("HMP runtime margin readback failed")
+
+# The generic active balancer normally refuses to empty a one-task source CPU.
+# For an explicitly misfit task, allow that one task to move to a higher-capacity
+# CPU so EAS can promote a solitary heavy workload instead of leaving it on LITTLE.
+fair_c = fair_path.read_text()
+old_single_misfit = "\\tif (busiest_rq->nr_running <= 1)\\n\\t\\tgoto out_unlock;"
+new_single_misfit = ("\\tif (busiest_rq->nr_running <= 1 &&\\n"
+                     "\\t    !(busiest_rq->misfit_task_load &&\\n"
+                     "\\t      capacity_orig_of(target_cpu) > capacity_orig_of(busiest_cpu)))\\n"
+                     "\\t\\tgoto out_unlock;")
+if fair_c.count(old_single_misfit) != 1:
+    raise SystemExit("generic active-balance single-task guard anchor missing or ambiguous")
+fair_c = fair_c.replace(old_single_misfit, new_single_misfit, 1)
+fair_path.write_text(fair_c)
+if "busiest_rq->misfit_task_load &&" not in fair_path.read_text() or "capacity_orig_of(target_cpu) > capacity_orig_of(busiest_cpu)" not in fair_path.read_text():
+    raise SystemExit("generic sole-misfit upward migration readback failed")
 
 # Apply the same live margin to LITTLE-cluster affordability during HMP
 # down-migration. Match the EAS/MTK and BIG-cluster HMP comparison semantics.
@@ -138,6 +159,8 @@ if "if (READ_ONCE(sysctl_sched_cpu_mode) == 1)\n\t\treturn false;" not in hmp_h_
     raise SystemExit("EAS-only mode must not fall back to HMP")
 if "static_branch_unlikely(&sched_energy_present)" not in hmp_h_path.read_text():
     raise SystemExit("Hybrid mode must verify EAS is active before HMP overutilization fallback")
+if "READ_ONCE(sysctl_sched_migration_mode)" not in hmp_h_path.read_text():
+    raise SystemExit("Hybrid mode must honor sched_migration_mode")
 if "se_load(se) * READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
     raise SystemExit("HMP LITTLE down-migration margin readback failed")
 if "HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp_c_path.read_text():
@@ -161,8 +184,9 @@ audit.write_text("\n".join([
     "capacity_margin_scope=EAS+MTK_fits_capacity+HMP_big_and_little_capacity_checks",
     "shared_margin=PASS",
     "EAS_mode=preserved; mode 1 never falls back to HMP",
-    "Hybrid_mode=HMP only when EAS is active and root_domain is overutilized",
+    "Hybrid_mode=HMP only when EAS is active, sched_migration_mode=1 and root_domain is overutilized",
     "HMP_mode=explicit mode 0 only",
+    "EAS_single_misfit_migration=one-task source may migrate only to a higher architectural-capacity CPU",
     "non_schedutil_fallback=disabled; governor switch cannot activate HMP in EAS/Hybrid modes",
     "EAS_governor_gate=removed; EAS placement remains active for every CPUFreq governor",
     "governor_role=frequency_only",
