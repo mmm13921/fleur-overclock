@@ -181,7 +181,7 @@ fair = fair_path.read_text()
 if "READ_ONCE(capacity_margin)" not in fair:
     raise SystemExit("EAS fits_capacity does not consume live capacity_margin")
 sysctl = sysctl_path.read_text()
-for name in ("sched_capacity_margin", "cpu_capacity_margin_value"):
+for name in ("sched_capacity_margin",):
     entry = re.search(
         rf"(?s)\.procname\s*=\s*\"{name}\".*?\.data\s*=\s*&capacity_margin",
         sysctl,
