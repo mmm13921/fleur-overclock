@@ -406,6 +406,7 @@ if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABE
   grep -q "^CONFIG_THINLTO=y$" "$OUT_DIR/.config"
   printf "%s\\n" "lto=CONFIG_LTO_CLANG=y" "thinlto=CONFIG_THINLTO=y" "compiler=Clang $EXPECTED_CLANG_VERSION" "linker=LLD" "cache=enabled by Kbuild --thinlto-cache-dir" "validation=kernel final link and module link must complete; inspect linker logs and ELF sections" > "$ARTIFACT_DIR/thinlto-config-audit.txt"
 fi
+# BOLT profile-base: pass LDFLAGS_vmlinux as a make command-line variable so Kbuild cannot discard --emit-relocs.
 BOLT_LDFLAGS=""
 if [[ "$BUILD_LABEL" == "MEYS BOLT PROFILE BASE" ]]; then
   BOLT_LDFLAGS="--emit-relocs"
