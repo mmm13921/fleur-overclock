@@ -678,7 +678,7 @@ checks = {
 }
 missing = [name for name, ok in checks.items() if not ok]
 lines = ["Meys V1 EEVDF Linux 6.18 backport — layer 1 audit",
-         "target=Fleux V11 / Linux 4.19.325",
+         "target=Fleux V12 / Linux 4.19.325",
          "implemented=augmented min_vruntime+min_slice tree, protected virtual deadline, PREEMPT_SHORT, PLACE_REL_DEADLINE, sched_base_slice, /proc/sys/kernel EEVDF feature controls, per-task custom slice via sched_attr.sched_runtime"]
 for name, ok in checks.items():
     lines.append(("PASS=" if ok else "FAIL=") + name)
