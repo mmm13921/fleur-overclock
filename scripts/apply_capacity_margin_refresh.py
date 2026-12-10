@@ -132,7 +132,7 @@ prototype = (
     "extern int sched_capacity_margin_handler(struct ctl_table *table, int write, "
     "void *buffer, size_t *lenp, loff_t *ppos);\n"
 )
-if "sched_capacity_margin_handler" not in sysctl:
+if "extern int sched_capacity_margin_handler(" not in sysctl:
     anchor = "extern unsigned int capacity_margin;\n"
     if sysctl.count(anchor) != 1:
         raise SystemExit("capacity_margin sysctl declaration anchor missing or ambiguous")
