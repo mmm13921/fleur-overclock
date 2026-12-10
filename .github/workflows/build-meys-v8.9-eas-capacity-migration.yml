@@ -11,6 +11,7 @@ on:
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/anykernel_meys_v8.5.sh'
+      - 'scripts/anykernel_meys_v8.9.sh'
       - 'scripts/apply_cpu_core_optimization.py'
       - 'scripts/apply_memory_optimization.py'
       - 'scripts/apply_eas_only_mode.py'
@@ -123,7 +124,7 @@ jobs:
           git -C "$AK_DIR" fetch --depth=1 origin "$AK3_COMMIT"
           git -C "$AK_DIR" checkout --detach FETCH_HEAD
           rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
-          cp scripts/anykernel_meys_v8.5.sh "$AK_DIR/anykernel.sh"
+          cp scripts/anykernel_meys_v8.9.sh "$AK_DIR/anykernel.sh"
           cp scripts/walt_runtime_check.sh scripts/modem_runtime_check.sh "$AK_DIR/"
           cp README.md docs/android-ebpf.md docs/vsmt-domain2-load-balance.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/scheduler-vm-tunable-limits.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
