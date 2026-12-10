@@ -1,13 +1,13 @@
-name: MEYS V8.8
-# Build MEYS V8.8 with task-specific EAS/HMP active migration.
+name: MEYS V8.9
+# Build MEYS V8.9 with task-specific EAS/HMP active migration.
 # EAS/HMP exact-task migration fix based on the boot-confirmed MEYS V8.7 baseline.
-# Build identifier is intentionally fixed at MEYS V8.8.
-run-name: MEYS V8.8
+# Build identifier is intentionally fixed at MEYS V8.9.
+run-name: MEYS V8.9
 
 on:
   push:
     branches:
-      - test/meys-v8.8-sea-noirq-hooks
+      - test/meys-v8.9-hybrid-migration
     paths:
       - 'scripts/build_kernel.sh'
       - 'scripts/apply_modem_sea_noirq.py'
@@ -49,8 +49,8 @@ jobs:
       matrix:
         include:
           - tune: generic
-            label: MEYS V8.8
-            artifact: MEYS V8.8
+            label: MEYS V8.9
+            artifact: MEYS V8.9
     env:
       SOURCE_REF: v12
       BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
@@ -107,7 +107,7 @@ jobs:
           rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
           cp scripts/anykernel_meys_v8.5.sh "$AK_DIR/anykernel.sh"
           cp scripts/walt_runtime_check.sh scripts/modem_runtime_check.sh "$AK_DIR/"
-          cp README.md docs/android-ebpf.md docs/vsmt-domain2-load-balance.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
+          cp README.md docs/android-ebpf.md docs/scheduler-modes-port.md docs/vsmt-domain2-load-balance.md docs/walt-proc-sysctl.md docs/modem-resume-comparison.md docs/gpu-governors.md docs/xiaomi-touch-full-414.md "$AK_DIR/"
           cp artifacts/Image.gz-dtb artifacts/kernel.config artifacts/build-manifest.txt artifacts/modem-pm-audit.txt artifacts/gpu-governor-audit.txt artifacts/scheduler-modes-audit.txt artifacts/android-storage-audit.txt artifacts/hyperos-filesystem-audit.txt artifacts/official-4.19.191-fs-mount-audit.txt artifacts/storage-projectid-audit.txt artifacts/fuse-passthrough-cache-audit.txt "$AK_DIR/"
           cp artifacts/walt-mt6781-audit.txt artifacts/hmp-mt6781-audit.txt artifacts/walt-controls-mt6781-audit.txt artifacts/waltgov-mt6781-audit.txt artifacts/eevdf-audit.txt artifacts/fs-414-port-audit.txt "$AK_DIR/"
           cp artifacts/capacity-margin-runtime-audit.txt artifacts/capacity-margin-governor-audit.txt artifacts/cpuidle-tuning-audit.txt artifacts/vsmt-audit.txt artifacts/bpf-android-audit.txt "$AK_DIR/"
@@ -127,18 +127,18 @@ jobs:
             loop-optimization-audit.txt \
             dead-code-elimination-audit.txt \
             neon-vectorization-audit.txt; do
-            test -s "artifacts/$required_audit" || { echo "Required V8.8 baseline audit missing: $required_audit" >&2; exit 1; }
+            test -s "artifacts/$required_audit" || { echo "Required V8.9 baseline audit missing: $required_audit" >&2; exit 1; }
             cp "artifacts/$required_audit" "$AK_DIR/"
           done
           ZIP_NAME="$BUILD_LABEL-AnyKernel3.zip"
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt bpf-android-audit.txt propeller-metadata-audit.txt machine-outliner-audit.txt cpu-codegen-audit.txt cpu-core-optimization-audit.txt memory-optimization-audit.txt instruction-scheduling-audit.txt register-allocation-audit.txt branch-optimization-audit.txt cache-optimization-audit.txt compiler-codegen-audit.txt loop-optimization-audit.txt dead-code-elimination-audit.txt neon-vectorization-audit.txt
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" META-INF tools LICENSE README.md android-ebpf.md scheduler-modes-port.md vsmt-domain2-load-balance.md walt-proc-sysctl.md modem-resume-comparison.md gpu-governors.md xiaomi-touch-full-414.md walt_runtime_check.sh modem_runtime_check.sh anykernel.sh Image.gz-dtb kernel.config build-manifest.txt modem-pm-audit.txt walt-mt6781-audit.txt hmp-mt6781-audit.txt walt-controls-mt6781-audit.txt waltgov-mt6781-audit.txt eevdf-audit.txt fs-414-port-audit.txt capacity-margin-runtime-audit.txt capacity-margin-governor-audit.txt sugov-ext-patch-audit.txt sugov-ext-audit.txt gpu-governor-audit.txt scheduler-modes-audit.txt android-storage-audit.txt hyperos-filesystem-audit.txt official-4.19.191-fs-mount-audit.txt storage-projectid-audit.txt fuse-passthrough-cache-audit.txt cpuidle-tuning-audit.txt vsmt-audit.txt bpf-android-audit.txt propeller-metadata-audit.txt machine-outliner-audit.txt cpu-codegen-audit.txt cpu-core-optimization-audit.txt memory-optimization-audit.txt instruction-scheduling-audit.txt register-allocation-audit.txt branch-optimization-audit.txt cache-optimization-audit.txt compiler-codegen-audit.txt loop-optimization-audit.txt dead-code-elimination-audit.txt neon-vectorization-audit.txt
           )
           unzip -t "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME"
           sha256sum "$GITHUB_WORKSPACE/artifacts/$ZIP_NAME" | tee "artifacts/$ZIP_NAME.sha256"
 
-      - name: Upload MEYS V8.8 AnyKernel3 ZIP and audit
+      - name: Upload MEYS V8.9 AnyKernel3 ZIP and audit
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
