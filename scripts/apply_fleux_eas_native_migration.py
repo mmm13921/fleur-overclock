@@ -46,7 +46,8 @@ replace_function(
 	unsigned int mode;
 	struct rq *rq;
 
-	if (!sched_smp_initialized || !sched_feat(SCHED_HMP))
+	if (!sched_smp_initialized || !sched_feat(SCHED_HMP) ||
+	    READ_ONCE(sysctl_sched_cpu_mode_transition))
 		return false;
 #ifdef CONFIG_MACH_MT6781
 	mode = READ_ONCE(sysctl_sched_cpu_mode);
@@ -72,7 +73,8 @@ replace_function(
 	unsigned int mode;
 	struct rq *rq;
 
-	if (!sched_smp_initialized || !sched_feat(SCHED_HMP))
+	if (!sched_smp_initialized || !sched_feat(SCHED_HMP) ||
+	    READ_ONCE(sysctl_sched_cpu_mode_transition))
 		return false;
 #ifdef CONFIG_MACH_MT6781
 	mode = READ_ONCE(sysctl_sched_cpu_mode);
@@ -89,6 +91,114 @@ replace_function(
 #endif
 }""",
     "HMP migration mode gate",
+)
+
+# Serialize runtime policy transitions: neither HMP nor Hybrid hooks may
+# overlap the EAS static-key/domain rebuild when users switch CPU modes.
+topology_path = root / "kernel/sched/topology.c"
+topology = topology_path.read_text()
+mode_anchor = "unsigned int sysctl_sched_cpu_mode = 1;\\n"
+if "bool sysctl_sched_cpu_mode_transition;" not in topology:
+    if topology.count(mode_anchor) != 1:
+        raise SystemExit("CPU-mode transition state anchor missing or ambiguous")
+    topology = topology.replace(
+        mode_anchor,
+        mode_anchor + "bool sysctl_sched_cpu_mode_transition;\\n",
+        1,
+    )
+    topology_path.write_text(topology)
+
+if "extern bool sysctl_sched_cpu_mode_transition;" not in hmp_h_path.read_text():
+    hmp_h = hmp_h_path.read_text()
+    anchor = "extern unsigned int sysctl_sched_cpu_mode;\\n"
+    if hmp_h.count(anchor) != 1:
+        raise SystemExit("CPU-mode transition extern anchor missing or ambiguous")
+    hmp_h_path.write_text(hmp_h.replace(
+        anchor, anchor + "extern bool sysctl_sched_cpu_mode_transition;\\n", 1
+    ))
+
+replace_function(
+    "kernel/sched/topology.c",
+    r"int\\s+sched_energy_aware_handler\\s*\\(",
+    """int sched_energy_aware_handler(struct ctl_table *table, int write,
+		void *buffer, size_t *lenp, loff_t *ppos)
+{
+	int ret, state;
+	unsigned int requested;
+	struct ctl_table tmp;
+
+	if (!write)
+		return proc_dointvec_minmax(table, write, buffer, lenp, ppos);
+	if (!capable(CAP_SYS_ADMIN))
+		return -EPERM;
+
+	requested = READ_ONCE(sysctl_sched_energy_aware);
+	tmp = *table;
+	tmp.data = &requested;
+	ret = proc_dointvec_minmax(&tmp, 1, buffer, lenp, ppos);
+	if (ret)
+		return ret;
+
+	mutex_lock(&sched_energy_mutex);
+	if (requested != READ_ONCE(sysctl_sched_energy_aware)) {
+		WRITE_ONCE(sysctl_sched_cpu_mode_transition, true);
+		WRITE_ONCE(sysctl_sched_energy_aware, requested);
+		state = static_branch_unlikely(&sched_energy_present);
+		if (state != requested) {
+			sched_energy_update = 1;
+			rebuild_sched_domains();
+			sched_energy_update = 0;
+		}
+		WRITE_ONCE(sysctl_sched_cpu_mode, requested ? 1 : 0);
+		WRITE_ONCE(sysctl_sched_cpu_mode_transition, false);
+	}
+	mutex_unlock(&sched_energy_mutex);
+	return 0;
+}""",
+    "serialized sched_energy_aware handler",
+)
+
+replace_function(
+    "kernel/sched/topology.c",
+    r"int\\s+sched_cpu_mode_handler\\s*\\(",
+    """int sched_cpu_mode_handler(struct ctl_table *table, int write,
+		void *buffer, size_t *lenp, loff_t *ppos)
+{
+	int ret, state;
+	unsigned int requested_mode, enable_eas;
+	struct ctl_table tmp;
+
+	if (!write)
+		return proc_dointvec_minmax(table, write, buffer, lenp, ppos);
+	if (!capable(CAP_SYS_ADMIN))
+		return -EPERM;
+
+	requested_mode = READ_ONCE(sysctl_sched_cpu_mode);
+	tmp = *table;
+	tmp.data = &requested_mode;
+	ret = proc_dointvec_minmax(&tmp, 1, buffer, lenp, ppos);
+	if (ret)
+		return ret;
+
+	mutex_lock(&sched_energy_mutex);
+	if (requested_mode != READ_ONCE(sysctl_sched_cpu_mode)) {
+		/* Gate HMP first; publish the new mode only after EAS is ready. */
+		WRITE_ONCE(sysctl_sched_cpu_mode_transition, true);
+		enable_eas = requested_mode != 0;
+		WRITE_ONCE(sysctl_sched_energy_aware, enable_eas);
+		state = static_branch_unlikely(&sched_energy_present);
+		if (state != enable_eas) {
+			sched_energy_update = 1;
+			rebuild_sched_domains();
+			sched_energy_update = 0;
+		}
+		WRITE_ONCE(sysctl_sched_cpu_mode, requested_mode);
+		WRITE_ONCE(sysctl_sched_cpu_mode_transition, false);
+	}
+	mutex_unlock(&sched_energy_mutex);
+	return 0;
+}""",
+    "serialized sched_cpu_mode handler",
 )
 
 hmp_c_path = root / "kernel/sched/hmp.c"
@@ -174,6 +284,38 @@ if "Mode 1 is native Fleux EAS migration" not in hmp_h_path.read_text():
     raise SystemExit("Mode 1 native EAS policy readback failed")
 if "READ_ONCE(sysctl_sched_migration_mode)" in hmp_h_path.read_text():
     raise SystemExit("obsolete migration-mode gate remains")
+if "READ_ONCE(sysctl_sched_cpu_mode_transition)" not in hmp_h_path.read_text():
+    raise SystemExit("HMP mode hooks are not gated during runtime mode transitions")
+
+# HMP owns a separate two-cluster policy map; it must not rewrite Linux
+# sched_domain topology or SD_LOAD_BALANCE flags.
+hmp_h = hmp_h_path.read_text()
+hmp_c = hmp_c_path.read_text()
+if "hmp_arch_get_nr_clusters" not in hmp_h or "return 2;" not in hmp_h:
+    raise SystemExit("MT6781 HMP must retain its two-cluster topology")
+if "return cpu < 6 ? 0 : 1;" not in hmp_h:
+    raise SystemExit("MT6781 HMP cluster map must remain CPUs 0-5 LITTLE / CPUs 6-7 BIG")
+if "hmp_arch_get_cluster_cpus(&cpu_mask, id);" not in hmp_c or "hmp_cpu_mask_setup();" not in hmp_c:
+    raise SystemExit("HMP cluster-domain initialization or CPU mapping is missing")
+if "for_each_domain(target_cpu, sd)" not in hmp_c or "(sd->flags & SD_LOAD_BALANCE)" not in hmp_c:
+    raise SystemExit("HMP active migration is not using the existing scheduler-domain load-balance hierarchy")
+if re.search(r"sd->flags\\s*=", hmp_c):
+    raise SystemExit("HMP code unexpectedly mutates Linux sched_domain flags")
+if "hmp_idle_pull(this_cpu)" not in fair_path.read_text():
+    raise SystemExit("HMP idle-pull hook missing")
+if "should_hmp_migrate(this_cpu)" not in fair_path.read_text():
+    raise SystemExit("HMP idle-pull hook is not mode-gated")
+if "should_hmp_migrate(this_rq->cpu)" not in fair_path.read_text():
+    raise SystemExit("HMP periodic migration hook is not mode-gated")
+
+topology = topology_path.read_text()
+if "bool sysctl_sched_cpu_mode_transition;" not in topology:
+    raise SystemExit("scheduler mode transition state missing")
+for handler in ("sched_energy_aware_handler", "sched_cpu_mode_handler"):
+    if handler not in topology:
+        raise SystemExit(f"{handler} missing after transition serialization")
+if "WRITE_ONCE(sysctl_sched_cpu_mode_transition, true)" not in topology or "WRITE_ONCE(sysctl_sched_cpu_mode_transition, false)" not in topology:
+    raise SystemExit("scheduler mode handlers do not bracket domain rebuilds with transition gate")
 
 # Both names point at the same live backing variable, and the actual EAS
 # capacity-fit test must read it dynamically.
@@ -202,6 +344,10 @@ audit.write_text("\n".join([
     "sched_migration_mode_global=removed",
     "sched_cpu_mode=retained; 0:HMP, 1:EAS, 2:Hybrid",
     "hybrid_hmp_migration=retained_only_when_root_domain_overutilized",
+    "mode_switch=serialized; HMP gated while EAS static-key/domain state is rebuilt",
+    "hmp_topology=separate two-cluster map; CPUs 0-5 LITTLE, CPUs 6-7 BIG",
+    "sched_domain=Fleux generic hierarchy retained; HMP reads SD_LOAD_BALANCE domains without changing flags",
+    "vcore=left independent; no sched_vcore_enable implementation exists in this repository patch set",
     "native_load_balance=verified",
     "capacity_sysctl=/proc/sys/kernel/sched_capacity_margin",
     "capacity_backing_variable=capacity_margin",
