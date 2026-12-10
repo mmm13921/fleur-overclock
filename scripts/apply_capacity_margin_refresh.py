@@ -52,8 +52,9 @@ if "se_load(se) * READ_ONCE(capacity_margin)" not in hmp:
 if "sched_capacity_margin_refresh" in fair:
     raise SystemExit("capacity-margin refresh helper already exists in fair.c")
 
-# The root-domain overutilized bit is cached. Recompute it with the new margin
-# while holding each runqueue lock, rather than rebuilding unchanged domains.
+# The root-domain overutilized flag is shared by all CPUs in a domain.
+# Rebuild domains after a margin update so the old cached flag is discarded
+# safely, then re-evaluate each new root domain under its runqueue lock.
 fit_start, fit_end = function_region(
     fair,
     r"static\s+inline\s+bool\s+cpu_overutilized\s*\(\s*int\s+cpu\s*\)",
@@ -68,26 +69,17 @@ void sched_capacity_margin_refresh(void)
     struct rq *rq;
     struct rq_flags rf;
 
-    /* Invalidate the cached root-domain decision first. */
+    /*
+     * rebuild_sched_domains() installs fresh root domains. Their
+     * overutilized flags start clear; only set the shared flag when the
+     * current margin says this CPU's performance domain is overutilized.
+     * Never clear a shared root-domain flag while other CPUs may set it.
+     */
     for_each_online_cpu(cpu) {
         rq = cpu_rq(cpu);
         rq_lock_irqsave(rq, &rf);
-        if (rq->rd && READ_ONCE(rq->rd->overutilized)) {
-            WRITE_ONCE(rq->rd->overutilized, 0);
-            trace_sched_overutilized(0);
-        }
-        rq_unlock_irqrestore(rq, &rf);
-    }
-
-    /* Re-evaluate every online CPU using the new live capacity_margin. */
-    for_each_online_cpu(cpu) {
-        rq = cpu_rq(cpu);
-        rq_lock_irqsave(rq, &rf);
-        if (rq->rd && cpu_overutilized(cpu) &&
-            !READ_ONCE(rq->rd->overutilized)) {
-            WRITE_ONCE(rq->rd->overutilized, SG_OVERUTILIZED);
-            trace_sched_overutilized(1);
-        }
+        if (rq->rd)
+            update_overutilized_status(rq);
         rq_unlock_irqrestore(rq, &rf);
     }
 }
@@ -158,9 +150,13 @@ int sched_capacity_margin_handler(struct ctl_table *table, int write,
     if (requested != READ_ONCE(capacity_margin)) {
         WRITE_ONCE(capacity_margin, requested);
         /*
-         * EAS/HMP fit checks consume the live margin, but root_domain->overutilized
-         * is cached. Recompute that flag immediately with the new threshold.
+         * The live margin changes EAS/HMP capacity checks immediately.
+         * Rebuild root domains to discard the cached Hybrid overutilized
+         * decision, then repopulate it from the new threshold.
          */
+        sched_energy_update = 1;
+        rebuild_sched_domains();
+        sched_energy_update = 0;
 #ifdef CONFIG_SMP
         sched_capacity_margin_refresh();
 #endif
@@ -211,13 +207,38 @@ if "WRITE_ONCE(capacity_margin, requested);" not in topology_after:
     raise SystemExit("capacity margin handler does not publish the validated value")
 if "mutex_lock(&sched_energy_mutex);" not in topology_after:
     raise SystemExit("capacity margin handler is not serialized with EAS mode changes")
-if "sched_capacity_margin_refresh();" not in topology_after:
-    raise SystemExit("capacity margin handler does not refresh cached overutilization")
+if "sched_energy_update = 1;" not in topology_after or "rebuild_sched_domains();" not in topology_after:
+    raise SystemExit("capacity margin handler does not rebuild cached scheduler domains")
+if topology_after.index("WRITE_ONCE(capacity_margin, requested);") > topology_after.index("rebuild_sched_domains();"):
+    raise SystemExit("scheduler domains are rebuilt before the new margin is published")
+if topology_after.index("rebuild_sched_domains();") > topology_after.index("sched_capacity_margin_refresh();"):
+    raise SystemExit("root-domain overutilization is refreshed before domain rebuild completes")
 fair_after = fair_path.read_text()
 if "void sched_capacity_margin_refresh(void)" not in fair_after:
     raise SystemExit("runqueue-locked capacity-margin refresh helper is missing")
-if "cpu_overutilized(cpu)" not in fair_after:
-    raise SystemExit("cached overutilization is not recomputed from the live margin")
+if "update_overutilized_status(rq);" not in fair_after:
+    raise SystemExit("new root domains are not re-evaluated using the live margin")
+if "WRITE_ONCE(rq->rd->overutilized, 0)" in fair_after:
+    raise SystemExit("unsafe clearing of a shared root-domain overutilized flag remains")
+
+hmp_h_path = root / "kernel/sched/hmp.h"
+hmp_h = hmp_h_path.read_text()
+if hmp_h.count("return rq->rd && READ_ONCE(rq->rd->overutilized);") != 2:
+    raise SystemExit("Hybrid HMP placement and migration must both read the refreshed root-domain flag")
+if "if (mode == 0)\n\t\treturn true;" not in hmp_h:
+    raise SystemExit("HMP mode does not activate native HMP placement")
+if "if (mode != 2 || !READ_ONCE(sysctl_sched_energy_aware))" not in hmp_h:
+    raise SystemExit("Hybrid mode is not gated by EAS state")
+if "Mode 1 is native Fleux EAS migration" not in hmp_h:
+    raise SystemExit("EAS mode unexpectedly retains HMP migration overlay")
+if "#define fits_capacity(cap, max) ((cap) * READ_ONCE(capacity_margin)" not in fair_after:
+    raise SystemExit("EAS/MTK fits_capacity does not use the live margin")
+if "#define HMP_CAPACITY_MARGIN READ_ONCE(capacity_margin)" not in hmp:
+    raise SystemExit("HMP BIG-cluster capacity check lost the live margin")
+if "se_load(se) * READ_ONCE(capacity_margin)" not in hmp:
+    raise SystemExit("HMP LITTLE-cluster affordability check lost the live margin")
+if "gov != &schedutil_gov" in topology_after:
+    raise SystemExit("EAS capacity placement is still gated by the selected CPUFreq governor")
 final_entry = re.search(r'(?s)\.procname\s*=\s*"sched_capacity_margin".*?\n\s*\},', sysctl_after)
 if not final_entry or ".data" not in final_entry.group(0) or "&capacity_margin" not in final_entry.group(0):
     raise SystemExit("sched_capacity_margin sysctl lost its live backing variable")
@@ -236,12 +257,16 @@ audit.write_text("\n".join([
     "write_handler=sched_capacity_margin_handler",
     "range_validation=proc_douintvec_minmax with existing 0..4096 bounds",
     "write_semantics=validate temporary value; publish only when changed",
-    "scheduler_refresh=runqueue-locked root-domain overutilized recomputation after changed value",
+    "scheduler_refresh=serialized scheduler-domain rebuild followed by runqueue-locked overutilized recomputation",
     "serialization=sched_energy_mutex shared with EAS/CPU-mode transitions",
     "governor_policy=unchanged; no EAS gate or CPUFreq governor behavior modified",
     "frequency_mapping=unchanged",
-    "purpose=invalidate and recompute cached root-domain overutilized state after runtime margin changes",
+    "purpose=discard stale Hybrid root-domain cache and recompute it from the live margin after every runtime write",
     "eas_live_read=READ_ONCE(capacity_margin)",
     "hmp_big_and_little_live_read=PASS",
+    "mode_0_HMP=live BIG/LITTLE margin checks",
+    "mode_1_EAS=live fits_capacity margin; HMP overlay disabled",
+    "mode_2_Hybrid=live margin plus refreshed root-domain overutilized state",
+    "cpufreq_governor_independence=EAS/HMP placement checks remain active across governor selection",
 ]) + "\n")
 print(audit.read_text(), end="")
