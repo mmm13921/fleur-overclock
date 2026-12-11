@@ -124,20 +124,43 @@ jobs:
               "ifeq ($(wildcard $(IMGSENSOR_DRIVER_PATH)/$(CONFIG_MTK_PLATFORM_SENSOR)/$(1)),)",
               "ifeq ($(wildcard $(IMGSENSOR_DRIVER_PATH)/$(CONFIG_MTK_PLATFORM_SENSOR)/$(1)/Makefile),)"
           )
+          # This branch's MT6853 platform directory lacks IMX519 sources,
+          # while the shared v1_1 implementation is complete. Route only
+          # this sensor to the shared implementation for a valid build.
+          marker = "$(foreach drv,$(subst $\\",,$(CONFIG_CUSTOM_KERNEL_IMGSENSOR)),$(eval $(call FILTER_DRV,$(drv))))"
+          if marker not in data:
+              raise SystemExit("Cannot locate imgsensor driver selection")
+          data = data.replace(
+              marker,
+              marker + "\\nplatform_drv := $(filter-out imx519_mipi_raw/,$(platform_drv))\\ncommon_drv += ../common/$(COMMON_VERSION)/imx519_mipi_raw/",
+              1
+          )
           camera_makefile.write_text(data)
-          print(f"Fixed fallback for incomplete platform sensor directories: {camera_makefile}")
+          print(f"Routed IMX519 to shared driver: {camera_makefile}")
+
+          # mtk_battery.c references PD_ACTIVE independently of the BQ
+          # charge-pump option; expose the property unconditionally.
+          power_header = Path("kernel/include/linux/power_supply.h")
+          data = power_header.read_text()
+          data = data.replace("\\tPOWER_SUPPLY_PROP_PD_ACTIVE,\\n", "", 1)
+          local_marker = "\\t/* Local extensions */"
+          if local_marker not in data:
+              raise SystemExit("Cannot locate local power-supply properties")
+          data = data.replace(local_marker, local_marker + "\\n\\tPOWER_SUPPLY_PROP_PD_ACTIVE,", 1)
+          power_header.write_text(data)
+          print(f"Enabled unconditional PD_ACTIVE property: {power_header}")
           PY
 
       - name: Build kernel Image.gz-dtb
         run: |
           set -Eeuo pipefail
           cd kernel
-          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 KCFLAGS=-Wno-error=deprecated-non-prototype \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
             "$DEFCONFIG"
-          make -j"$(nproc --all)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make -j"$(nproc --all)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 KCFLAGS=-Wno-error=deprecated-non-prototype \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
