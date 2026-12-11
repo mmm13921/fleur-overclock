@@ -127,26 +127,27 @@ jobs:
           # This branch's MT6853 platform directory lacks IMX519 sources,
           # while the shared v1_1 implementation is complete. Route only
           # this sensor to the shared implementation for a valid build.
-          marker = "$(foreach drv,$(subst $\\",,$(CONFIG_CUSTOM_KERNEL_IMGSENSOR)),$(eval $(call FILTER_DRV,$(drv))))"
-          if marker not in data:
+          lines = data.splitlines()
+          selection = next((i for i, line in enumerate(lines)
+                            if line.startswith("$(foreach drv,") and "FILTER_DRV" in line), None)
+          if selection is None:
               raise SystemExit("Cannot locate imgsensor driver selection")
-          data = data.replace(
-              marker,
-              marker + "\\nplatform_drv := $(filter-out imx519_mipi_raw/,$(platform_drv))\\ncommon_drv += ../common/$(COMMON_VERSION)/imx519_mipi_raw/",
-              1
-          )
-          camera_makefile.write_text(data)
+          lines[selection + 1:selection + 1] = [
+              "platform_drv := $(filter-out imx519_mipi_raw/,$(platform_drv))",
+              "common_drv += ../common/$(COMMON_VERSION)/imx519_mipi_raw/",
+          ]
+          camera_makefile.write_text("\n".join(lines) + "\n")
           print(f"Routed IMX519 to shared driver: {camera_makefile}")
 
           # mtk_battery.c references PD_ACTIVE independently of the BQ
           # charge-pump option; expose the property unconditionally.
           power_header = Path("kernel/include/linux/power_supply.h")
           data = power_header.read_text()
-          data = data.replace("\\tPOWER_SUPPLY_PROP_PD_ACTIVE,\\n", "", 1)
-          local_marker = "\\t/* Local extensions */"
+          data = data.replace("POWER_SUPPLY_PROP_PD_ACTIVE,\n", "", 1)
+          local_marker = "/* Local extensions */"
           if local_marker not in data:
               raise SystemExit("Cannot locate local power-supply properties")
-          data = data.replace(local_marker, local_marker + "\\n\\tPOWER_SUPPLY_PROP_PD_ACTIVE,", 1)
+          data = data.replace(local_marker, local_marker + "\n\tPOWER_SUPPLY_PROP_PD_ACTIVE,", 1)
           power_header.write_text(data)
           print(f"Enabled unconditional PD_ACTIVE property: {power_header}")
           PY
