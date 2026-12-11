@@ -61,6 +61,41 @@ jobs:
           grep -q '^SUBLEVEL = 321$' kernel/Makefile
           test -f "kernel/arch/arm64/configs/$DEFCONFIG"
 
+      - name: Apply MT6781 imgsensor enum compatibility guard
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              Path("kernel/drivers/misc/mediatek/imgsensor/src/common/v1_1/camera_hw/imgsensor_platform.h"),
+              Path("kernel/drivers/misc/mediatek/imgsensor/src/mt6785/camera_hw/imgsensor_cfg_table.h"),
+          ]
+          old = """enum IMGSENSOR_HW_ID {
+          \tIMGSENSOR_HW_ID_MCLK,
+          \tIMGSENSOR_HW_ID_REGULATOR,
+          \tIMGSENSOR_HW_ID_GPIO,
+          \tIMGSENSOR_HW_ID_MAX_NUM,
+          \tIMGSENSOR_HW_ID_NONE = -1
+          };"""
+          new = """#ifndef __IMGSENSOR_HW_ID_ENUM_DEFINED
+          #define __IMGSENSOR_HW_ID_ENUM_DEFINED
+          enum IMGSENSOR_HW_ID {
+          \tIMGSENSOR_HW_ID_MCLK,
+          \tIMGSENSOR_HW_ID_REGULATOR,
+          \tIMGSENSOR_HW_ID_GPIO,
+          \tIMGSENSOR_HW_ID_MAX_NUM,
+          \tIMGSENSOR_HW_ID_NONE = -1
+          };
+          #endif /* __IMGSENSOR_HW_ID_ENUM_DEFINED */"""
+          for path in files:
+              data = path.read_text()
+              if data.count(old) != 1:
+                  raise SystemExit(f"Expected one IMGSENSOR_HW_ID enum in {path}, found {data.count(old)}")
+              path.write_text(data.replace(old, new, 1))
+              print(f"Applied shared enum guard: {path}")
+          PY
+
       - name: Build kernel Image.gz-dtb
         run: |
           set -Eeuo pipefail
@@ -87,6 +122,7 @@ jobs:
             echo "kernel_version=$(make -s O=out ARCH=arm64 kernelrelease)"
             echo "defconfig=$DEFCONFIG"
             echo "compiler=Android Clang r563880c"
+            echo "build_compat_patch=shared IMGSENSOR_HW_ID enum guard for MT6781 imgsensor include collision"
           } > ../artifacts/build-manifest.txt
           cd ..
           sha256sum artifacts/Image.gz-dtb | tee artifacts/Image.gz-dtb.sha256
