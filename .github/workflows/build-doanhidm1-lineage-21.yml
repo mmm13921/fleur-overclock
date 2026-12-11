@@ -228,6 +228,36 @@ jobs:
           if not found:
               raise SystemExit("No chg_type_info definition found")
           PY
+      - name: Fix charger structure compatibility
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("kernel/drivers/power/supply/mediatek/charger/mtk_chg_type_det.c")
+          data = path.read_text()
+          pattern = re.compile(
+              r"#ifdef CONFIG_BQ2597X_CHARGE_PUMP\n"
+              r"(\s*int pd_verifed;\n\s*int pd_active;\n)"
+              r"\s*int pd_type;\n"
+              r"(\s*int apdo_max;\n)"
+              r"#endif"
+          )
+          replacement = (
+              r"\1"
+              r"#ifdef CONFIG_BQ2597X_CHARGE_PUMP\n"
+              r"\tint pd_type;\n"
+              r"#endif\n"
+              r"\2"
+          )
+          updated, count = pattern.subn(replacement, data, count=1)
+          if count != 1:
+              raise SystemExit("Expected guarded pd_verifed/pd_active/pd_type/apdo_max block exactly once")
+          path.write_text(updated)
+          print("Moved pd_verifed, pd_active and apdo_max outside BQ2597X config guard; kept pd_type conditional")
+          PY
+
       - name: Build kernel Image.gz-dtb
         run: |
           set -Eeuo pipefail
