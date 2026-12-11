@@ -1,4 +1,4 @@
-name: MEYS V1.0 - Fleur Stable 4.14.186
+name: MEYS V1 - Fleur Stable 4.14.186
 # Build pristine Xiaomi source and stock fleur_defconfig without kernel patches or config edits.
 
 on:
@@ -52,7 +52,7 @@ jobs:
             echo "source_commit=$ACTUAL"
             echo "kernel_version=4.14.186"
             echo "device_config=fleur_defconfig"
-            echo "kernel_name=MEYS V1.0"
+            echo "kernel_name=MEYS V1"
             echo "source_modifications=none"
           } | tee build-manifest.txt
 
@@ -82,10 +82,10 @@ jobs:
           cp build-manifest.txt artifacts/build-manifest.txt
           sha256sum artifacts/Image.gz-dtb | tee artifacts/Image.gz-dtb.sha256
 
-      - name: Upload MEYS V1.0 kernel
+      - name: Upload MEYS V1 kernel
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V1.0-Fleur-4.14.186
+          name: MEYS-V1
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
