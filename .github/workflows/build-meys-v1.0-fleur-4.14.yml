@@ -7,13 +7,14 @@ on:
       - test/meys-v1.0-fleur-4.14
     paths:
       - ".github/workflows/build-meys-v1.0-fleur-4.14.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: meys-v1.0-fleur-4.14
-  cancel-in-progress: false
+  group: meys-v1.0-fleur-4.14-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -33,14 +34,29 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ca-certificates curl flex git \
+            bc bison build-essential ca-certificates ccache curl flex git \
             libelf-dev libssl-dev lld make python3 dwarves
+
+      - name: Restore compiler and toolchain caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ccache
+            ${{ runner.temp }}/linaro-gcc-6.4.1
+          key: meys-414-toolchain-ccache-v1-${{ runner.os }}-gcc641-${{ env.SOURCE_COMMIT }}
+          restore-keys: |
+            meys-414-toolchain-ccache-v1-${{ runner.os }}-gcc641-
 
       - name: Install mirrored Linaro GCC 6.4.1 cross-toolchains
         run: |
           set -euo pipefail
           TOOLCHAIN_DIR="$RUNNER_TEMP/linaro-gcc-6.4.1"
           mkdir -p "$TOOLCHAIN_DIR"
+          AARCH64_BIN="$TOOLCHAIN_DIR/gcc-linaro-6.4.1-2017.11-x86_64_aarch64-linux-gnu/bin"
+          ARM32_BIN="$TOOLCHAIN_DIR/gcc-linaro-6.4.1-2017.11-x86_64_arm-linux-gnueabihf/bin"
+          if test -x "$AARCH64_BIN/aarch64-linux-gnu-gcc" && test -x "$ARM32_BIN/arm-linux-gnueabihf-gcc"; then
+            echo "Restored cached Linaro toolchains"
+          else
           BASE_URL="https://mirror-us-stl1.armbian.airframes.io/dl/_toolchain"
           AARCH64_ARCHIVE="gcc-linaro-6.4.1-2017.11-x86_64_aarch64-linux-gnu.tar.xz"
           ARM32_ARCHIVE="gcc-linaro-6.4.1-2017.11-x86_64_arm-linux-gnueabihf.tar.xz"
@@ -51,14 +67,15 @@ jobs:
           tar -tJf "$TOOLCHAIN_DIR/$ARM32_ARCHIVE" >/dev/null
           tar -xJf "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE" -C "$TOOLCHAIN_DIR"
           tar -xJf "$TOOLCHAIN_DIR/$ARM32_ARCHIVE" -C "$TOOLCHAIN_DIR"
-          AARCH64_BIN="$TOOLCHAIN_DIR/gcc-linaro-6.4.1-2017.11-x86_64_aarch64-linux-gnu/bin"
-          ARM32_BIN="$TOOLCHAIN_DIR/gcc-linaro-6.4.1-2017.11-x86_64_arm-linux-gnueabihf/bin"
           test -x "$AARCH64_BIN/aarch64-linux-gnu-gcc"
           test -x "$ARM32_BIN/arm-linux-gnueabihf-gcc"
           echo "$AARCH64_BIN" >> "$GITHUB_PATH"
           echo "$ARM32_BIN" >> "$GITHUB_PATH"
           "$AARCH64_BIN/aarch64-linux-gnu-gcc" --version
           "$ARM32_BIN/arm-linux-gnueabihf-gcc" --version
+          mkdir -p "$HOME/.cache/ccache"
+          ccache --set-config=max_size=2G
+          ccache --zero-stats
           printf '%s\n' 'int main(void) { return 0; }' | "$AARCH64_BIN/aarch64-linux-gnu-gcc" -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
 
       - name: Fetch and verify official Xiaomi source
@@ -156,7 +173,7 @@ jobs:
           export KBUILD_BUILD_USER=MEYS
           export KBUILD_BUILD_HOST=fleur
           make -C kernel-src O="$PWD/out" ARCH=arm64 \
-            CC=aarch64-linux-gnu-gcc \
+            CC="ccache aarch64-linux-gnu-gcc" \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabihf- fleur_defconfig
           test -s out/.config
@@ -169,7 +186,7 @@ jobs:
           set -euo pipefail
           make -C kernel-src -j"$(nproc)" O="$PWD/out" \
             ARCH=arm64 SUBARCH=arm64 \
-            CC=aarch64-linux-gnu-gcc \
+            CC="ccache aarch64-linux-gnu-gcc" \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabihf- \
             KCFLAGS=-Wno-error=attributes \
@@ -182,7 +199,7 @@ jobs:
           set -euo pipefail
           make -C kernel-src -j"$(nproc)" O="$PWD/out" \
             ARCH=arm64 SUBARCH=arm64 \
-            CC=aarch64-linux-gnu-gcc \
+            CC="ccache aarch64-linux-gnu-gcc" \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabihf- \
             KCFLAGS=-Wno-error=attributes \
@@ -193,6 +210,7 @@ jobs:
           cp "$IMAGE" artifacts/Image.gz-dtb
           cp build-manifest.txt artifacts/build-manifest.txt
           sha256sum artifacts/Image.gz-dtb | tee artifacts/Image.gz-dtb.sha256
+          ccache --show-stats | tee artifacts/ccache-stats.txt
 
       - name: Package AnyKernel3 flashable ZIP
         env:
