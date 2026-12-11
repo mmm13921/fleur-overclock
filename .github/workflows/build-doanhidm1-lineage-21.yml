@@ -107,7 +107,7 @@ jobs:
           # values behind a config symbol absent from this branch.
           power_header = Path("kernel/include/linux/power_supply.h")
           data = power_header.read_text()
-          verify_block = re.compile(r"#ifdef CONFIG_BATT_VERIFY_BY_DS28E16\\n(.*?)\\n#endif", re.S)
+          verify_block = re.compile(r"#ifdef CONFIG_BATT_VERIFY_BY_DS28E16\n(.*?)\n#endif", re.S)
           match = verify_block.search(data)
           if match:
               data = data[:match.start()] + match.group(1) + data[match.end():]
