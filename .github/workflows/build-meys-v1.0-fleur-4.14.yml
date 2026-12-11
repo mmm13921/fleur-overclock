@@ -36,25 +36,30 @@ jobs:
             bc bison build-essential ca-certificates curl flex git \
             libelf-dev libssl-dev lld make python3 dwarves
 
-      - name: Install Linaro GCC 6.3.1 cross-toolchains
+      - name: Install mirrored Linaro GCC 6.4.1 cross-toolchains
         run: |
           set -euo pipefail
-          TOOLCHAIN_DIR="$RUNNER_TEMP/linaro-gcc-6.3.1"
+          TOOLCHAIN_DIR="$RUNNER_TEMP/linaro-gcc-6.4.1"
           mkdir -p "$TOOLCHAIN_DIR"
-          AARCH64_ARCHIVE="gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu.tar.xz"
-          ARM32_ARCHIVE="gcc-linaro-6.3.1-2017.02-x86_64_arm-linux-gnueabi.tar.xz"
-          BASE_URL="https://releases.linaro.org/components/toolchain/binaries/6.3-2017.02"
-          curl -fL "$BASE_URL/aarch64-linux-gnu/$AARCH64_ARCHIVE" -o "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE"
-          curl -fL "$BASE_URL/arm-linux-gnueabi/$ARM32_ARCHIVE" -o "$TOOLCHAIN_DIR/$ARM32_ARCHIVE"
+          BASE_URL="https://mirror-us-stl1.armbian.airframes.io/dl/_toolchain"
+          AARCH64_ARCHIVE="gcc-linaro-6.4.1-2017.11-x86_64_aarch64-linux-gnu.tar.xz"
+          ARM32_ARCHIVE="gcc-linaro-6.4.1-2017.11-x86_64_arm-linux-gnueabihf.tar.xz"
+          curl --fail --location --retry 3 --retry-all-errors "$BASE_URL/$AARCH64_ARCHIVE" -o "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE"
+          curl --fail --location --retry 3 --retry-all-errors "$BASE_URL/$ARM32_ARCHIVE" -o "$TOOLCHAIN_DIR/$ARM32_ARCHIVE"
+          file "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE" "$TOOLCHAIN_DIR/$ARM32_ARCHIVE"
           tar -tJf "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE" >/dev/null
           tar -tJf "$TOOLCHAIN_DIR/$ARM32_ARCHIVE" >/dev/null
           tar -xJf "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE" -C "$TOOLCHAIN_DIR"
           tar -xJf "$TOOLCHAIN_DIR/$ARM32_ARCHIVE" -C "$TOOLCHAIN_DIR"
-          echo "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin" >> "$GITHUB_PATH"
-          echo "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_arm-linux-gnueabi/bin" >> "$GITHUB_PATH"
-          "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc" --version
-          "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_arm-linux-gnueabi/bin/arm-linux-gnueabi-gcc" --version
-          printf 'int main(void) { return 0; }\\n' | "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc" -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
+          AARCH64_BIN="$TOOLCHAIN_DIR/gcc-linaro-6.4.1-2017.11-x86_64_aarch64-linux-gnu/bin"
+          ARM32_BIN="$TOOLCHAIN_DIR/gcc-linaro-6.4.1-2017.11-x86_64_arm-linux-gnueabihf/bin"
+          test -x "$AARCH64_BIN/aarch64-linux-gnu-gcc"
+          test -x "$ARM32_BIN/arm-linux-gnueabihf-gcc"
+          echo "$AARCH64_BIN" >> "$GITHUB_PATH"
+          echo "$ARM32_BIN" >> "$GITHUB_PATH"
+          "$AARCH64_BIN/aarch64-linux-gnu-gcc" --version
+          "$ARM32_BIN/arm-linux-gnueabihf-gcc" --version
+          printf 'int main(void) { return 0; }\\n' | "$AARCH64_BIN/aarch64-linux-gnu-gcc" -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
 
       - name: Fetch and verify official Xiaomi source
         run: |
@@ -73,7 +78,7 @@ jobs:
             echo "kernel_version=4.14.186"
             echo "device_config=fleur_defconfig"
             echo "kernel_name=MEYS V1.0"
-            echo "toolchain=Linaro GCC 6.3.1"
+            echo "toolchain=Linaro GCC 6.4.1-2017.11"
             echo "source_modifications=none"
           } | tee build-manifest.txt
 
@@ -87,7 +92,7 @@ jobs:
           make -C kernel-src O="$PWD/out" ARCH=arm64 \
             CC=aarch64-linux-gnu-gcc \
             CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- fleur_defconfig
+            CROSS_COMPILE_ARM32=arm-linux-gnueabihf- fleur_defconfig
           cp out/.config kernel.config
 
       - name: Compile Image.gz-dtb
@@ -99,7 +104,7 @@ jobs:
             ARCH=arm64 \
             CC=aarch64-linux-gnu-gcc \
             CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabihf- \
             V=1 \
             Image.gz-dtb
           test -s out/arch/arm64/boot/Image.gz-dtb
