@@ -59,7 +59,7 @@ jobs:
           echo "$ARM32_BIN" >> "$GITHUB_PATH"
           "$AARCH64_BIN/aarch64-linux-gnu-gcc" --version
           "$ARM32_BIN/arm-linux-gnueabihf-gcc" --version
-          printf 'int main(void) { return 0; }\\n' | "$AARCH64_BIN/aarch64-linux-gnu-gcc" -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
+          printf '%s\n' 'int main(void) { return 0; }' | "$AARCH64_BIN/aarch64-linux-gnu-gcc" -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
 
       - name: Fetch and verify official Xiaomi source
         run: |
