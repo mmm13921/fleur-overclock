@@ -43,6 +43,10 @@ jobs:
           test -x /usr/bin/arm-linux-gnueabi-gcc-11
           sudo ln -sfn /usr/bin/aarch64-linux-gnu-gcc-11 /usr/local/bin/aarch64-linux-gnu-gcc
           sudo ln -sfn /usr/bin/arm-linux-gnueabi-gcc-11 /usr/local/bin/arm-linux-gnueabi-gcc
+          export PATH="/usr/local/bin:$PATH"
+          aarch64-linux-gnu-gcc --version
+          arm-linux-gnueabi-gcc --version
+          printf 'int main(void) { return 0; }\n' | aarch64-linux-gnu-gcc -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
 
       - name: Fetch and verify official Xiaomi source
         run: |
