@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     name: MEYS V1.0
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
       SOURCE_URL: https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git
@@ -33,7 +33,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ca-certificates curl flex git \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            gcc-11-aarch64-linux-gnu gcc-11-arm-linux-gnueabi \
             libelf-dev libssl-dev lld make python3 dwarves
 
       - name: Fetch and verify official Xiaomi source
@@ -78,7 +78,7 @@ jobs:
             ARCH=arm64 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            'KCFLAGS=-Wno-error -Wno-error=array-compare' \
+            'KCFLAGS=-Wno-error -Wno-error=array-compare -Wno-error=format' \
             Image.gz-dtb
           test -s out/arch/arm64/boot/Image.gz-dtb
           mkdir -p artifacts
