@@ -82,6 +82,55 @@ jobs:
             echo "source_modifications=none"
           } | tee build-manifest.txt
 
+      - name: Apply minimal GCC 6 compatibility fixes
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("kernel-src")
+          changes = {
+              "include/linux/keyslot-manager.h": [
+                  ("inline void ksm_flock(struct keyslot_manager *ksm, unsigned int flags);",
+                   "void ksm_flock(struct keyslot_manager *ksm, unsigned int flags);"),
+              ],
+              "block/keyslot-manager.c": [
+                  ("inline void ksm_flock(struct keyslot_manager *ksm, unsigned int flags)\\n{",
+                   "void ksm_flock(struct keyslot_manager *ksm, unsigned int flags)\\n{"),
+              ],
+              "include/linux/blk-crypto.h": [
+                  ("inline void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);",
+                   "void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);"),
+              ],
+              "block/blk-crypto.c": [
+                  ("inline void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags)\\n{",
+                   "void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags)\\n{"),
+              ],
+              "drivers/input/keyboard/mediatek/kpd.c": [
+                  ('kpd_info("kpdpwr_reset_store kpdpwr_status = %d\\n", kpdpwr_status);',
+                   'kpd_info("kpdpwr_reset_store kpdpwr_status = %lu\\n", kpdpwr_status);'),
+              ],
+          }
+
+          for name, replacements in changes.items():
+              path = root / name
+              data = path.read_text()
+              for old, new in replacements:
+                  count = data.count(old)
+                  if count != 1:
+                      raise SystemExit(f"{name}: expected one match, found {count}: {old}")
+                  data = data.replace(old, new, 1)
+              path.write_text(data)
+              print(f"patched {name}")
+
+          # Verify the exported flock functions are ordinary external functions.
+          for name in ("include/linux/keyslot-manager.h", "block/keyslot-manager.c",
+                       "include/linux/blk-crypto.h", "block/blk-crypto.c"):
+              data = (root / name).read_text()
+              if "inline void ksm_flock" in data or "inline void blk_crypto_flock" in data:
+                  raise SystemExit(f"inline flock declaration/definition remains in {name}")
+          PY
+
       - name: Configure stock fleur_defconfig
         run: |
           set -euo pipefail
