@@ -139,6 +139,17 @@ jobs:
           print("verified external flock declarations and implementations")
           PY
 
+      - name: Validate build scripts and toolchain
+        run: |
+          set -euo pipefail
+          python3 -m py_compile - <<'PY'
+          print("Python runtime ready")
+          PY
+          aarch64-linux-gnu-gcc --version | head -n 1
+          arm-linux-gnueabihf-gcc --version | head -n 1
+          printf '%s\\n' 'int main(void) { return 0; }' | aarch64-linux-gnu-gcc -x c -c -o /tmp/arm64-smoke.o -
+          test -s /tmp/arm64-smoke.o
+
       - name: Configure stock fleur_defconfig
         run: |
           set -euo pipefail
@@ -150,29 +161,83 @@ jobs:
             CC=aarch64-linux-gnu-gcc \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabihf- fleur_defconfig
+          test -s out/.config
           cp out/.config kernel.config
+          mkdir -p artifacts
+          cp kernel.config artifacts/kernel.config
 
-      - name: Compile Image.gz-dtb
+      - name: Compile vmlinux
         run: |
           set -euo pipefail
-          export ARCH=arm64
-          export SUBARCH=arm64
           make -C kernel-src -j"$(nproc)" O="$PWD/out" \
-            ARCH=arm64 \
+            ARCH=arm64 SUBARCH=arm64 \
             CC=aarch64-linux-gnu-gcc \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabihf- \
             KCFLAGS=-Wno-error=attributes \
-            V=1 \
-            Image.gz-dtb
-          test -s out/arch/arm64/boot/Image.gz-dtb
-          mkdir -p artifacts
-          cp out/arch/arm64/boot/Image.gz-dtb artifacts/
-          cp kernel.config artifacts/kernel.config
+            V=1 vmlinux
+          test -s out/vmlinux
+          file out/vmlinux | tee artifacts/vmlinux-file.txt
+
+      - name: Compile Image.gz-dtb
+        run: |
+          set -euo pipefail
+          make -C kernel-src -j"$(nproc)" O="$PWD/out" \
+            ARCH=arm64 SUBARCH=arm64 \
+            CC=aarch64-linux-gnu-gcc \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabihf- \
+            KCFLAGS=-Wno-error=attributes \
+            V=1 Image.gz-dtb
+          IMAGE="out/arch/arm64/boot/Image.gz-dtb"
+          test -s "$IMAGE"
+          file "$IMAGE" | tee artifacts/Image.gz-dtb-file.txt
+          cp "$IMAGE" artifacts/Image.gz-dtb
           cp build-manifest.txt artifacts/build-manifest.txt
           sha256sum artifacts/Image.gz-dtb | tee artifacts/Image.gz-dtb.sha256
 
-      - name: Upload MEYS V1 kernel
+      - name: Package AnyKernel3 flashable ZIP
+        env:
+          AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+        run: |
+          set -euo pipefail
+          AK_DIR="$RUNNER_TEMP/AnyKernel3"
+          mkdir -p "$AK_DIR"
+          git -C "$AK_DIR" init
+          git -C "$AK_DIR" remote add origin https://github.com/osm0sis/AnyKernel3.git
+          git -C "$AK_DIR" fetch --depth=1 origin "$AK3_COMMIT"
+          git -C "$AK_DIR" checkout --detach FETCH_HEAD
+          rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
+          cat > "$AK_DIR/anykernel.sh" <<'AK3'
+          #!/sbin/sh
+          properties() { '
+          kernel.string=MEYS V1.0
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=fleur
+          device.name2=miel
+          device.name3=missi
+          '; }
+          BLOCK=auto
+          IS_SLOT_DEVICE=auto
+          RAMDISK_COMPRESSION=auto
+          PATCH_VBMETA_FLAG=auto
+          . tools/ak3-core.sh
+          ui_print "MEYS V1.0 - fleur / MT6781"
+          dump_boot
+          write_boot
+          AK3
+          cp artifacts/Image.gz-dtb "$AK_DIR/Image.gz-dtb"
+          cp artifacts/kernel.config artifacts/build-manifest.txt "$AK_DIR/"
+          ZIP="$GITHUB_WORKSPACE/artifacts/MEYS-V1.0-AnyKernel3.zip"
+          (cd "$AK_DIR" && zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt)
+          unzip -t "$ZIP"
+          sha256sum "$ZIP" | tee artifacts/MEYS-V1.0-AnyKernel3.zip.sha256
+
+      - name: Upload MEYS V1.0 kernel and flashable ZIP
         uses: actions/upload-artifact@v4
         with:
           name: MEYS V1.0
