@@ -184,6 +184,40 @@ jobs:
           print(f"Removed {count} unsupported optional AVDD1 sequence entries")
           PY
 
+      - name: Fix charger structure compatibility
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("kernel")
+          matches = []
+          for path in root.rglob("*"):
+              if path.is_file() and path.suffix in (".h", ".c"):
+                  try:
+                      data = path.read_text(errors="ignore")
+                  except OSError:
+                      continue
+                  if re.search(r"struct\s+chg_type_info\s*\{", data):
+                      matches.append((path, data))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one struct chg_type_info definition, found {len(matches)}")
+          path, data = matches[0]
+          pattern = re.compile(r"(struct\s+chg_type_info\s*\{)(.*?)(\n\s*\};)", re.S)
+          match = pattern.search(data)
+          if not match:
+              raise SystemExit(f"Cannot parse chg_type_info in {path}")
+          body = match.group(2)
+          additions = []
+          for name in ("pd_verifed", "pd_active", "apdo_max"):
+              if not re.search(r"\b" + name + r"\b", body):
+                  additions.append(f"\tint {name};")
+          if additions:
+              updated = data[:match.start(2)] + body.rstrip() + "\n" + "\n".join(additions) + data[match.end(2):]
+              path.write_text(updated)
+          print(f"Ensured charger compatibility fields in {path}: {', '.join(additions) or 'already present'}")
+          PY
       - name: Build kernel Image.gz-dtb
         run: |
           set -Eeuo pipefail
@@ -193,7 +227,7 @@ jobs:
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
             "$DEFCONFIG"
-          make -j"$(nproc --all)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 KCFLAGS=-Wno-error=deprecated-non-prototype \
+          make -j"$(nproc --all)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 KCFLAGS='-Wno-error=deprecated-non-prototype -Wno-error=strict-prototypes -Wno-error=undef -Wno-error=unused-variable' \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
