@@ -92,7 +92,7 @@ jobs:
             CC=aarch64-linux-gnu-gcc \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            'KCFLAGS=-Wno-error -Wno-error=array-compare -Wno-error=format' \
+            V=1 \
             Image.gz-dtb
           test -s out/arch/arm64/boot/Image.gz-dtb
           mkdir -p artifacts
