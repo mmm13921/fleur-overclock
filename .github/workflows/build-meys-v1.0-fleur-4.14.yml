@@ -1,5 +1,5 @@
 name: MEYS V1.0
-# Build pristine Xiaomi source and stock fleur_defconfig without kernel patches or config edits.
+# MEYS V1.0
 
 on:
   push:
