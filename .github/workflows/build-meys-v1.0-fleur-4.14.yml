@@ -31,22 +31,27 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ca-certificates curl flex git \
-            gcc-11-aarch64-linux-gnu gcc-11-arm-linux-gnueabi \
             libelf-dev libssl-dev lld make python3 dwarves
 
-      - name: Link GCC 11 cross-compiler names
+      - name: Install Linaro GCC 6.3.1 cross-toolchains
         run: |
           set -euo pipefail
-          test -x /usr/bin/aarch64-linux-gnu-gcc-11
-          test -x /usr/bin/arm-linux-gnueabi-gcc-11
-          sudo ln -sfn /usr/bin/aarch64-linux-gnu-gcc-11 /usr/local/bin/aarch64-linux-gnu-gcc
-          sudo ln -sfn /usr/bin/arm-linux-gnueabi-gcc-11 /usr/local/bin/arm-linux-gnueabi-gcc
-          export PATH="/usr/local/bin:$PATH"
-          aarch64-linux-gnu-gcc --version
-          arm-linux-gnueabi-gcc --version
-          printf 'int main(void) { return 0; }\n' | aarch64-linux-gnu-gcc -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
+          TOOLCHAIN_DIR="$RUNNER_TEMP/linaro-gcc-6.3.1"
+          mkdir -p "$TOOLCHAIN_DIR"
+          AARCH64_ARCHIVE="gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu.tar.xz"
+          ARM32_ARCHIVE="gcc-linaro-6.3.1-2017.02-x86_64_arm-linux-gnueabi.tar.xz"
+          BASE_URL="https://releases.linaro.org/components/toolchain/binaries/6.3-2017.02"
+          curl -fL "$BASE_URL/aarch64-linux-gnu/$AARCH64_ARCHIVE" -o "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE"
+          curl -fL "$BASE_URL/arm-linux-gnueabi/$ARM32_ARCHIVE" -o "$TOOLCHAIN_DIR/$ARM32_ARCHIVE"
+          tar -tJf "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE" >/dev/null
+          tar -tJf "$TOOLCHAIN_DIR/$ARM32_ARCHIVE" >/dev/null
+          tar -xJf "$TOOLCHAIN_DIR/$AARCH64_ARCHIVE" -C "$TOOLCHAIN_DIR"
+          tar -xJf "$TOOLCHAIN_DIR/$ARM32_ARCHIVE" -C "$TOOLCHAIN_DIR"
+          echo "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin" >> "$GITHUB_PATH"
+          echo "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_arm-linux-gnueabi/bin" >> "$GITHUB_PATH"
+          "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc" --version
+          "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_arm-linux-gnueabi/bin/arm-linux-gnueabi-gcc" --version
+          printf 'int main(void) { return 0; }\n' | "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc" -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
 
       - name: Fetch and verify official Xiaomi source
         run: |
