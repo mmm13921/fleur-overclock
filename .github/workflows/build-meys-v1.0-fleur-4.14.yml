@@ -123,12 +123,20 @@ jobs:
               path.write_text(data)
               print(f"patched {name}")
 
-          # Verify the exported flock functions are ordinary external functions.
-          for name in ("include/linux/keyslot-manager.h", "block/keyslot-manager.c",
-                       "include/linux/blk-crypto.h", "block/blk-crypto.c"):
+          # The blk-crypto header intentionally retains a static-inline fallback
+          # in its CONFIG-disabled branch. Verify only the exported declarations
+          # and out-of-line implementations; do not reject that fallback.
+          checks = {
+              "include/linux/keyslot-manager.h": "void ksm_flock(struct keyslot_manager *ksm, unsigned int flags);",
+              "block/keyslot-manager.c": "void ksm_flock(struct keyslot_manager *ksm, unsigned int flags)" + chr(10) + "{",
+              "include/linux/blk-crypto.h": "void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);",
+              "block/blk-crypto.c": "void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags)" + chr(10) + "{",
+          }
+          for name, expected in checks.items():
               data = (root / name).read_text()
-              if "inline void ksm_flock" in data or "inline void blk_crypto_flock" in data:
-                  raise SystemExit(f"inline flock declaration/definition remains in {name}")
+              if expected not in data:
+                  raise SystemExit(f"{name}: expected external flock declaration/definition not found")
+          print("verified external flock declarations and implementations")
           PY
 
       - name: Configure stock fleur_defconfig
