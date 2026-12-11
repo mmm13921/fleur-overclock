@@ -72,11 +72,10 @@ jobs:
               Path("kernel/drivers/misc/mediatek/imgsensor/src/common/v1_1/camera_hw/imgsensor_platform.h"),
               Path("kernel/drivers/misc/mediatek/imgsensor/src/mt6785/camera_hw/imgsensor_cfg_table.h"),
           ]
-          pattern = re.compile(r"enum\\s+IMGSENSOR_HW_ID\\s*\\{.*?\\};", re.S)
-          guard = "#ifndef __IMGSENSOR_HW_ID_ENUM_DEFINED\\n#define __IMGSENSOR_HW_ID_ENUM_DEFINED\\n\\\\1\\n#endif /* __IMGSENSOR_HW_ID_ENUM_DEFINED */"
+          pattern = re.compile(r"enum\s+IMGSENSOR_HW_ID\s*\{.*?\};", re.S)
           for path in files:
               data = path.read_text()
-              updated, count = pattern.subn(lambda m: "#ifndef __IMGSENSOR_HW_ID_ENUM_DEFINED\\n#define __IMGSENSOR_HW_ID_ENUM_DEFINED\\n" + m.group(0) + "\\n#endif /* __IMGSENSOR_HW_ID_ENUM_DEFINED */", data, count=1)
+              updated, count = pattern.subn(lambda m: "#ifndef __IMGSENSOR_HW_ID_ENUM_DEFINED\n#define __IMGSENSOR_HW_ID_ENUM_DEFINED\n" + m.group(0) + "\n#endif /* __IMGSENSOR_HW_ID_ENUM_DEFINED */", data, count=1)
               if count != 1:
                   raise SystemExit(f"Expected exactly one IMGSENSOR_HW_ID enum in {path}, found {count}")
               path.write_text(updated)
