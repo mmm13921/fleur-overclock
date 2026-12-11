@@ -1,4 +1,4 @@
-name: MEYS V1 - Fleur Stable 4.14.186
+name: MEYS V1
 # Build pristine Xiaomi source and stock fleur_defconfig without kernel patches or config edits.
 
 on:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build official fleur-s-oss 4.14.186 unchanged
+    name: Build MEYS V1
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential clang-14 lld-14 flex git \
+            bc bison build-essential flex git \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
             libelf-dev libssl-dev make python3 dwarves
 
@@ -60,8 +60,6 @@ jobs:
         run: |
           set -euo pipefail
           export ARCH=arm64
-          export CC=clang-14
-          export LD=ld.lld-14
           export KBUILD_BUILD_USER=MEYS
           export KBUILD_BUILD_HOST=fleur
           make -C kernel-src O="$PWD/out" ARCH=arm64 fleur_defconfig
@@ -71,8 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           make -C kernel-src -j"$(nproc)" O="$PWD/out" \
-            ARCH=arm64 CC=clang-14 LD=ld.lld-14 LLVM=1 \
-            CROSS_COMPILE=aarch64-linux-gnu- \
+            ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             Image.gz-dtb
           test -s out/arch/arm64/boot/Image.gz-dtb
