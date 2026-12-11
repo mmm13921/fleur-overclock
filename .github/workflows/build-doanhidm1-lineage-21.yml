@@ -47,6 +47,8 @@ jobs:
           echo "57b456636aa9c3f5e159bc1dd6eddd7c6de654281cad84376e408a5d35f91bab  $RUNNER_TEMP/clang-r563880c.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/clang-r563880c.tar.gz" -C "$RUNNER_TEMP/clang-r563880c"
           test -x "$RUNNER_TEMP/clang-r563880c/bin/clang"
+          test -x "$RUNNER_TEMP/clang-r563880c/bin/ld.lld"
+          "$RUNNER_TEMP/clang-r563880c/bin/clang" --version
           echo "$RUNNER_TEMP/clang-r563880c/bin" >> "$GITHUB_PATH"
 
       - name: Clone exact upstream source
@@ -72,6 +74,7 @@ jobs:
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             Image.gz-dtb
           test -s out/arch/arm64/boot/Image.gz-dtb
+          file out/arch/arm64/boot/Image.gz-dtb
           mkdir -p ../artifacts
           cp out/arch/arm64/boot/Image.gz-dtb ../artifacts/
           cp out/.config ../artifacts/kernel.config
