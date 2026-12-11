@@ -1,5 +1,5 @@
 name: MEYS V1.0 - Fleur Stable 4.14.186
-# Trigger initial stock-source compilation.
+# Build pristine Xiaomi source and stock fleur_defconfig without kernel patches or config edits.
 
 on:
   push:
@@ -65,8 +65,6 @@ jobs:
           export KBUILD_BUILD_USER=MEYS
           export KBUILD_BUILD_HOST=fleur
           make -C kernel-src O="$PWD/out" ARCH=arm64 fleur_defconfig
-          kernel-src/scripts/config --file out/.config --set-str LOCALVERSION "-MEYS-V1.0"
-          make -C kernel-src O="$PWD/out" ARCH=arm64 olddefconfig
           cp out/.config kernel.config
 
       - name: Compile Image.gz-dtb
