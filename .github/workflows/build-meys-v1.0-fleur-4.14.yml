@@ -1,4 +1,4 @@
-name: MEYS V1
+name: MEYS V1.0
 # Build pristine Xiaomi source and stock fleur_defconfig without kernel patches or config edits.
 
 on:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: MEYS V1
+    name: MEYS V1.0
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -52,7 +52,7 @@ jobs:
             echo "source_commit=$ACTUAL"
             echo "kernel_version=4.14.186"
             echo "device_config=fleur_defconfig"
-            echo "kernel_name=MEYS V1"
+            echo "kernel_name=MEYS V1.0"
             echo "toolchain=GNU GCC cross-compiler (Ubuntu runner)"
             echo "source_modifications=none"
           } | tee build-manifest.txt
@@ -78,7 +78,7 @@ jobs:
             ARCH=arm64 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            KCFLAGS=-Wno-error=array-compare \
+            KCFLAGS=-Wno-error \
             Image.gz-dtb
           test -s out/arch/arm64/boot/Image.gz-dtb
           mkdir -p artifacts
@@ -90,7 +90,7 @@ jobs:
       - name: Upload MEYS V1 kernel
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS V1
+          name: MEYS V1.0
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
