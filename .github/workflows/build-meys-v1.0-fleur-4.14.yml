@@ -36,6 +36,14 @@ jobs:
             gcc-11-aarch64-linux-gnu gcc-11-arm-linux-gnueabi \
             libelf-dev libssl-dev lld make python3 dwarves
 
+      - name: Link GCC 11 cross-compiler names
+        run: |
+          set -euo pipefail
+          test -x /usr/bin/aarch64-linux-gnu-gcc-11
+          test -x /usr/bin/arm-linux-gnueabi-gcc-11
+          sudo ln -sfn /usr/bin/aarch64-linux-gnu-gcc-11 /usr/local/bin/aarch64-linux-gnu-gcc
+          sudo ln -sfn /usr/bin/arm-linux-gnueabi-gcc-11 /usr/local/bin/arm-linux-gnueabi-gcc
+
       - name: Fetch and verify official Xiaomi source
         run: |
           set -euo pipefail
