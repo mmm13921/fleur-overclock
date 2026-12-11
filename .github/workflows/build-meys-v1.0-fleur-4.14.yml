@@ -30,7 +30,10 @@ jobs:
 
       - name: Install build dependencies
         run: |
+          set -euo pipefail
           sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates curl flex git \
             libelf-dev libssl-dev lld make python3 dwarves
 
       - name: Install Linaro GCC 6.3.1 cross-toolchains
@@ -51,7 +54,7 @@ jobs:
           echo "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_arm-linux-gnueabi/bin" >> "$GITHUB_PATH"
           "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc" --version
           "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_arm-linux-gnueabi/bin/arm-linux-gnueabi-gcc" --version
-          printf 'int main(void) { return 0; }\n' | "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc" -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
+          printf 'int main(void) { return 0; }\\n' | "$TOOLCHAIN_DIR/gcc-linaro-6.3.1-2017.02-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc" -x c -fstack-protector-strong -c -o /tmp/stack-protector-test.o -
 
       - name: Fetch and verify official Xiaomi source
         run: |
@@ -70,7 +73,7 @@ jobs:
             echo "kernel_version=4.14.186"
             echo "device_config=fleur_defconfig"
             echo "kernel_name=MEYS V1.0"
-            echo "toolchain=GNU GCC cross-compiler (Ubuntu runner)"
+            echo "toolchain=Linaro GCC 6.3.1"
             echo "source_modifications=none"
           } | tee build-manifest.txt
 
