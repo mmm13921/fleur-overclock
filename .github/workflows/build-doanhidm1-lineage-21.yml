@@ -258,6 +258,45 @@ jobs:
           print("Moved pd_verifed, pd_active and apdo_max outside BQ2597X config guard; kept pd_type conditional")
           PY
 
+      - name: Fix charger local declarations
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("kernel/drivers/power/supply/mediatek/charger/mtk_switch_charging2.c")
+          data = path.read_text()
+          old = """\tint tmp = battery_get_bat_temperature();
+          #ifdef CONFIG_BQ2597X_CHARGE_PUMP
+          \tint battery_capacity = 0;
+          \tstatic int qc2_recheck = 0;
+          \tbool bq_charge_done = false;
+          \tstruct power_supply *usb_psy;
+          \tstruct mt_charger *mt_chg = NULL;
+          \tif(info->usb_psy){
+          \t\tpr_err("ww_test usb_psy is NULL!/n");
+          \t\tmt_chg = power_supply_get_drvdata(info->usb_psy);
+          \t}
+          \tusb_psy = power_supply_get_by_name("usb");
+          """
+          new = """\tint tmp = battery_get_bat_temperature();
+          \tstatic int qc2_recheck = 0;
+          \tstruct mt_charger *mt_chg = NULL;
+          \tif (info->usb_psy)
+          \t\tmt_chg = power_supply_get_drvdata(info->usb_psy);
+          #ifdef CONFIG_BQ2597X_CHARGE_PUMP
+          \tint battery_capacity = 0;
+          \tbool bq_charge_done = false;
+          \tstruct power_supply *usb_psy;
+          \tusb_psy = power_supply_get_by_name("usb");
+          """
+          if old not in data:
+              raise SystemExit("Expected exact charger declaration block was not found; refusing unsafe edit")
+          data = data.replace(old, new, 1)
+          path.write_text(data)
+          print("Moved qc2_recheck and mt_chg declarations/initialization outside BQ2597X guard")
+          PY
+
       - name: Build kernel Image.gz-dtb
         run: |
           set -Eeuo pipefail
