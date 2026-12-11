@@ -142,9 +142,7 @@ jobs:
       - name: Validate build scripts and toolchain
         run: |
           set -euo pipefail
-          python3 -m py_compile - <<'PY'
-          print("Python runtime ready")
-          PY
+          python3 -c 'print("Python runtime ready")'
           aarch64-linux-gnu-gcc --version | head -n 1
           arm-linux-gnueabihf-gcc --version | head -n 1
           printf '%s\\n' 'int main(void) { return 0; }' | aarch64-linux-gnu-gcc -x c -c -o /tmp/arm64-smoke.o -
