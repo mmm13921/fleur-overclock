@@ -1,0 +1,92 @@
+name: MEYS V1.0 - Fleur Stable 4.14.186
+
+on:
+  push:
+    branches:
+      - test/meys-v1.0-fleur-4.14
+    paths:
+      - ".github/workflows/build-meys-v1.0-fleur-4.14.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meys-v1.0-fleur-4.14
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build official fleur-s-oss 4.14.186 unchanged
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      SOURCE_URL: https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git
+      SOURCE_REF: fleur-s-oss
+      SOURCE_COMMIT: 32022887f842ec64e317fc22745fedf35e982837
+    steps:
+      - name: Checkout build workflow
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential clang-14 lld-14 flex git \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            libelf-dev libssl-dev make python3 dwarves
+
+      - name: Fetch and verify official Xiaomi source
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --branch "$SOURCE_REF" "$SOURCE_URL" kernel-src
+          ACTUAL="$(git -C kernel-src rev-parse HEAD)"
+          test "$ACTUAL" = "$SOURCE_COMMIT"
+          grep -q '^VERSION = 4$' kernel-src/Makefile
+          grep -q '^PATCHLEVEL = 14$' kernel-src/Makefile
+          grep -q '^SUBLEVEL = 186$' kernel-src/Makefile
+          test -s kernel-src/arch/arm64/configs/fleur_defconfig
+          {
+            echo "source_url=$SOURCE_URL"
+            echo "source_ref=$SOURCE_REF"
+            echo "source_commit=$ACTUAL"
+            echo "kernel_version=4.14.186"
+            echo "device_config=fleur_defconfig"
+            echo "kernel_name=MEYS V1.0"
+            echo "source_modifications=none"
+          } | tee build-manifest.txt
+
+      - name: Configure stock fleur_defconfig
+        run: |
+          set -euo pipefail
+          export ARCH=arm64
+          export CC=clang-14
+          export LD=ld.lld-14
+          export KBUILD_BUILD_USER=MEYS
+          export KBUILD_BUILD_HOST=fleur
+          make -C kernel-src O="$PWD/out" ARCH=arm64 fleur_defconfig
+          kernel-src/scripts/config --file out/.config --set-str LOCALVERSION "-MEYS-V1.0"
+          make -C kernel-src O="$PWD/out" ARCH=arm64 olddefconfig
+          cp out/.config kernel.config
+
+      - name: Compile Image.gz-dtb
+        run: |
+          set -euo pipefail
+          make -C kernel-src -j"$(nproc)" O="$PWD/out" \
+            ARCH=arm64 CC=clang-14 LD=ld.lld-14 LLVM=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            Image.gz-dtb
+          test -s out/arch/arm64/boot/Image.gz-dtb
+          mkdir -p artifacts
+          cp out/arch/arm64/boot/Image.gz-dtb artifacts/
+          cp kernel.config artifacts/kernel.config
+          cp build-manifest.txt artifacts/build-manifest.txt
+          sha256sum artifacts/Image.gz-dtb | tee artifacts/Image.gz-dtb.sha256
+
+      - name: Upload MEYS V1.0 kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEYS-V1.0-Fleur-4.14.186
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
