@@ -1,0 +1,141 @@
+name: Doanh kernel fleur lineage-21 build
+run-name: Doanh fleur 4.19.321 - lineage-21
+
+on:
+  push:
+    branches:
+      - test/doanhidm1-lineage-21-build
+    paths:
+      - .github/workflows/build-doanhidm1-lineage-21.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doanhidm1-lineage-21-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      SOURCE_REPO: https://github.com/doanhidm1/kernel_xiaomi_fleur.git
+      SOURCE_REF: lineage-21
+      DEFCONFIG: k6781v1_64_k419_defconfig
+    steps:
+      - name: Checkout build workflow
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates curl flex git \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev \
+            libssl-dev lld make python3 zip unzip
+
+      - name: Install Android Clang r563880c
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/clang-r563880c"
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL \
+            "https://github.com/SA9990/Toolchain/releases/download/clang-r563880c/clang-r563880c.tar.gz" \
+            -o "$RUNNER_TEMP/clang-r563880c.tar.gz"
+          echo "57b456636aa9c3f5e159bc1dd6eddd7c6de654281cad84376e408a5d35f91bab  $RUNNER_TEMP/clang-r563880c.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/clang-r563880c.tar.gz" -C "$RUNNER_TEMP/clang-r563880c"
+          test -x "$RUNNER_TEMP/clang-r563880c/bin/clang"
+          echo "$RUNNER_TEMP/clang-r563880c/bin" >> "$GITHUB_PATH"
+
+      - name: Clone exact upstream source
+        run: |
+          set -Eeuo pipefail
+          git clone --depth=1 --single-branch --branch "$SOURCE_REF" "$SOURCE_REPO" kernel
+          git -C kernel rev-parse HEAD | tee source-commit.txt
+          grep -q '^VERSION = 4$' kernel/Makefile
+          grep -q '^PATCHLEVEL = 19$' kernel/Makefile
+          grep -q '^SUBLEVEL = 321$' kernel/Makefile
+          test -f "kernel/arch/arm64/configs/$DEFCONFIG"
+
+      - name: Build kernel Image.gz-dtb
+        run: |
+          set -Eeuo pipefail
+          cd kernel
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            "$DEFCONFIG"
+          make -j"$(nproc --all)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            Image.gz-dtb
+          test -s out/arch/arm64/boot/Image.gz-dtb
+          mkdir -p ../artifacts
+          cp out/arch/arm64/boot/Image.gz-dtb ../artifacts/
+          cp out/.config ../artifacts/kernel.config
+          {
+            echo "source_repo=$SOURCE_REPO"
+            echo "source_ref=$SOURCE_REF"
+            echo "source_commit=$(git rev-parse HEAD)"
+            echo "kernel_version=$(make -s O=out ARCH=arm64 kernelrelease)"
+            echo "defconfig=$DEFCONFIG"
+            echo "compiler=Android Clang r563880c"
+          } > ../artifacts/build-manifest.txt
+          cd ..
+          sha256sum artifacts/Image.gz-dtb | tee artifacts/Image.gz-dtb.sha256
+
+      - name: Package AnyKernel3
+        run: |
+          set -Eeuo pipefail
+          AK_DIR="$RUNNER_TEMP/AnyKernel3"
+          AK3_COMMIT=41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+          mkdir -p "$AK_DIR"
+          git -C "$AK_DIR" init
+          git -C "$AK_DIR" remote add origin https://github.com/osm0sis/AnyKernel3.git
+          git -C "$AK_DIR" fetch --depth=1 origin "$AK3_COMMIT"
+          git -C "$AK_DIR" checkout --detach FETCH_HEAD
+          rm -rf "$AK_DIR/.git" "$AK_DIR/.github"
+          cat > "$AK_DIR/anykernel.sh" <<'AK3'
+          #!/sbin/sh
+          properties() { '
+          kernel.string=Doanh Fleur Lineage-21
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=fleur
+          device.name2=miel
+          device.name3=missi
+          '; }
+          BLOCK=auto;
+          IS_SLOT_DEVICE=auto;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+          . tools/ak3-core.sh;
+          ui_print "Doanh Fleur 4.19.321";
+          ui_print "Source: doanhidm1/kernel_xiaomi_fleur";
+          ui_print "Branch: lineage-21";
+          dump_boot;
+          write_boot;
+          AK3
+          cp artifacts/Image.gz-dtb "$AK_DIR/"
+          cp artifacts/build-manifest.txt "$AK_DIR/"
+          cp artifacts/kernel.config "$AK_DIR/"
+          (
+            cd "$AK_DIR"
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/Doanh-Fleur-Lineage-21-AnyKernel3.zip" \
+              META-INF tools LICENSE anykernel.sh Image.gz-dtb build-manifest.txt kernel.config
+          )
+          unzip -t artifacts/Doanh-Fleur-Lineage-21-AnyKernel3.zip
+          sha256sum artifacts/Doanh-Fleur-Lineage-21-AnyKernel3.zip | tee artifacts/Doanh-Fleur-Lineage-21-AnyKernel3.zip.sha256
+
+      - name: Upload kernel and flashable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Doanh-Fleur-Lineage-21
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
