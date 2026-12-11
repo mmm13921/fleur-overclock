@@ -80,6 +80,27 @@ jobs:
                   raise SystemExit(f"Expected exactly one IMGSENSOR_HW_ID enum in {path}, found {count}")
               path.write_text(updated)
               print(f"Guarded IMGSENSOR_HW_ID enum: {path}")
+
+          # MT6781 selects the MT6853 camera table, whose sensor map uses
+          # I2C bus IDs 0..7. Some shared MT6785 headers expose only 0..2.
+          # Keep the enum capacity consistent with the MT6853 table.
+          i2c_header = Path("kernel/drivers/misc/mediatek/imgsensor/src/mt6785/camera_hw/imgsensor_cfg_table.h")
+          data = i2c_header.read_text()
+          i2c_enum = re.compile(r"enum\\s+IMGSENSOR_I2C_DEV\\s*\\{(.*?)\\};", re.S)
+          match = i2c_enum.search(data)
+          if not match:
+              raise SystemExit(f"Missing IMGSENSOR_I2C_DEV enum in {i2c_header}")
+          body = match.group(1)
+          missing = [f"IMGSENSOR_I2C_DEV_{i}" for i in range(3, 8) if f"IMGSENSOR_I2C_DEV_{i}" not in body]
+          if missing:
+              max_entry = re.search(r"\\s*IMGSENSOR_I2C_DEV_MAX_NUM\\s*,?", body)
+              if not max_entry:
+                  raise SystemExit(f"Missing IMGSENSOR_I2C_DEV_MAX_NUM in {i2c_header}")
+              insertion = "".join(f"\\n\\t{name}," for name in missing)
+              body = body[:max_entry.start()] + insertion + body[max_entry.start():]
+              data = data[:match.start(1)] + body + data[match.end(1):]
+              i2c_header.write_text(data)
+          print(f"Ensured IMGSENSOR_I2C_DEV_0..7 enum: {i2c_header}")
           PY
 
       - name: Build kernel Image.gz-dtb
