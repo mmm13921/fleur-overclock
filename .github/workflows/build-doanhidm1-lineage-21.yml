@@ -297,6 +297,36 @@ jobs:
           print("Moved qc2_recheck and mt_chg declarations/initialization outside BQ2597X guard")
           PY
 
+      - name: Fix missing charger and PWM thermal LED symbols
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          charger = Path("kernel/drivers/power/supply/mediatek/charger/mtk_chg_type_det.c")
+          data = charger.read_text()
+          old_decl = "extern int get_charger_type(void);"
+          old_call = "temp = get_charger_type();"
+          if data.count(old_decl) != 1 or data.count(old_call) != 1:
+              raise SystemExit("Expected stale get_charger_type declaration/call exactly once")
+          # This branch already provides the real MediaTek API through
+          # mt-plat/v1/charger_type.h and implements it in this translation unit.
+          data = data.replace(old_decl + "\n", "", 1)
+          data = data.replace(old_call, "temp = mt_get_charger_type();", 1)
+          charger.write_text(data)
+          print("Switched charger-type query to the declared mt_get_charger_type() API")
+
+          thermal_makefile = Path("kernel/drivers/misc/mediatek/thermal/Makefile")
+          data = thermal_makefile.read_text()
+          old_obj = "\tobj-y += mtk_cooler_backlight_cus.o"
+          new_obj = "\tobj-y += mtk_cooler_backlight.o"
+          if data.count(old_obj) != 1:
+              raise SystemExit("Expected custom backlight cooler object selection exactly once")
+          data = data.replace(old_obj, new_obj, 1)
+          thermal_makefile.write_text(data)
+          print("Selected the standard PWM-compatible thermal backlight cooler")
+          PY
+
       - name: Build kernel Image.gz-dtb
         run: |
           set -Eeuo pipefail
