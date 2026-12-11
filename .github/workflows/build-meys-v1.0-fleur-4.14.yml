@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build MEYS V1
+    name: MEYS V1
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -90,7 +90,7 @@ jobs:
       - name: Upload MEYS V1 kernel
         uses: actions/upload-artifact@v4
         with:
-          name: MEYS-V1
+          name: MEYS V1
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
