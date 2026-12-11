@@ -150,13 +150,45 @@ jobs:
           data = data.replace(local_marker, local_marker + "\n\tPOWER_SUPPLY_PROP_PD_ACTIVE,", 1)
           power_header.write_text(data)
           print(f"Enabled unconditional PD_ACTIVE property: {power_header}")
+          # The TI charger and MediaTek charger reference these enum values
+          # even when CONFIG_BQ2597X_CHARGE_PUMP is unset in this device config.
+          data = power_header.read_text()
+          bq_block = re.compile(r"#ifdef CONFIG_BQ2597X_CHARGE_PUMP\n(.*?)\n#endif", re.S)
+          match = bq_block.search(data)
+          if not match:
+              raise SystemExit("Cannot locate BQ2597X power-supply enum block")
+          data = data[:match.start()] + match.group(1) + data[match.end():]
+          power_header.write_text(data)
+          print("Made shared TI/PD power-supply enum identifiers available")
+
+          # This older vendor tree uses CONFIG_TOUCHSCREEN_COMMON in #if
+          # expressions; use #ifdef to avoid Clang -Wundef on absent symbols.
+          charger_c = Path("kernel/drivers/power/supply/mediatek/charger/mtk_charger.c")
+          data = charger_c.read_text().replace(
+              "#if CONFIG_TOUCHSCREEN_COMMON", "#ifdef CONFIG_TOUCHSCREEN_COMMON"
+          )
+          charger_c.write_text(data)
+
+          # AVDD1 is not part of this branch's MT6781 camera power-pin enum.
+          # It is an optional RT5133-only rail, so omit those optional sequence
+          # entries while preserving the remaining sensor power-up sequence.
+          power_seq = Path("kernel/drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor_pwr_seq.c")
+          data = power_seq.read_text()
+          data, count = re.subn(
+              r"#ifdef CONFIG_REGULATOR_RT5133\n\s*\{AVDD1,\s*Vol_1800,\s*0\},\n#endif",
+              "", data
+          )
+          if count < 1:
+              raise SystemExit("Expected optional AVDD1 power-sequence entries")
+          power_seq.write_text(data)
+          print(f"Removed {count} unsupported optional AVDD1 sequence entries")
           PY
 
       - name: Build kernel Image.gz-dtb
         run: |
           set -Eeuo pipefail
           cd kernel
-          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 KCFLAGS=-Wno-error=deprecated-non-prototype \
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 KCFLAGS='-Wno-error=deprecated-non-prototype -Wno-error=strict-prototypes -Wno-error=undef' \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
