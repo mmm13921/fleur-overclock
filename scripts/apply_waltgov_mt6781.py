@@ -69,7 +69,7 @@ k = replace_once(k, default_anchor, default_block, "WALT default governor choice
 gov_anchor = 'comment "CPU frequency scaling drivers"'
 gov_block = '''config CPU_FREQ_GOV_WALT
 \tbool "'walt' cpufreq policy governor"
-\tdepends on CPU_FREQ && SMP && SCHED_WALT
+\tdepends on CPU_FREQ && SMP
 \tselect CPU_FREQ_GOV_ATTR_SET
 \tselect IRQ_WORK
 \thelp
@@ -291,8 +291,10 @@ freq_anchor = re.compile(
     r"\tstruct cpufreq_policy \*policy = sg_policy->policy;\n)"
 )
 freq_block = """\tint boost = READ_ONCE(sg_policy->tunables->boost);
+#ifdef CONFIG_SCHED_WALT
 	unsigned int wakeup_boost = READ_ONCE(sg_policy->tunables->wakeup_boost);
 	unsigned int wakeup_boost_duration_us = READ_ONCE(sg_policy->tunables->wakeup_boost_duration_us);
+#endif
 \tunsigned int hispeed_load = READ_ONCE(sg_policy->tunables->hispeed_load);
 \tunsigned int hispeed_freq = READ_ONCE(sg_policy->tunables->hispeed_freq);
 \tunsigned long raw_util = util;
@@ -300,6 +302,7 @@ freq_block = """\tint boost = READ_ONCE(sg_policy->tunables->boost);
 \tif (boost)
 \t\tutil = min_t(unsigned long, max,
 \t\t\t     (util * (100 + boost)) / 100);
+#ifdef CONFIG_SCHED_WALT
 	if (wakeup_boost && wakeup_boost_duration_us) {
 		int wake_cpu;
 		u64 now = ktime_get_ns();
@@ -312,6 +315,7 @@ freq_block = """\tint boost = READ_ONCE(sg_policy->tunables->boost);
 			}
 		}
 	}
+#endif
 
 
 \tif (hispeed_freq && max &&
@@ -369,7 +373,8 @@ print(
     "result=PASS\n"
     "governor=walt\n"
     "source=Fleux V12 MTK-aware schedutil control loop\n"
-    "utilization=current/previous WALT execution-window busy time plus RT/DL/IRQ/uclamp accounting\n"
+    "utilization=WALT execution-window busy time when CONFIG_SCHED_WALT is enabled; PELT fallback when disabled\n"
+    "wakeup_boost=available only with CONFIG_SCHED_WALT; no WALT scheduler dependency for governor build\n"
     "policies=dynamic cpufreq policy masks; LITTLE and big policies handled independently\n"
     "frequency_tables=unchanged; existing MTK cpufreq driver and OPP tables retained\n"
     "tunables=up_rate_limit_us,down_rate_limit_us,hispeed_load,hispeed_freq,hispeed_freq_table,boost\n"
