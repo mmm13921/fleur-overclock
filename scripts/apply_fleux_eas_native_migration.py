@@ -434,6 +434,8 @@ if "should_hmp_migrate(this_rq->cpu)" not in fair_path.read_text():
     raise SystemExit("HMP periodic migration hook is not mode-gated")
 
 topology = topology_path.read_text()
+# Refresh fair.c after the source transformations before auditing the result.
+fair = fair_path.read_text()
 if "cpumask_andnot(&active_cpus, sched_group_span(group)," not in fair:
     raise SystemExit("scheduler-domain capacity still drops a whole cluster based on its first CPU")
 if "if (min_capacity == ULONG_MAX)" not in fair:
