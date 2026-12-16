@@ -1,6 +1,6 @@
 name: MEYS V8.9
-# Build MEYS V8.9 with task-specific EAS/HMP active migration.
-# EAS/HMP exact-task migration fix based on the boot-confirmed MEYS V8.7 baseline.
+# Build MEYS V8.9 on Fleux V13 stock EAS, with only requested scheduler features retained.
+# HMP, Hybrid, VSMT and WALT scheduler are excluded; WALT CPUFreq governor remains selectable.
 # Build identifier is intentionally fixed at MEYS V8.9.
 run-name: MEYS V8.9
 
@@ -16,6 +16,9 @@ on:
       - 'scripts/audit_fleux_v13.py'
       - 'scripts/audit_android_storage.py'
       - 'scripts/apply_fleux_susfs_compat.py'
+      - 'scripts/apply_fleux_v13_capacity_margin.py'
+      - 'scripts/audit_fleux_v13_stock_eas.py'
+      - 'scripts/apply_waltgov_mt6781.py'
       - 'scripts/audit_eas_sysfs.py'
       - 'scripts/apply_modem_sea_noirq.py'
       - 'scripts/anykernel_meys_v8.5.sh'
@@ -67,7 +70,7 @@ jobs:
             artifact: MEYS V8.9
     env:
       SOURCE_REF: v13
-      BUILD_PROFILE: meys-v12-build62-walt-full-mt6781
+      BUILD_PROFILE: meys-v13-clean-eas
       BUILD_LABEL: ${{ matrix.label }}
       MEYS_CPU_TUNE: ${{ matrix.tune }}
       MEYS_NEON_EXPERIMENT: "1"
@@ -101,7 +104,7 @@ jobs:
           set -Eeuo pipefail
           bash -n scripts/build_kernel.sh scripts/branch_optimization_audit.sh scripts/cache_optimization_audit.sh scripts/compiler_codegen_audit.sh scripts/loop_optimization_audit.sh scripts/dead_code_elimination_audit.sh scripts/neon_vectorization_audit.sh scripts/propeller_metadata_audit.sh scripts/machine_outliner_audit.sh scripts/compiler_stack_audit.sh scripts/instruction_scheduling_audit.sh scripts/register_allocation_audit.sh
           printf 'int x;\n' | clang-24 -target aarch64-linux-gnu -mtune=generic -x c -fsyntax-only -
-          python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py scripts/audit_fleux_v13.py scripts/audit_android_storage.py scripts/apply_fleux_susfs_compat.py scripts/audit_eas_sysfs.py
+          python3 -m py_compile scripts/apply_vsmt_lanes.py scripts/apply_android_bpf.py scripts/apply_sugov_ext.py scripts/audit_sugov_ext.py scripts/audit_fleux_v13.py scripts/audit_android_storage.py scripts/apply_fleux_susfs_compat.py scripts/apply_fleux_v13_capacity_margin.py scripts/audit_fleux_v13_stock_eas.py scripts/apply_waltgov_mt6781.py scripts/audit_eas_sysfs.py
           python3 -m py_compile scripts/apply_cpu_core_optimization.py scripts/apply_memory_optimization.py scripts/apply_hmp_mt6781.py scripts/apply_fleux_eas_native_migration.py
 
       - name: Build ${{ matrix.label }}
