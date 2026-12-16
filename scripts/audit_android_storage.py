@@ -127,7 +127,7 @@ require_text("fs/attr.c", ("notify_change",),
 require_text("fs/xattr.c", ("vfs_setxattr", "vfs_getxattr"),
              "VFS xattr path")
 
-if storage_mode != "fuse-v13":
+if storage_mode not in ("fuse-v13", "native-v13"):
     require_text(
         "fs/f2fs/f2fs.h",
         (
