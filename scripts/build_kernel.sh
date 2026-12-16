@@ -109,7 +109,7 @@ count = source.count(token)
 if count == 0:
     print("SUSFS priority-UID dispatch case absent; no compatibility patch needed")
 elif count == 1:
-    start = source.rfind("\\n", 0, source.index(token)) + 1
+    start = source.rfind("\n", 0, source.index(token)) + 1
     brace = source.find("{", source.index(token) + len(token))
     if brace < 0:
         raise SystemExit("SUSFS priority-UID case has no body")
@@ -125,14 +125,14 @@ elif count == 1:
                 break
     if end < 0:
         raise SystemExit("SUSFS priority-UID case body is unbalanced")
-    line_end = source.find("\\n", end)
+    line_end = source.find("\n", end)
     if line_end < 0:
         line_end = len(source)
     else:
         line_end += 1
     block = source[start:line_end]
     if "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER" not in block:
-        source = source[:start] + "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER\\n" + block + "#endif /* CMD_SUSFS_SET_PRIORITY_UID_FILTER */\\n" + source[line_end:]
+        source = source[:start] + "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER\n" + block + "#endif /* CMD_SUSFS_SET_PRIORITY_UID_FILTER */\n" + source[line_end:]
         path.write_text(source)
     print("SUSFS priority-UID dispatch case guarded by its API definition")
 else:
@@ -465,7 +465,7 @@ fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   grep -q "^CONFIG_LTO_CLANG=y$" "$OUT_DIR/.config"
   grep -q "^CONFIG_THINLTO=y$" "$OUT_DIR/.config"
-  printf "%s\\n" "lto=CONFIG_LTO_CLANG=y" "thinlto=CONFIG_THINLTO=y" "compiler=Clang $EXPECTED_CLANG_VERSION" "linker=LLD" "cache=enabled by Kbuild --thinlto-cache-dir" "validation=kernel final link and module link must complete; inspect linker logs and ELF sections" > "$ARTIFACT_DIR/thinlto-config-audit.txt"
+  printf "%s\n" "lto=CONFIG_LTO_CLANG=y" "thinlto=CONFIG_THINLTO=y" "compiler=Clang $EXPECTED_CLANG_VERSION" "linker=LLD" "cache=enabled by Kbuild --thinlto-cache-dir" "validation=kernel final link and module link must complete; inspect linker logs and ELF sections" > "$ARTIFACT_DIR/thinlto-config-audit.txt"
 fi
 KCFLAGS="$CPU_KCFLAGS" LDFLAGS_vmlinux="${PROP_LDFLAGS:-}" make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
@@ -495,12 +495,12 @@ mv "$ARTIFACT_DIR/Image.gz-dtb.audit" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt"
 printf "%s\n" "compiler_tuning=$CPU_KCFLAGS" "scope=global kernel C translation units except MT6781 GPU PLL object, kept baseline to preserve verified DDS/posdiv binary signature" "isa=unchanged; no -mcpu or -march override" "validation=compare IPC, cycles, throughput, latency, thermals, power and stability at matched frequency/workload" > "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt"
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ]]; then
-  printf "%s\\n" "result=PASS" "mode=compiler and machine-code generation only" "cpu_tune=generic" "llvm_backend=AArch64 target-specific scheduling/cost model" "mixed_cluster_tuning=LLVM generic AArch64 tune model; common ISA baseline for Cortex-A55 and Cortex-A76" "per_core_tuning=one shared generic codegen profile; no per-core runtime dispatch" "isa=common ARM64 baseline; -mtune only" "kernel_policy_changes=none" "scheduler_governor_frequency_migration_changes=none" "vectorization=disabled" "thinlto=enabled" "globalisel=retained from boot-confirmed V8.4; backend may fall back for unsupported operations" > "$ARTIFACT_DIR/cpu-codegen-audit.txt"
+  printf "%s\n" "result=PASS" "mode=compiler and machine-code generation only" "cpu_tune=generic" "llvm_backend=AArch64 target-specific scheduling/cost model" "mixed_cluster_tuning=LLVM generic AArch64 tune model; common ISA baseline for Cortex-A55 and Cortex-A76" "per_core_tuning=one shared generic codegen profile; no per-core runtime dispatch" "isa=common ARM64 baseline; -mtune only" "kernel_policy_changes=none" "scheduler_governor_frequency_migration_changes=none" "vectorization=disabled" "thinlto=enabled" "globalisel=retained from boot-confirmed V8.4; backend may fall back for unsupported operations" > "$ARTIFACT_DIR/cpu-codegen-audit.txt"
 fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
-  printf "%s\\n" "optimization_level=-O3" "lto=Clang ThinLTO enabled through existing Linux 4.19 Kconfig/Kbuild integration" "thinlto=CONFIG_LTO_CLANG=y CONFIG_THINLTO=y" "linker=LLD" "cpu_tuning=generic AArch64 model for mixed Cortex-A55/Cortex-A76 cluster" "gpu_pll=baseline compiler options preserved" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
+  printf "%s\n" "optimization_level=-O3" "lto=Clang ThinLTO enabled through existing Linux 4.19 Kconfig/Kbuild integration" "thinlto=CONFIG_LTO_CLANG=y CONFIG_THINLTO=y" "linker=LLD" "cpu_tuning=generic AArch64 model for mixed Cortex-A55/Cortex-A76 cluster" "gpu_pll=baseline compiler options preserved" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
 else
-printf "%s\\n" "optimization_level=-O3 (experimental override of kernel -O2)" "loop_optimization=Clang O3 loop unrolling and loop transformations; vectorization explicitly disabled to avoid implicit SIMD in kernel code" "inlining=Clang O3 inliner heuristics" "register_allocation=LLVM optimized backend register allocation at O3" "instruction_scheduling=selected CPU tune model from CPU_KCFLAGS" "lto=not enabled; Linux 4.19 tree lacks the required Clang LTO Kbuild integration/configuration" "pgo_autofdo_propeller=not enabled; no instrumented training profile or supported integration in this 4.19 build" "a76_tuning=separate previously boot-tested build; A55 and A76 -mtune flags cannot both control one shared translation unit" "gpu_pll=baseline compiler options preserved for verified DDS/posdiv signature" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
+printf "%s\n" "optimization_level=-O3 (experimental override of kernel -O2)" "loop_optimization=Clang O3 loop unrolling and loop transformations; vectorization explicitly disabled to avoid implicit SIMD in kernel code" "inlining=Clang O3 inliner heuristics" "register_allocation=LLVM optimized backend register allocation at O3" "instruction_scheduling=selected CPU tune model from CPU_KCFLAGS" "lto=not enabled; Linux 4.19 tree lacks the required Clang LTO Kbuild integration/configuration" "pgo_autofdo_propeller=not enabled; no instrumented training profile or supported integration in this 4.19 build" "a76_tuning=separate previously boot-tested build; A55 and A76 -mtune flags cannot both control one shared translation unit" "gpu_pll=baseline compiler options preserved for verified DDS/posdiv signature" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
 fi
 cp "$OUT_DIR/.config" "$ARTIFACT_DIR/kernel.config"
 cp "$OUT_DIR/hyperos-filesystem-audit.txt" "$ARTIFACT_DIR/hyperos-filesystem-audit.txt"
