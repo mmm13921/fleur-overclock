@@ -152,9 +152,11 @@ if [[ "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_
   BUILD_FEATURE_LABEL="MEYS-V8.6-CPU-CORE"
 fi
 fi
-python3 -m py_compile "$WORKSPACE/scripts/apply_fs_414_port.py"
-python3 "$WORKSPACE/scripts/apply_fs_414_port.py" "$SRC_DIR" "$ARTIFACT_DIR/fs-414-port-audit.txt"
-grep -qx "result=PASS" "$ARTIFACT_DIR/fs-414-port-audit.txt"
+if [[ "$SOURCE_REF" != "v13" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_fs_414_port.py"
+  python3 "$WORKSPACE/scripts/apply_fs_414_port.py" "$SRC_DIR" "$ARTIFACT_DIR/fs-414-port-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/fs-414-port-audit.txt"
+fi
 ACTUAL_SOURCE_COMMIT="$(git -C "$SRC_DIR" rev-parse HEAD)"
 if [[ "$ACTUAL_SOURCE_COMMIT" != "$EXPECTED_SOURCE_COMMIT" ]]; then
   echo "Upstream ref $SOURCE_REF resolved to unexpected commit: $ACTUAL_SOURCE_COMMIT" >&2
@@ -165,10 +167,26 @@ if [[ "$BUILD_PROFILE" == "meys-v12-capacity-margin-0" ]]; then
   python3 "$WORKSPACE/scripts/apply_capacity_margin_zero.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-audit.txt"
 fi
-python3 "$WORKSPACE/scripts/apply_official_419191_fs_mount.py" "$SRC_DIR" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt"
-python3 -m py_compile "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py"
-python3 "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py" "$SRC_DIR" "$ARTIFACT_DIR/projectid-compatibility-audit.txt"
-python3 "$WORKSPACE/scripts/apply_f2fs_projectid_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/storage-projectid-audit.txt"
+if [[ "$SOURCE_REF" != "v13" ]]; then
+  python3 "$WORKSPACE/scripts/apply_official_419191_fs_mount.py" "$SRC_DIR" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt"
+  python3 -m py_compile "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py"
+  python3 "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py" "$SRC_DIR" "$ARTIFACT_DIR/projectid-compatibility-audit.txt"
+  python3 "$WORKSPACE/scripts/apply_f2fs_projectid_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/storage-projectid-audit.txt"
+else
+  if ! git -C "$SRC_DIR" diff --quiet HEAD -- fs include/linux/f2fs_fs.h include/trace/events/f2fs.h; then
+    echo "Fleux V13 filesystem source was modified by a non-upstream patch." >&2
+    git -C "$SRC_DIR" diff --stat HEAD -- fs include/linux/f2fs_fs.h include/trace/events/f2fs.h >&2
+    exit 1
+  fi
+  {
+    echo "result=PASS"
+    echo "filesystem_source=Fleux V13 pinned upstream"
+    echo "filesystem_patches=none"
+    echo "f2fs_projectid=Fleux V13 native implementation unchanged"
+    echo "vfs_mount=Fleux V13 native implementation unchanged"
+    echo "fuse_passthrough=Fleux V13 upstream implementation audited separately"
+  } > "$ARTIFACT_DIR/fleux-filesystem-audit.txt"
+fi
 python3 "$WORKSPACE/scripts/apply_scheduler_modes.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 if [[ "$SOURCE_REF" == "v13" ]]; then
@@ -380,13 +398,21 @@ cp "$WORKSPACE/scripts/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset_v2.sh"
 cp "$WORKSPACE/docs/cpuset-v2-runtime.md" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
 SDCARD_FS_MODE=disabled bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
 grep -qx "# CONFIG_SDCARD_FS is not set" "$OUT_DIR/.config" || { echo "SDCardFS must remain disabled in the V7.3 app-data profile." >&2; exit 1; }
-python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" fuse
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" fuse-v13
+else
+  python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" fuse
+fi
 grep -qx "result=PASS" "$ARTIFACT_DIR/android-storage-audit.txt"
 grep -qx "CONFIG_QUOTA=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS_XATTR=y" "$OUT_DIR/.config"
 grep -qx "CONFIG_F2FS_FS_ENCRYPTION=y" "$OUT_DIR/.config"
-grep -q "^result=PASS$" "$ARTIFACT_DIR/storage-projectid-audit.txt"
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  grep -q "^result=PASS$" "$ARTIFACT_DIR/fleux-filesystem-audit.txt"
+else
+  grep -q "^result=PASS$" "$ARTIFACT_DIR/storage-projectid-audit.txt"
+fi
 grep -q "^result=PASS$" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 # Keep the MT6781 GPU PLL implementation at baseline tuning: its verified
 # binary DDS/posdiv signature is consumed by apply_gpu_1003.py.
@@ -573,11 +599,15 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   fi
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-audit.txt" ]]; then echo "xiaomi_touch=Fleur Xiaomi Touch Feature framework imported; see xiaomi-touch-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt" ]]; then echo "xiaomi_touch_full414=official Fleur 4.14 touch stack integration audit passed; see xiaomi-touch-full414-audit.txt"; fi
-  echo "fs_414_port=Fleur Xiaomi 4.14.186 reference; additive import of missing filesystem files only; existing 4.19 VFS/F2FS/ext4 files preserved"
-  echo "fs_414_audit=fs-414-port-audit.txt"
-  echo "fs_414_reference=MiCode fleur-s-oss 4.14.186"
-  echo "f2fs_projectid=unmodified Xiaomi sea-t-oss 4.19.191 native F2FS project-ID implementation"
-  echo "f2fs_project_quota=real quota transfer and inode persistence; requires on-disk EXTRA_ATTR and PRJQUOTA"
+  if [[ "$SOURCE_REF" == "v13" ]]; then
+    echo "filesystem=Fleux V13 native VFS/F2FS/FUSE; no custom filesystem backports or Project ID compatibility patches"
+    echo "filesystem_audit=fleux-filesystem-audit.txt"
+  else
+    echo "fs_414_port=Fleur Xiaomi 4.14.186 reference; additive import of missing filesystem files only"
+    echo "fs_414_audit=fs-414-port-audit.txt"
+    echo "fs_414_reference=MiCode fleur-s-oss 4.14.186"
+    echo "f2fs_projectid=custom Project ID compatibility path retained for non-V13 profiles"
+  fi
   echo "android13_mediaprovider_bridge=not built or included in this kernel-only stability test"
   echo "compiler_optimization=experimental -O3; ThinLTO, GlobalISel, instruction scheduling, greedy register allocation; vectorization disabled; see compiler-optimization-audit.txt"
   if [[ -f "$ARTIFACT_DIR/branch-optimization-audit.txt" ]]; then echo "branch_optimization=AArch64 conditional compare, early if-conversion and conditional-branch tuning; see branch-optimization-audit.txt"; fi
@@ -594,7 +624,8 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
-  sha256sum "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt" "$ARTIFACT_DIR/compiler-optimization-audit.txt" "$ARTIFACT_DIR/bpf-android-audit.txt" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/storage-projectid-audit.txt" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/official-4.19.191-fs-mount-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/fs-414-port-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
+  sha256sum "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt" "$ARTIFACT_DIR/compiler-optimization-audit.txt" "$ARTIFACT_DIR/bpf-android-audit.txt" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
+  if [[ -f "$ARTIFACT_DIR/fleux-filesystem-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/fleux-filesystem-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/xiaomi-touch-full414-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/conservative-governor-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/conservative-governor-audit.txt"; fi
