@@ -96,7 +96,7 @@ endmenu"""
 endmenu
 
 endmenu"""
-        kconfig = replace_once(kconfig, "endmenu\\n\\nendmenu", selinux_config,
+        kconfig = replace_once(kconfig, "endmenu\n\nendmenu", selinux_config,
                                "SUSFS SELinux Kconfig insertion")
 
     if missing_selinux:
