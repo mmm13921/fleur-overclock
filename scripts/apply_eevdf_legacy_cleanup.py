@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remove obsolete CFS granularity sysctls while retaining the read-only legacy min-granularity ABI."""
+"""Remove obsolete CFS granularity sysctls, including the legacy min-granularity ABI."""
 import re
 import sys
 from pathlib import Path
@@ -31,10 +31,8 @@ def entry_for(name):
         raise SystemExit(f"{name}: entry start not found")
     return start, matching_brace(source, start)
 
-# These two classic CFS tunables are obsolete with EEVDF and are removed.
-# sched_min_granularity_ns is deliberately retained as a read-only legacy
-# compatibility node; it no longer controls EEVDF request sizing.
-targets = ("sched_latency_ns", "sched_wakeup_granularity_ns")
+# All classic CFS granularity sysctl interfaces are obsolete with EEVDF.
+targets = ("sched_latency_ns", "sched_wakeup_granularity_ns", "sched_min_granularity_ns")
 edits = []
 for name in targets:
     matches = list(re.finditer(r'\.procname\s*=\s*"' + re.escape(name) + r'"', source))
@@ -61,12 +59,6 @@ for name in targets:
     if re.search(r'\.procname\s*=\s*"' + re.escape(name) + r'"', source):
         raise SystemExit(f"{name}: obsolete sysctl entry remains")
 
-# Keep the compatibility node, but ensure it cannot mislead users into
-# believing it changes the EEVDF slice.
-start, end = entry_for("sched_min_granularity_ns")
-legacy_entry = source[start:end]
-if not re.search(r'\.mode\s*=\s*0444\s*,', legacy_entry):
-    raise SystemExit("sched_min_granularity_ns must remain read-only (mode 0444)")
 if '"sched_base_slice"' not in source:
     raise SystemExit("sched_base_slice sysctl missing; refusing to remove legacy controls")
 
@@ -76,7 +68,8 @@ audit.write_text(
     "result=PASS\n"
     "base=Build 116\n"
     "removed_sysctl_interfaces=" + ",".join(targets) + "\n"
-    "preserved=sched_base_slice,sched_min_granularity_ns(read-only),EEVDF feature controls,internal legacy symbols and scheduler arithmetic\n"
-    "scope=remove obsolete /proc/sys/kernel interfaces only; keep legacy min granularity read-only\n"
+    "preserved=sched_base_slice,EEVDF feature controls and required internal scheduler symbols\n"
+    "removed=sched_latency_ns,sched_wakeup_granularity_ns,sched_min_granularity_ns\n"
+    "scope=remove obsolete CFS granularity sysctl interfaces; EEVDF uses sched_base_slice\n"
 )
 print(audit.read_text(), end="")
