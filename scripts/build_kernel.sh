@@ -95,6 +95,49 @@ test -f "$WLAN_DOMAIN_SOURCE" || { echo "Expected rlm_domain.c source missing." 
 grep -qF '#pragma clang diagnostic ignored "-Wconstant-conversion"' "$WLAN_DOMAIN_SOURCE" || sed -i '1i#pragma clang diagnostic ignored "-Wconstant-conversion"' "$WLAN_DOMAIN_SOURCE"
 git -C "$SRC_DIR" submodule sync --recursive
 git -C "$SRC_DIR" submodule update --init --depth=1 --recursive
+# Keep the optional SUSFS priority-UID ioctl compatible with older SUSFS headers.
+python3 - "$SRC_DIR/drivers/kernelsu/supercall/dispatch.c" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+if not path.is_file():
+    raise SystemExit(f"KernelSU dispatch source missing: {path}")
+source = path.read_text()
+token = "case CMD_SUSFS_SET_PRIORITY_UID_FILTER:"
+count = source.count(token)
+if count == 0:
+    print("SUSFS priority-UID dispatch case absent; no compatibility patch needed")
+elif count == 1:
+    start = source.rfind("\\n", 0, source.index(token)) + 1
+    brace = source.find("{", source.index(token) + len(token))
+    if brace < 0:
+        raise SystemExit("SUSFS priority-UID case has no body")
+    depth = 0
+    end = -1
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                end = pos + 1
+                break
+    if end < 0:
+        raise SystemExit("SUSFS priority-UID case body is unbalanced")
+    line_end = source.find("\\n", end)
+    if line_end < 0:
+        line_end = len(source)
+    else:
+        line_end += 1
+    block = source[start:line_end]
+    if "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER" not in block:
+        source = source[:start] + "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER\\n" + block + "#endif /* CMD_SUSFS_SET_PRIORITY_UID_FILTER */\\n" + source[line_end:]
+        path.write_text(source)
+    print("SUSFS priority-UID dispatch case guarded by its API definition")
+else:
+    raise SystemExit(f"ambiguous SUSFS priority-UID dispatch cases: {count}")
+PY
 if [[ "$BUILD_LABEL" == "MEYS-V8.6-CPU-CORE" || "$BUILD_LABEL" == "MEYS-V8.5" || "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_cpu_core_optimization.py"
   python3 "$WORKSPACE/scripts/apply_cpu_core_optimization.py" "$SRC_DIR" "$ARTIFACT_DIR/cpu-core-optimization-audit.txt"
