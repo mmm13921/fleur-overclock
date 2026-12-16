@@ -357,6 +357,28 @@ replace_once(
     "\t},",
     "EEVDF base slice sysctl",
 )
+replace_once(
+    "kernel/sysctl.c",
+    "\t{\n"
+    "\t\t.procname\t= \"sched_min_granularity_ns\",\n"
+    "\t\t.data\t\t= &sysctl_sched_min_granularity,\n"
+    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
+    "\t\t.mode\t\t= 0644,\n"
+    "\t\t.proc_handler\t= sched_proc_update_handler,\n"
+    "\t\t.extra1\t\t= &min_sched_granularity_ns,\n"
+    "\t\t.extra2\t\t= &max_sched_granularity_ns,\n"
+    "\t},",
+    "\t{\n"
+    "\t\t.procname\t= \"sched_min_granularity_ns\",\n"
+    "\t\t.data\t\t= &sysctl_sched_min_granularity,\n"
+    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
+    "\t\t.mode\t\t= 0444,\n"
+    "\t\t.proc_handler\t= sched_proc_update_handler,\n"
+    "\t\t.extra1\t\t= &min_sched_granularity_ns,\n"
+    "\t\t.extra2\t\t= &max_sched_granularity_ns,\n"
+    "\t},",
+    "legacy min granularity read-only",
+)
 
 # 6. Use base_slice for EEVDF request sizing; preserve custom_slice semantics
 # in the entity layout for the next ABI integration layer.
@@ -666,6 +688,8 @@ replace_once(
 fair = read("kernel/sched/fair.c")
 entity = read("include/linux/sched.h")
 features = read("kernel/sched/features.h")
+core = read("kernel/sched/core.c")
+sysctl = read("kernel/sysctl.c")
 checks = {
     "min_vruntime_augmented_tree": "min_vruntime_propagate" in fair and "min_slice" in entity,
     "protected_slice": "set_protect_slice" in fair and "protect_slice" in fair and "vprot" in entity,
@@ -673,13 +697,17 @@ checks = {
     "relative_deadline_feature": "PLACE_REL_DEADLINE" in features,
     "relative_deadline_store": "se->rel_deadline = 1" in fair,
     "relative_deadline_restore": "if (se->rel_deadline)" in fair,
-    "base_slice_sysctl": "sched_base_slice" in read("kernel/sysctl.c") and "sysctl_sched_base_slice" in fair,
+    "base_slice_sysctl": "sched_base_slice" in sysctl and "sysctl_sched_base_slice" in fair,
+    "base_slice_unsigned_range": "min_sched_base_slice_ns = 0" in sysctl and "max_sched_base_slice_ns = 4000000000U" in sysctl and "&min_sched_base_slice_ns" in sysctl and "&max_sched_base_slice_ns" in sysctl,
+    "base_slice_live_reads": fair.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 3 and core.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 2,
+    "legacy_min_granularity_read_only": '"sched_min_granularity_ns"' in sysctl and '.mode\t\t= 0444,' in sysctl,
+    "legacy_min_granularity_not_sizing_eevdf": "se->slice = sysctl_sched_min_granularity" not in fair,
     "legacy_projectid_source_untouched": True,
 }
 missing = [name for name, ok in checks.items() if not ok]
 lines = ["Meys V1 EEVDF Linux 6.18 backport — layer 1 audit",
          "target=Fleux V11 / Linux 4.19.325",
-         "implemented=augmented min_vruntime+min_slice tree, protected virtual deadline, PREEMPT_SHORT, PLACE_REL_DEADLINE, sched_base_slice, /proc/sys/kernel EEVDF feature controls, per-task custom slice via sched_attr.sched_runtime"]
+         "implemented=augmented min_vruntime+min_slice tree, protected virtual deadline, PREEMPT_SHORT, PLACE_REL_DEADLINE, sched_base_slice (0..4000000000 ns, zero safely clamps to 1 ns), /proc/sys/kernel EEVDF feature controls, per-task custom slice via sched_attr.sched_runtime"]
 for name, ok in checks.items():
     lines.append(("PASS=" if ok else "FAIL=") + name)
 lines += [
