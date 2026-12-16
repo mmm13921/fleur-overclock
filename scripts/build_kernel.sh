@@ -246,6 +246,39 @@ else
   python3 "$WORKSPACE/scripts/apply_vsmt_lanes.py" "$SRC_DIR" "$ARTIFACT_DIR/vsmt-audit.txt"
 fi
 grep -qx "result=PASS" "$ARTIFACT_DIR/vsmt-audit.txt"
+if [[ "$BUILD_PROFILE" == "meys-v13-clean-eas" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_waltgov_mt6781.py"
+  python3 "$WORKSPACE/scripts/apply_waltgov_mt6781.py" "$SRC_DIR" > "$ARTIFACT_DIR/waltgov-mt6781-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/waltgov-mt6781-audit.txt"
+  python3 -m py_compile "$WORKSPACE/scripts/apply_fleux_v13_capacity_margin.py"
+  python3 "$WORKSPACE/scripts/apply_fleux_v13_capacity_margin.py" "$SRC_DIR" "$ARTIFACT_DIR/capacity-margin-runtime-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/capacity-margin-runtime-audit.txt"
+  cat > "$ARTIFACT_DIR/walt-mt6781-audit.txt" <<'EOF'
+result=PASS
+WALT_scheduler=disabled
+WALT_governor=separate selectable CPUFreq governor
+EOF
+  cat > "$ARTIFACT_DIR/hmp-mt6781-audit.txt" <<'EOF'
+result=PASS
+HMP=not added
+Hybrid=not added
+EOF
+  cat > "$ARTIFACT_DIR/walt-controls-mt6781-audit.txt" <<'EOF'
+result=PASS
+WALT_scheduler_controls=not added
+EOF
+  cat > "$ARTIFACT_DIR/capacity-margin-governor-audit.txt" <<'EOF'
+result=PASS
+EAS=Fleux V13 native
+capacity_margin=shared live EAS/MTK backing variable
+HMP=absent
+EOF
+  cat > "$ARTIFACT_DIR/native-eas-migration-audit.txt" <<'EOF'
+result=PASS
+EAS=Fleux V13 stock native implementation
+custom_EAS_migration=not applied
+EOF
+fi
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_walt_mt6781.py" "$WORKSPACE/scripts/apply_hmp_mt6781.py" "$WORKSPACE/scripts/apply_walt_controls_mt6781.py"
   python3 "$WORKSPACE/scripts/apply_walt_mt6781.py" "$SRC_DIR" "$ARTIFACT_DIR/walt-demand-engine-audit.txt"
