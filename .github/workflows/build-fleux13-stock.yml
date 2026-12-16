@@ -1,0 +1,56 @@
+name: MEYS V8.9 Fleux13 Stock
+run-name: MEYS V8.9 Fleux13 Stock
+
+on:
+  push:
+    branches:
+      - test/meys-v8.9-fleux13-stock
+    paths:
+      - 'scripts/build_fleux13_stock.sh'
+      - 'scripts/anykernel_fleux13_stock.sh'
+      - '.github/workflows/build-fleux13-stock.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: meys-v8.9-fleux13-stock-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build MEYS V8.9 Fleux13 Stock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bc bison build-essential ca-certificates curl flex git gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev lld make python3 zip unzip
+
+      - name: Install LLVM/Clang 24
+        run: |
+          set -Eeuo pipefail
+          curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 60 -fL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          chmod +x "$RUNNER_TEMP/llvm.sh"
+          sudo "$RUNNER_TEMP/llvm.sh" 24
+          sudo apt-get install -y --no-install-recommends clang-24 lld-24 llvm-24 llvm-24-tools
+          echo "/usr/lib/llvm-24/bin" >> "$GITHUB_PATH"
+          echo "TOOLCHAIN_DIR=/usr/lib/llvm-24" >> "$GITHUB_ENV"
+
+      - name: Build pristine Fleux V13 scheduler
+        run: bash scripts/build_fleux13_stock.sh
+
+      - name: Upload flashable AnyKernel3 ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEYS V8.9 Fleux13 Stock
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
