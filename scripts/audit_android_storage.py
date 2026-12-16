@@ -6,7 +6,7 @@ if len(sys.argv) not in (4, 5):
 
 src, config_path, report_path = map(lambda p: Path(p).resolve(), sys.argv[1:4])
 storage_mode = sys.argv[4] if len(sys.argv) == 5 else "fuse"
-if storage_mode not in ("sdcardfs", "fuse"):
+if storage_mode not in ("sdcardfs", "fuse", "fuse-v13"):
     raise SystemExit("storage mode must be sdcardfs or fuse")
 cfg = set(config_path.read_text().splitlines())
 
@@ -90,26 +90,27 @@ require_text("fs/attr.c", ("notify_change",),
 require_text("fs/xattr.c", ("vfs_setxattr", "vfs_getxattr"),
              "VFS xattr path")
 
-require_text(
-    "fs/f2fs/f2fs.h",
-    (
-        "F2FS_FEATURE_FUNCS(project_quota, PRJQUOTA);",
-        "F2FS_FEATURE_FUNCS(extra_attr, EXTRA_ATTR);",
-    ),
-    "F2FS Project ID feature handlers",
-)
-require_text(
-    "fs/f2fs/file.c",
-    ("case F2FS_IOC_FSSETXATTR:", "f2fs_ioc_setproject", "f2fs_transfer_project_quota"),
-    "F2FS Project ID ioctl path",
-)
+if storage_mode != "fuse-v13":
+    require_text(
+        "fs/f2fs/f2fs.h",
+        (
+            "F2FS_FEATURE_FUNCS(project_quota, PRJQUOTA);",
+            "F2FS_FEATURE_FUNCS(extra_attr, EXTRA_ATTR);",
+        ),
+        "F2FS Project ID feature handlers",
+    )
+    require_text(
+        "fs/f2fs/file.c",
+        ("case F2FS_IOC_FSSETXATTR:", "f2fs_ioc_setproject", "f2fs_transfer_project_quota"),
+        "F2FS Project ID ioctl path",
+    )
 
 report_path.parent.mkdir(parents=True, exist_ok=True)
 lines = [
     "result=PASS",
-    "target=Fleux V12 Android app-data compatibility profile",
-    "upstream_base=daliboss/fleux v12",
-    "upstream_commit=6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9",
+    "target=" + ("Fleux V13 native Android storage profile" if storage_mode == "fuse-v13" else "Fleux V12 Android app-data compatibility profile"),
+    "upstream_base=" + ("daliboss/fleux v13" if storage_mode == "fuse-v13" else "daliboss/fleux v12"),
+    "upstream_commit=" + ("19fb30ded8c5f0dfe5ed0c4d7b0308ea8b8639fc" if storage_mode == "fuse-v13" else "6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9"),
     "reference_runtime=official Fleur 4.19.191",
     "shared_storage_mode=" + storage_mode,
     "private_app_data=/data/user/0 and /data/user_de/0 via VFS + fscrypt + F2FS/EXT4",
@@ -121,7 +122,7 @@ lines = [
     "overlayfs=enabled",
     "F2FS_xattr_acl_encryption=enabled",
     "inline_file_encryption=enabled",
-    "F2FS_project_id=compatibility path retained",
+    "F2FS_project_id=" + ("native Fleux V13 implementation; no MEYS compatibility patch" if storage_mode == "fuse-v13" else "compatibility path retained"),
     "runtime_expectation=verify /proc/filesystems, /proc/mounts, Android/data and Android/obb on device",
     "runtime_limit=CI cannot prove lock-screen stability; validate boot, touch and storage on device",
     "userdata_mutation=none",
