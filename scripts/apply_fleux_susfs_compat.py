@@ -57,7 +57,20 @@ def main() -> None:
         if not has_function(fs_c, name) or not re.search(rf"\b{name}\s*\(", fs_h)
     ]
 
+    missing_path_app_strings = not has_function(fs_c, "susfs_parse_sus_path_app_strings")
+
     changes = []
+    if missing_path_app_strings:
+        # The pinned Fleux V13 SUSFS lacks this optional parser API.
+        # Disable only this call; retain all other SUS_PATH functionality.
+        tracker = replace_once(
+            tracker,
+            "susfs_parse_sus_path_app_strings();",
+            "/* SUSFS app-strings parser unavailable in pinned kernel API */",
+            "unsupported SUS_PATH app-strings parser call",
+        )
+        ksu_tracker.write_text(tracker)
+        changes.append("sus_path_app_strings_parser_call=disabled (kernel API missing)")
     if missing_path_uid:
         tracker_old = """#ifdef CONFIG_KSU_SUSFS_SUS_PATH
     // Renew the sus path uid bitmap filter
@@ -198,6 +211,7 @@ extern int susfs_add_sus_type(const char *secctx, u32 type_value);
         "missing_kernel_selinux_apis=" + (",".join(missing_selinux) if missing_selinux else "none"),
         "missing_kernel_priority_uid_apis=" + (",".join(missing_priority) if missing_priority else "none"),
         "missing_kernel_sus_path_uid_filter_apis=" + (",".join(missing_path_uid) if missing_path_uid else "none"),
+        "missing_kernel_sus_path_app_strings_api=" + ("susfs_parse_sus_path_app_strings" if missing_path_app_strings else "none"),
         "compatibility_changes=" + (",".join(changes) if changes else "none; full kernel-side API available"),
         "base_susfs_inline_hook=retained",
         "other_susfs_features=retained",
