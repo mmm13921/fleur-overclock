@@ -63,7 +63,7 @@ for name in targets:
 removed_bounds = []
 for name in ("min_sched_granularity_ns", "max_sched_granularity_ns"):
     if source.count(name) == 1:
-        pattern = re.compile(r"(?m)^static int " + re.escape(name) + r" = [^;\\n]+;[^\\n]*\\n")
+        pattern = re.compile(r"(?m)^static int " + re.escape(name) + r" = [^;\n]+;[^\n]*\n")
         source, count = pattern.subn("", source)
         if count != 1:
             raise SystemExit(f"{name}: expected one now-unused bound declaration, found {count}")
