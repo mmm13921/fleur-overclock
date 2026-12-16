@@ -123,7 +123,7 @@ endmenu"""
         susfs_set_sus_path_uid_filter and susfs_parse_sus_path_app_strings.
 
 """
-        kconfig = replace_once(kconfig, "config KSU_SUSFS_SUS_MOUNT\\n",
+        kconfig = replace_once(kconfig, "config KSU_SUSFS_SUS_MOUNT\n",
                                path_uid_config + "config KSU_SUSFS_SUS_MOUNT\\n",
                                "SUS_PATH app UID filter Kconfig insertion")
 
