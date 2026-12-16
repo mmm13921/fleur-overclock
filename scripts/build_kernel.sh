@@ -116,7 +116,6 @@ source = path.read_text()
 changed = False
 for command in (
     "CMD_SUSFS_SET_PRIORITY_UID_FILTER",
-    "CMD_SUSFS_SET_SUS_PATH_UID_FILTER",
 ):
     token = f"case {command}:"
     count = source.count(token)
@@ -157,7 +156,7 @@ if changed:
     path.write_text(source)
 PY
 if [[ "$SOURCE_REF" == "v13" ]]; then
-  echo "sus_path_uid_filter_dispatch=guarded when kernel command API is absent; SUS_PATH add/loop retained" >> "$ARTIFACT_DIR/susfs-compat-audit.txt"
+  echo "sus_path_app_uid_filter=disabled by Kconfig because kernel APIs are missing; SUS_PATH add/loop retained" >> "$ARTIFACT_DIR/susfs-compat-audit.txt"
 fi
 if [[ "$SOURCE_REF" == "v13" ]]; then
   git -C "$SRC_DIR/KernelSU" diff --check
@@ -399,6 +398,7 @@ if [[ "$SOURCE_REF" == "v13" ]]; then
   fi
   if ! grep -qx "missing_kernel_selinux_apis=none" "$ARTIFACT_DIR/susfs-compat-audit.txt"; then
     "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable KSU_SUSFS_SELINUX_HIDE
+    "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable KSU_SUSFS_SUS_PATH_APP_FILTER
   fi
 fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
@@ -445,6 +445,8 @@ if [[ "$SOURCE_REF" == "v13" ]]; then
   fi
   if ! grep -qx "missing_kernel_selinux_apis=none" "$ARTIFACT_DIR/susfs-compat-audit.txt"; then
     grep -qx "# CONFIG_KSU_SUSFS_SELINUX_HIDE is not set" "$OUT_DIR/.config" || { echo "Unsupported SUSFS SELinux integration survived olddefconfig." >&2; exit 1; }
+    grep -qx "# CONFIG_KSU_SUSFS_SUS_PATH_APP_FILTER is not set" "$OUT_DIR/.config" || { echo "Unsupported SUSFS path UID filter survived olddefconfig." >&2; exit 1; }
+    grep -qx "CONFIG_KSU_SUSFS_SUS_PATH=y" "$OUT_DIR/.config" || { echo "Core SUSFS path hiding unexpectedly disabled." >&2; exit 1; }
   fi
 fi
 if [[ "$BUILD_PROFILE" == "meys-v13-clean-eas" ]]; then
