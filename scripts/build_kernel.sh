@@ -104,7 +104,7 @@ if [[ "$SOURCE_REF" == "v13" ]]; then
   python3 "$WORKSPACE/scripts/apply_fleux_susfs_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/susfs-compat-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/susfs-compat-audit.txt"
 fi
-# Keep the optional SUSFS priority-UID ioctl compatible with older SUSFS headers.
+# Guard only SUSFS dispatch cases whose kernel-side command APIs are absent.
 python3 - "$SRC_DIR/drivers/kernelsu/supercall/dispatch.c" <<'PY'
 from pathlib import Path
 import sys
@@ -113,15 +113,23 @@ path = Path(sys.argv[1])
 if not path.is_file():
     raise SystemExit(f"KernelSU dispatch source missing: {path}")
 source = path.read_text()
-token = "case CMD_SUSFS_SET_PRIORITY_UID_FILTER:"
-count = source.count(token)
-if count == 0:
-    print("SUSFS priority-UID dispatch case absent; no compatibility patch needed")
-elif count == 1:
-    start = source.rfind("\n", 0, source.index(token)) + 1
-    brace = source.find("{", source.index(token) + len(token))
+changed = False
+for command in (
+    "CMD_SUSFS_SET_PRIORITY_UID_FILTER",
+    "CMD_SUSFS_SET_SUS_PATH_UID_FILTER",
+):
+    token = f"case {command}:"
+    count = source.count(token)
+    if count == 0:
+        print(f"{command}: dispatch case absent")
+        continue
+    if count != 1:
+        raise SystemExit(f"ambiguous {command} dispatch cases: {count}")
+    token_pos = source.index(token)
+    start = source.rfind("\n", 0, token_pos) + 1
+    brace = source.find("{", token_pos + len(token))
     if brace < 0:
-        raise SystemExit("SUSFS priority-UID case has no body")
+        raise SystemExit(f"{command} case has no body")
     depth = 0
     end = -1
     for pos in range(brace, len(source)):
@@ -133,20 +141,24 @@ elif count == 1:
                 end = pos + 1
                 break
     if end < 0:
-        raise SystemExit("SUSFS priority-UID case body is unbalanced")
+        raise SystemExit(f"{command} case body is unbalanced")
     line_end = source.find("\n", end)
     if line_end < 0:
         line_end = len(source)
     else:
         line_end += 1
     block = source[start:line_end]
-    if "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER" not in block:
-        source = source[:start] + "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER\n" + block + "#endif /* CMD_SUSFS_SET_PRIORITY_UID_FILTER */\n" + source[line_end:]
-        path.write_text(source)
-    print("SUSFS priority-UID dispatch case guarded by its API definition")
-else:
-    raise SystemExit(f"ambiguous SUSFS priority-UID dispatch cases: {count}")
+    guard = f"#ifdef {command}"
+    if guard not in block:
+        source = source[:start] + guard + "\n" + block + f"#endif /* {command} */\n" + source[line_end:]
+        changed = True
+    print(f"{command}: dispatch case guarded by kernel command definition")
+if changed:
+    path.write_text(source)
 PY
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  echo "sus_path_uid_filter_dispatch=guarded when kernel command API is absent; SUS_PATH add/loop retained" >> "$ARTIFACT_DIR/susfs-compat-audit.txt"
+fi
 if [[ "$SOURCE_REF" == "v13" ]]; then
   git -C "$SRC_DIR/KernelSU" diff --check
   git -C "$SRC_DIR/KernelSU" diff --binary > "$ARTIFACT_DIR/susfs-compat.patch"
