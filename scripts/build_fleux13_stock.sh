@@ -34,7 +34,7 @@ if p.is_file():
     token = "case CMD_SUSFS_SET_PRIORITY_UID_FILTER:"
     if s.count(token) == 1 and "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER" not in s:
         pos = s.index(token)
-        start = s.rfind("\\n", 0, pos) + 1
+        start = s.rfind("\n", 0, pos) + 1
         brace = s.find("{", pos)
         if brace < 0:
             raise SystemExit("Malformed SUSFS priority UID case")
@@ -50,10 +50,10 @@ if p.is_file():
                     break
         if end < 0:
             raise SystemExit("Unbalanced SUSFS priority UID case")
-        line_end = s.find("\\n", end)
+        line_end = s.find("\n", end)
         line_end = len(s) if line_end < 0 else line_end + 1
         block = s[start:line_end]
-        s = s[:start] + "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER\\n" + block + "#endif /* CMD_SUSFS_SET_PRIORITY_UID_FILTER */\\n" + s[line_end:]
+        s = s[:start] + "#ifdef CMD_SUSFS_SET_PRIORITY_UID_FILTER\n" + block + "#endif /* CMD_SUSFS_SET_PRIORITY_UID_FILTER */\n" + s[line_end:]
         p.write_text(s)
         print("Guarded optional SUSFS priority UID ioctl")
     elif s.count(token) > 1:
