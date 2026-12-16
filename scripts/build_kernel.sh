@@ -295,6 +295,14 @@ if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V7.6-XIAOMI-TOUCH" || "$BUILD_FEATURE_LABE
   fi
 fi
 git -C "$SRC_DIR" diff HEAD --check
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  if ! git -C "$SRC_DIR" diff --quiet HEAD -- fs include/linux/f2fs_fs.h include/trace/events/f2fs.h drivers/misc/mediatek/eccci; then
+    echo "Fleux V13 filesystem or modem source was modified by a non-upstream patch." >&2
+    git -C "$SRC_DIR" diff --stat HEAD -- fs include/linux/f2fs_fs.h include/trace/events/f2fs.h drivers/misc/mediatek/eccci >&2
+    exit 1
+  fi
+  echo "modem_source=Fleux V13 native ECCCI/DPMAIF/CLDMA; no custom modem patches applied" >> "$ARTIFACT_DIR/modem-pm-audit.txt"
+fi
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   bash "$WORKSPACE/scripts/machine_outliner_audit.sh" "$TOOLCHAIN_DIR" "$ARTIFACT_DIR/machine-outliner-audit.txt"
