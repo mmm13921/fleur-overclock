@@ -12,6 +12,7 @@ on:
       - 'scripts/build_kernel.sh'
       - 'eevdf/patches/0001-eevdf-core-618.py'
       - 'eevdf/audit_eevdf_618.py'
+      - 'scripts/apply_eevdf_legacy_cleanup.py'
       - 'scripts/audit_fleux_v13.py'
       - 'scripts/audit_eas_sysfs.py'
       - 'scripts/apply_modem_sea_noirq.py'
