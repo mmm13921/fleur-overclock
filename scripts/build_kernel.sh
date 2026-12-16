@@ -396,18 +396,21 @@ grep -qx "result=PASS" "$ARTIFACT_DIR/cgroup-interface-audit.txt"
 cp "$WORKSPACE/scripts/check_cgroup_runtime.sh" "$ARTIFACT_DIR/check-cgroup-runtime.sh"
 cp "$WORKSPACE/scripts/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset_v2.sh"
 cp "$WORKSPACE/docs/cpuset-v2-runtime.md" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
-SDCARD_FS_MODE=disabled bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
-grep -qx "# CONFIG_SDCARD_FS is not set" "$OUT_DIR/.config" || { echo "SDCardFS must remain disabled in the V7.3 app-data profile." >&2; exit 1; }
 if [[ "$SOURCE_REF" == "v13" ]]; then
-  python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" fuse-v13
+  # Keep the complete Fleux V13 fleur_defconfig filesystem configuration untouched.
+  python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" native-v13
 else
+  SDCARD_FS_MODE=disabled bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
+  grep -qx "# CONFIG_SDCARD_FS is not set" "$OUT_DIR/.config" || { echo "SDCardFS must remain disabled in the V7.3 app-data profile." >&2; exit 1; }
   python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" fuse
 fi
 grep -qx "result=PASS" "$ARTIFACT_DIR/android-storage-audit.txt"
-grep -qx "CONFIG_QUOTA=y" "$OUT_DIR/.config"
-grep -qx "CONFIG_F2FS_FS=y" "$OUT_DIR/.config"
-grep -qx "CONFIG_F2FS_FS_XATTR=y" "$OUT_DIR/.config"
-grep -qx "CONFIG_F2FS_FS_ENCRYPTION=y" "$OUT_DIR/.config"
+if [[ "$SOURCE_REF" != "v13" ]]; then
+  grep -qx "CONFIG_QUOTA=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_F2FS_FS=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_F2FS_FS_XATTR=y" "$OUT_DIR/.config"
+  grep -qx "CONFIG_F2FS_FS_ENCRYPTION=y" "$OUT_DIR/.config"
+fi
 if [[ "$SOURCE_REF" == "v13" ]]; then
   grep -q "^result=PASS$" "$ARTIFACT_DIR/fleux-filesystem-audit.txt"
 else
@@ -529,7 +532,9 @@ else
 printf "%s\n" "optimization_level=-O3 (experimental override of kernel -O2)" "loop_optimization=Clang O3 loop unrolling and loop transformations; vectorization explicitly disabled to avoid implicit SIMD in kernel code" "inlining=Clang O3 inliner heuristics" "register_allocation=LLVM optimized backend register allocation at O3" "instruction_scheduling=selected CPU tune model from CPU_KCFLAGS" "lto=not enabled; Linux 4.19 tree lacks the required Clang LTO Kbuild integration/configuration" "pgo_autofdo_propeller=not enabled; no instrumented training profile or supported integration in this 4.19 build" "a76_tuning=separate previously boot-tested build; A55 and A76 -mtune flags cannot both control one shared translation unit" "gpu_pll=baseline compiler options preserved for verified DDS/posdiv signature" > "$ARTIFACT_DIR/compiler-optimization-audit.txt"
 fi
 cp "$OUT_DIR/.config" "$ARTIFACT_DIR/kernel.config"
-cp "$OUT_DIR/hyperos-filesystem-audit.txt" "$ARTIFACT_DIR/hyperos-filesystem-audit.txt"
+if [[ "$SOURCE_REF" != "v13" ]]; then
+  cp "$OUT_DIR/hyperos-filesystem-audit.txt" "$ARTIFACT_DIR/hyperos-filesystem-audit.txt"
+fi
 git -C "$SRC_DIR" diff HEAD --binary > "$ARTIFACT_DIR/hmp-hybrid-source.patch"
 SOURCE_COMMIT="$(git -C "$SRC_DIR" rev-parse HEAD)"
 CLANG_VERSION="$(clang --version | head -n 1)"
