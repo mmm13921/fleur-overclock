@@ -51,14 +51,36 @@ def main() -> None:
         name for name in required_priority
         if not has_function(fs_c, name) or not re.search(rf"\b{name}\s*\(", fs_h)
     ]
-    missing_path_uid = (
-        ["susfs_set_sus_path_uid_filter"]
-        if not has_function(fs_c, "susfs_set_sus_path_uid_filter")
-        or not re.search(r"\bsusfs_set_sus_path_uid_filter\s*\(", fs_h)
-        else []
-    )
+    required_path_uid = ("susfs_set_sus_path_uid_filter", "susfs_parse_sus_path_app_strings")
+    missing_path_uid = [
+        name for name in required_path_uid
+        if not has_function(fs_c, name) or not re.search(rf"\b{name}\s*\(", fs_h)
+    ]
 
     changes = []
+    if missing_path_uid:
+        tracker_old = """#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+    // Renew the sus path uid bitmap filter
+    susfs_parse_sus_path_app_strings();
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH"""
+        tracker_new = """#ifdef CONFIG_KSU_SUSFS_SUS_PATH_APP_FILTER
+    // Renew the sus path uid bitmap filter when the kernel API is available.
+    susfs_parse_sus_path_app_strings();
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH_APP_FILTER"""
+        tracker = replace_once(tracker, tracker_old, tracker_new, "SUS_PATH tracker app UID parser")
+        dispatch_old = """    case CMD_SUSFS_SET_SUS_PATH_UID_FILTER: {
+        susfs_set_sus_path_uid_filter(arg);
+        return 0;
+    }"""
+        dispatch_new = """#ifdef CONFIG_KSU_SUSFS_SUS_PATH_APP_FILTER
+    case CMD_SUSFS_SET_SUS_PATH_UID_FILTER: {
+        susfs_set_sus_path_uid_filter(arg);
+        return 0;
+    }
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH_APP_FILTER"""
+        dispatch = replace_once(dispatch, dispatch_old, dispatch_new, "SUS_PATH app UID dispatch")
+        changes.append("sus_path_app_uid_filter=disabled (kernel APIs missing); SUS_PATH add/loop retained")
+
     if missing_priority:
         old_priority = """config KSU_SUSFS_PRIORITY_UID_FILTER
     bool "Enable SUSFS priority UID filter"
@@ -90,6 +112,20 @@ endmenu"""
             raise SystemExit("SUSFS compatibility: throne_tracker no longer guards priority UID calls")
         if "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER" not in dispatch:
             raise SystemExit("SUSFS compatibility: dispatch no longer guards priority UID calls")
+
+    if missing_path_uid and "config KSU_SUSFS_SUS_PATH_APP_FILTER" not in kconfig:
+        path_uid_config = """config KSU_SUSFS_SUS_PATH_APP_FILTER
+    bool "Enable SUS_PATH application UID bitmap filter"
+    depends on KSU_SUSFS_SUS_PATH
+    default n
+    help
+        Enable only when the pinned kernel-side SUSFS implements both
+        susfs_set_sus_path_uid_filter and susfs_parse_sus_path_app_strings.
+
+"""
+        kconfig = replace_once(kconfig, "config KSU_SUSFS_SUS_MOUNT\\n",
+                               path_uid_config + "config KSU_SUSFS_SUS_MOUNT\\n",
+                               "SUS_PATH app UID filter Kconfig insertion")
 
     if missing_selinux and "config KSU_SUSFS_SELINUX_HIDE" not in kconfig:
         selinux_config = """config KSU_SUSFS_SELINUX_HIDE
@@ -131,10 +167,13 @@ extern int susfs_add_sus_type(const char *secctx, u32 type_value);
         sepolicy = replace_once(sepolicy, old_type, new_type, "SELinux type hook")
         changes.append("selinux_type_avd_integration=disabled (kernel APIs missing)")
 
-    if missing_priority or missing_selinux:
+    if missing_priority or missing_selinux or missing_path_uid:
         ksu_kconfig.write_text(kconfig)
     if missing_selinux:
         ksu_sepolicy.write_text(sepolicy)
+    if missing_path_uid:
+        ksu_dispatch.write_text(dispatch)
+        ksu_tracker.write_text(tracker)
 
     if missing_priority:
         if "default n" not in ksu_kconfig.read_text().split("config KSU_SUSFS_PRIORITY_UID_FILTER", 1)[1].split("config ", 1)[0]:
@@ -143,6 +182,13 @@ extern int susfs_add_sus_type(const char *secctx, u32 type_value);
         patched = ksu_sepolicy.read_text()
         if patched.count("CONFIG_KSU_SUSFS_SELINUX_HIDE") < 6:
             raise SystemExit("SUSFS compatibility: SELinux API guards were not fully applied")
+    if missing_path_uid:
+        if "CONFIG_KSU_SUSFS_SUS_PATH_APP_FILTER" not in ksu_dispatch.read_text():
+            raise SystemExit("SUSFS compatibility: path UID dispatch guard was not applied")
+        if "CONFIG_KSU_SUSFS_SUS_PATH_APP_FILTER" not in ksu_tracker.read_text():
+            raise SystemExit("SUSFS compatibility: path UID tracker guard was not applied")
+        if "default n" not in ksu_kconfig.read_text().split("config KSU_SUSFS_SUS_PATH_APP_FILTER", 1)[1].split("config ", 1)[0]:
+            raise SystemExit("SUSFS compatibility: path UID filter did not default to n")
 
     version_match = re.search(r'^#define SUSFS_VERSION\s+"([^"]+)"', fs_h, re.M)
     version = version_match.group(1) if version_match else "unknown"
@@ -151,8 +197,8 @@ extern int susfs_add_sus_type(const char *secctx, u32 type_value);
         "kernel_susfs_version=" + version,
         "missing_kernel_selinux_apis=" + (",".join(missing_selinux) if missing_selinux else "none"),
         "missing_kernel_priority_uid_apis=" + (",".join(missing_priority) if missing_priority else "none"),
-        "missing_kernel_sus_path_uid_filter_api=" + (",".join(missing_path_uid) if missing_path_uid else "none"),
-        "compatibility_changes=" + (",".join(changes + (["sus_path_uid_filter_dispatch=guard required; SUS_PATH add/loop retained"] if missing_path_uid else [])) if (changes or missing_path_uid) else "none; full kernel-side API available"),
+        "missing_kernel_sus_path_uid_filter_apis=" + (",".join(missing_path_uid) if missing_path_uid else "none"),
+        "compatibility_changes=" + (",".join(changes) if changes else "none; full kernel-side API available"),
         "base_susfs_inline_hook=retained",
         "other_susfs_features=retained",
         "kernel_susfs_source=unchanged",
