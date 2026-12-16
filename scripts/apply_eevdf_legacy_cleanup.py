@@ -59,6 +59,18 @@ for name in targets:
     if re.search(r'\.procname\s*=\s*"' + re.escape(name) + r'"', source):
         raise SystemExit(f"{name}: obsolete sysctl entry remains")
 
+# The min/max bounds were only referenced by the removed min-granularity sysctl.
+removed_bounds = []
+for name in ("min_sched_granularity_ns", "max_sched_granularity_ns"):
+    if source.count(name) == 1:
+        pattern = re.compile(r"(?m)^static int " + re.escape(name) + r" = [^;\\n]+;[^\\n]*\\n")
+        source, count = pattern.subn("", source)
+        if count != 1:
+            raise SystemExit(f"{name}: expected one now-unused bound declaration, found {count}")
+        removed_bounds.append(name)
+    elif source.count(name) != 0:
+        raise SystemExit(f"{name}: unexpected remaining references after sysctl removal")
+
 if '"sched_base_slice"' not in source:
     raise SystemExit("sched_base_slice sysctl missing; refusing to remove legacy controls")
 
@@ -70,6 +82,7 @@ audit.write_text(
     "removed_sysctl_interfaces=" + ",".join(targets) + "\n"
     "preserved=sched_base_slice,EEVDF feature controls and required internal scheduler symbols\n"
     "removed=sched_latency_ns,sched_wakeup_granularity_ns,sched_min_granularity_ns\n"
+    "removed_unused_bounds=" + (",".join(removed_bounds) if removed_bounds else "none") + "\n"
     "scope=remove obsolete CFS granularity sysctl interfaces; EEVDF uses sched_base_slice\n"
 )
 print(audit.read_text(), end="")
