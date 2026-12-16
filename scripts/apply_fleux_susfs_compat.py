@@ -74,13 +74,6 @@ endmenu"""
         ioprio_get, and ioprio_set for unprivileged app processes.
         Disabled by default when the pinned kernel-side SUSFS lacks its API.
 
-config KSU_SUSFS_SELINUX_HIDE
-    bool "Enable SUSFS SELinux type/AVD hide integration"
-    depends on KSU_SUSFS
-    default n
-    help
-        Enable only when the kernel-side SUSFS implements the SELinux hide API.
-
 endmenu
 
 endmenu"""
@@ -91,6 +84,20 @@ endmenu"""
             raise SystemExit("SUSFS compatibility: throne_tracker no longer guards priority UID calls")
         if "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER" not in dispatch:
             raise SystemExit("SUSFS compatibility: dispatch no longer guards priority UID calls")
+
+    if missing_selinux and "config KSU_SUSFS_SELINUX_HIDE" not in kconfig:
+        selinux_config = """config KSU_SUSFS_SELINUX_HIDE
+    bool "Enable SUSFS SELinux type/AVD hide integration"
+    depends on KSU_SUSFS
+    default n
+    help
+        Enable only when the kernel-side SUSFS implements the SELinux hide API.
+
+endmenu
+
+endmenu"""
+        kconfig = replace_once(kconfig, "endmenu\\n\\nendmenu", selinux_config,
+                               "SUSFS SELinux Kconfig insertion")
 
     if missing_selinux:
         old_decl = """#ifdef CONFIG_KSU_SUSFS
@@ -118,9 +125,8 @@ extern int susfs_add_sus_type(const char *secctx, u32 type_value);
         sepolicy = replace_once(sepolicy, old_type, new_type, "SELinux type hook")
         changes.append("selinux_type_avd_integration=disabled (kernel APIs missing)")
 
-    if missing_priority:
+    if missing_priority or missing_selinux:
         ksu_kconfig.write_text(kconfig)
-        # Re-read config in case only the priority block was already patched.
     if missing_selinux:
         ksu_sepolicy.write_text(sepolicy)
 
