@@ -51,6 +51,12 @@ def main() -> None:
         name for name in required_priority
         if not has_function(fs_c, name) or not re.search(rf"\b{name}\s*\(", fs_h)
     ]
+    missing_path_uid = (
+        ["susfs_set_sus_path_uid_filter"]
+        if not has_function(fs_c, "susfs_set_sus_path_uid_filter")
+        or not re.search(r"\bsusfs_set_sus_path_uid_filter\s*\(", fs_h)
+        else []
+    )
 
     changes = []
     if missing_priority:
@@ -145,7 +151,8 @@ extern int susfs_add_sus_type(const char *secctx, u32 type_value);
         "kernel_susfs_version=" + version,
         "missing_kernel_selinux_apis=" + (",".join(missing_selinux) if missing_selinux else "none"),
         "missing_kernel_priority_uid_apis=" + (",".join(missing_priority) if missing_priority else "none"),
-        "compatibility_changes=" + (",".join(changes) if changes else "none; full kernel-side API available"),
+        "missing_kernel_sus_path_uid_filter_api=" + (",".join(missing_path_uid) if missing_path_uid else "none"),
+        "compatibility_changes=" + (",".join(changes + (["sus_path_uid_filter_dispatch=guard required; SUS_PATH add/loop retained"] if missing_path_uid else [])) if (changes or missing_path_uid) else "none; full kernel-side API available"),
         "base_susfs_inline_hook=retained",
         "other_susfs_features=retained",
         "kernel_susfs_source=unchanged",
