@@ -1,0 +1,31 @@
+name: Build MEYS MT6781 CPU Probe
+on:
+  push:
+    branches:
+      - diag/mt6781-cpu-probe
+    paths:
+      - 'diagnostics/mt6781-cpu-probe/**'
+      - '.github/workflows/build-mt6781-cpu-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package read-only diagnostic module
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          cd diagnostics/mt6781-cpu-probe
+          zip -r9 "$GITHUB_WORKSPACE/artifacts/MEYS-MT6781-CPU-Probe-v0.1.zip" module.prop customize.sh service.sh collect.sh README.md
+          unzip -t "$GITHUB_WORKSPACE/artifacts/MEYS-MT6781-CPU-Probe-v0.1.zip"
+          sha256sum "$GITHUB_WORKSPACE/artifacts/MEYS-MT6781-CPU-Probe-v0.1.zip" | tee "$GITHUB_WORKSPACE/artifacts/SHA256.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MEYS-MT6781-CPU-Probe-v0.1
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
