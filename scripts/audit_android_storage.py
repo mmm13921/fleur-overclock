@@ -2,7 +2,7 @@ from pathlib import Path
 import sys
 
 if len(sys.argv) not in (4, 5):
-    raise SystemExit("Usage: audit_android_storage.py SOURCE_DIR CONFIG_PATH REPORT_PATH [sdcardfs|fuse]")
+    raise SystemExit("Usage: audit_android_storage.py SOURCE_DIR CONFIG_PATH REPORT_PATH [sdcardfs|fuse|native-v13]")
 
 src, config_path, report_path = map(lambda p: Path(p).resolve(), sys.argv[1:4])
 storage_mode = sys.argv[4] if len(sys.argv) == 5 else "fuse"
@@ -155,11 +155,11 @@ lines = [
     "filesystem_config=" + ("fleur_defconfig unchanged" if storage_mode == "native-v13" else "HyperOS compatibility overrides applied"),
     "CONFIG_CONFIGFS_FS=" + ("from fleur_defconfig" if storage_mode == "native-v13" else "y"),
     "CONFIG_SDCARD_FS=" + ("from fleur_defconfig" if storage_mode == "native-v13" else ("y" if storage_mode == "sdcardfs" else "n")),
-    "FUSE_FS=y",
-    "FUSE_passthrough=retained for shared-storage parent mount",
-    "overlayfs=enabled",
-    "F2FS_xattr_acl_encryption=enabled",
-    "inline_file_encryption=enabled",
+    "FUSE_FS=" + ("from fleur_defconfig" if storage_mode == "native-v13" else "y"),
+    "FUSE_passthrough=" + ("Fleux V13 upstream source" if storage_mode == "native-v13" else "retained for shared-storage parent mount"),
+    "overlayfs=" + ("from fleur_defconfig" if storage_mode == "native-v13" else "enabled"),
+    "F2FS_xattr_acl_encryption=" + ("from fleur_defconfig" if storage_mode == "native-v13" else "enabled"),
+    "inline_file_encryption=" + ("from fleur_defconfig" if storage_mode == "native-v13" else "enabled"),
     "F2FS_project_id=" + ("native Fleux V13 implementation; no MEYS compatibility patch" if storage_mode in ("fuse-v13", "native-v13") else "compatibility path retained"),
     "runtime_expectation=verify /proc/filesystems, /proc/mounts, Android/data and Android/obb on device",
     "runtime_limit=CI cannot prove lock-screen stability; validate boot, touch and storage on device",
