@@ -66,7 +66,7 @@ if storage_mode == "native-v13":
         except OSError:
             continue
         defined_symbols.update(
-            re.findall(r"(?m)^\\s*(?:menu)?config\\s+([A-Z0-9_]+)\\b", kconfig_text)
+            re.findall(r"(?m)^\s*(?:menu)?config\s+([A-Z0-9_]+)\b", kconfig_text)
         )
 
     cfg_values = {}
