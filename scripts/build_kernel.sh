@@ -660,38 +660,55 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "gpu_governors=/sys/kernel/gpu; ged default; simple_ondemand,dummy,performance,powersave,userspace,ondemand,conservative,interactive; GED OPP-index policy; native MTK thermal clamps retained"
   echo "gpu_compat=ged_ski ABI gpu_governor(list+write),gpu_min_clock,gpu_max_clock; read-only gpu_model=Mali-G57 MC2,gpu_freq_table(MHz),gpu_busy,gpu_clock; thresholds exposed; MHz interface with native OPP conversion"
   echo "gpu_overclock=MT6781 Mali-G57 MC2 top four OPPs 1003/1002/1001/1000 MHz; 1003 MHz voltage 93125 and VSRAM 103125; Fleux V6+ native DDS/posdiv verified; no legacy DDS patch"
-  echo "fuse_passthrough=Android FUSE writeback/cache-coherency backport for Linux 4.19"
+  if [[ "$SOURCE_REF" == "v13" ]]; then
+    echo "fuse_passthrough=Fleux V13 upstream implementation; no custom FUSE backport"
+    echo "android_data_shared=Fleux V13 native filesystem configuration; Android/data and Android/obb require device runtime validation"
+  else
+    echo "fuse_passthrough=Android FUSE writeback/cache-coherency backport for Linux 4.19"
+    echo "android_data_shared=FUSE passthrough retained; SDCardFS disabled; Android/data and Android/obb require device runtime validation"
+  fi
   echo "android_data_private=VFS + fscrypt + EXT4/F2FS ACL/xattr/encryption paths source-audited"
-  echo "android_data_shared=FUSE passthrough retained; SDCardFS disabled; Android/data and Android/obb require device runtime validation"
   echo "eevdf=Linux 6.18 semantic backport layer 1; DELAY_DEQUEUE and DELAY_ZERO not implemented"
   if [[ -f "$ARTIFACT_DIR/xiaomi-touch-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/xiaomi-touch-audit.txt"; fi
   echo "kernel_version=4.19.325${LOCALVERSION}"
   if [[ "$BUILD_PROFILE" == "meys-v12-capacity-margin-0" ]]; then
     echo "capacity_margin=0 in scheduler variable and MTK fits_capacity helper; capacity-based misfit/overutilized thresholds disabled"
   fi
-  echo "capacity_margin=1280 stock default in EAS capacity_margin, MTK fits_capacity, and Fleur HMP native capacity guard"
+  if [[ "$BUILD_PROFILE" == "meys-v13-clean-eas" ]]; then
+    echo "capacity_margin=live /proc/sys/kernel/sched_capacity_margin; default 1280; range 0..4096; shared EAS and MTK fits_capacity backing variable; HMP absent"
+    echo "scheduler_modes=Fleux V13 native EAS only; HMP, Hybrid, VSMT and WALT scheduler not added"
+    echo "scheduler_mode_default=Fleux V13 EAS; sysctl_sched_energy_aware=1"
+    echo "scheduler_hmp_port=not added"
+    echo "walt_scheduler=disabled; no WALT runqueue demand engine or WALT scheduler sysctls"
+    echo "walt_governor=dedicated CPUFreq governor built-in and selectable; WALT scheduler disabled, PELT fallback active; schedutil remains default"
+    echo "walt_governor_boost=boost:0;wakeup_boost:0;wakeup_boost_duration_us:0"
+    echo "walt_governor_audit=waltgov-mt6781-audit.txt"
+    echo "capacity_margin_audit=capacity-margin-runtime-audit.txt"
+  else
+    echo "capacity_margin=1280 stock default in EAS capacity_margin, MTK fits_capacity, and Fleur HMP native capacity guard"
+    echo "scheduler_modes=Fleur 4.14 native HMP + existing Fleux EAS; runtime selector supports HMP/EAS/Hybrid"
+    echo "scheduler_mode_default=1"
+    echo "scheduler_hmp_port=Fleur-native MT6781 HMP engine; fork/wake placement, active up/down migration, idle pull, periodic migration and CPU hotplug hooks; WALT demand is internal HMP load input only"
+    if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
+      echo "hmp_load_source=Fleur-native WALT runnable-demand accounting retained internally because the 4.14 MTK HMP engine consumes loadwop_avg"
+      echo "walt_standalone_controls=bounded native Fleur controls exposed through kernel sysctl in every WALT-enabled profile"
+      echo "walt_controls_audit=walt-controls-mt6781-audit.txt"
+      if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
+        echo "walt_governor=MTK-policy-aware dedicated governor built-in and selectable; schedutil remains default"
+        echo "walt_governor_audit=waltgov-mt6781-audit.txt"
+      else
+        echo "walt_governor=not enabled; schedutil remains default for EAS"
+      fi
+      echo "walt_irq_accounting=CONFIG_IRQ_TIME_ACCOUNTING=y; native HMP demand accounting requires IRQ tracking"
+      echo "hmp_audit=hmp-mt6781-audit.txt;walt-demand-engine-audit.txt"
+      echo "hmp_limitations=MTK HMP policies are adapted to Fleux 4.19 APIs; runtime mode and migration behavior require device validation"
+    fi
+  fi
   echo "cgroup_v2=source-verified core, CPU, CPUSET, IO, memory and PID interfaces; see cgroup-interface-audit.txt"
   echo "cpuset_v2_runtime=explicit helper included as cpuset_v2.sh; supports status, enable, create, set, attach, show and remove; no boot-time changes"
-  echo "scheduler_modes=Fleur 4.14 native HMP + existing Fleux EAS; runtime selector supports HMP/EAS/Hybrid"
   echo "android_ebpf=Linux 4.19 native BPF syscall, cgroup BPF, ARM64 JIT, netfilter/classifier, UDP diagnostics, perf/kprobe tracing and stream parser; see bpf-android-audit.txt"
   echo "android_ebpf_rom_dependency=bpfloader, ELF objects, bpffs pinning and SELinux policy remain ROM-side; kernel-only build cannot guarantee ROM userspace compatibility"
   if [[ -f "$ARTIFACT_DIR/vsmt-audit.txt" ]]; then cat "$ARTIFACT_DIR/vsmt-audit.txt"; fi
-  echo "scheduler_mode_default=1"
-  echo "scheduler_hmp_port=Fleur-native MT6781 HMP engine; fork/wake placement, active up/down migration, idle pull, periodic migration and CPU hotplug hooks; WALT demand is internal HMP load input only"
-  if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
-    echo "hmp_load_source=Fleur-native WALT runnable-demand accounting retained internally because the 4.14 MTK HMP engine consumes loadwop_avg"
-    echo "walt_standalone_controls=bounded native Fleur controls exposed through kernel sysctl in every WALT-enabled profile"
-    echo "walt_controls_audit=walt-controls-mt6781-audit.txt"
-    if [[ "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
-      echo "walt_governor=MTK-policy-aware dedicated governor built-in and selectable; schedutil remains default"
-      echo "walt_governor_audit=waltgov-mt6781-audit.txt"
-    else
-      echo "walt_governor=not enabled; schedutil remains default for EAS"
-    fi
-    echo "walt_irq_accounting=CONFIG_IRQ_TIME_ACCOUNTING=y; native HMP demand accounting requires IRQ tracking"
-    echo "hmp_audit=hmp-mt6781-audit.txt;walt-demand-engine-audit.txt"
-    echo "hmp_limitations=MTK HMP policies are adapted to Fleux 4.19 APIs; runtime mode and migration behavior require device validation"
-  fi
   if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
     echo "schedutil_static_capacity=per-CPU reference latched at sugov_start; no dynamic capacity refresh in sugov_get_util"
     echo "schedutil_capacity_audit=schedutil-static-capacity-audit.txt"
