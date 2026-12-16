@@ -54,7 +54,8 @@ permissions:
 
 concurrency:
   group: meys-v8.9-clean-eas-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep the active kernel build running; newer pushes replace only pending runs.
+  cancel-in-progress: false
 
 jobs:
   build:
