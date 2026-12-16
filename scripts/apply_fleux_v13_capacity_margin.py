@@ -57,6 +57,12 @@ def main() -> None:
                 line,
             )
     fair = "\n".join(fair_lines) + "\n"
+    macro_old = "#define fits_capacity(cap, max) ((cap) * 1280 < (max) * 1024)"
+    macro_new = "#define fits_capacity(cap, max) ((cap) * READ_ONCE(capacity_margin) < (max) * 1024)"
+    if fair.count(macro_old) == 1:
+        fair = fair.replace(macro_old, macro_new, 1)
+    elif fair.count(macro_new) != 1:
+        raise SystemExit("capacity-margin V13: MTK fits_capacity margin anchor missing or ambiguous")
 
     if "sched_capacity_margin" not in sysctl:
         anchor = """static struct ctl_table kern_table[] = {
@@ -149,7 +155,8 @@ static int sched_capacity_margin_handler(struct ctl_table *table, int write,
         "boot_default=1280",
         "range=0..4096",
         "scale=1024",
-        "read_semantics=READ_ONCE at all six native EAS/MTK capacity decision sites",
+        "read_semantics=READ_ONCE at six native EAS sites and MTK fits_capacity macro",
+        "mtk_fits_capacity=shared live capacity_margin; no hardcoded 1280 copy",
         "write_semantics=bounded proc_douintvec_minmax plus WRITE_ONCE",
         "hmp_hybrid_vsmt=not added; stock Fleux V13 EAS topology retained",
         "sched_domain=unchanged",
