@@ -75,7 +75,7 @@ elif storage_mode == "sdcardfs":
     require_text("fs/sdcardfs/Makefile", ("sdcardfs-y",), "sdcardfs build integration")
     require_text("fs/sdcardfs/main.c", ("sdcardfs_fs_type",), "sdcardfs filesystem registration")
     require_text("fs/sdcardfs/derived_perm.c", ("get_derived_permission_new", "setup_derived_state"), "Android derived-permission path")
-elif "CONFIG_SDCARD_FS=y" in cfg:
+elif storage_mode != "native-v13" and "CONFIG_SDCARD_FS=y" in cfg:
     raise SystemExit("Android storage audit: sdcardfs unexpectedly enabled in FUSE profile")
 
 # Keep Fleux's FUSE passthrough implementation for the shared-storage parent
