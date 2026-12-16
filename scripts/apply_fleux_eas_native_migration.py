@@ -345,14 +345,14 @@ replace_once(
 
 replace_once(
     "kernel/sched/fair.c",
-    "\t\tsdg->sgc->capacity = capacity;\n"
-    "\t\tsdg->sgc->min_capacity = min_capacity;\n"
-    "\t\tsdg->sgc->max_capacity = max_capacity;",
-    "\t\tif (min_capacity == ULONG_MAX)\n"
-    "\t\t\tmin_capacity = 0;\n"
-    "\t\tsdg->sgc->capacity = capacity;\n"
-    "\t\tsdg->sgc->min_capacity = min_capacity;\n"
-    "\t\tsdg->sgc->max_capacity = max_capacity;",
+    "\tsdg->sgc->capacity = capacity;\n"
+    "\tsdg->sgc->min_capacity = min_capacity;\n"
+    "\tsdg->sgc->max_capacity = max_capacity;",
+    "\tif (min_capacity == ULONG_MAX)\n"
+    "\t\tmin_capacity = 0;\n"
+    "\tsdg->sgc->capacity = capacity;\n"
+    "\tsdg->sgc->min_capacity = min_capacity;\n"
+    "\tsdg->sgc->max_capacity = max_capacity;",
     "empty isolated scheduler-domain capacity guard",
 )
 
