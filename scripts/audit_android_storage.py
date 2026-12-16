@@ -55,6 +55,20 @@ if storage_mode == "native-v13":
                             "CONFIG_VFAT", "CONFIG_MSDOS", "CONFIG_NLS",
                             "CONFIG_UNICODE")):
             def_values[name] = value
+    # Compare only symbols that the checked-out Fleux Kconfig tree still
+    # defines. Old vendor defconfigs can retain legacy EXFAT symbols after
+    # the filesystem implementation has moved on; Kconfig silently drops
+    # those unknown entries during olddefconfig, which is not a real drift.
+    defined_symbols = set()
+    for kconfig_path in src.rglob("Kconfig"):
+        try:
+            kconfig_text = kconfig_path.read_text(errors="ignore")
+        except OSError:
+            continue
+        defined_symbols.update(
+            re.findall(r"(?m)^\\s*(?:menu)?config\\s+([A-Z0-9_]+)\\b", kconfig_text)
+        )
+
     cfg_values = {}
     for line in cfg:
         if line.startswith("CONFIG_") and "=" in line:
@@ -64,7 +78,11 @@ if storage_mode == "native-v13":
             name = line[2:].split(" ", 1)[0]
             cfg_values[name] = "not set"
     mismatches = []
+    ignored_legacy_symbols = []
     for name, expected in def_values.items():
+        if name.removeprefix("CONFIG_") not in defined_symbols:
+            ignored_legacy_symbols.append(name)
+            continue
         actual = cfg_values.get(name, "not set")
         if actual != expected:
             mismatches.append(f"{name}: defconfig={expected}, final={actual}")
@@ -153,6 +171,7 @@ lines = [
     "private_app_data=/data/user/0 and /data/user_de/0 via VFS + fscrypt + F2FS/EXT4",
     "shared_app_data=/storage/emulated/0/Android/data and Android/obb via " + storage_mode,
     "filesystem_config=" + ("fleur_defconfig unchanged" if storage_mode == "native-v13" else "HyperOS compatibility overrides applied"),
+    "legacy_defconfig_symbols_not_in_kconfig=" + (",".join(ignored_legacy_symbols) if storage_mode == "native-v13" and ignored_legacy_symbols else "none"),
     "CONFIG_CONFIGFS_FS=" + ("from fleur_defconfig" if storage_mode == "native-v13" else "y"),
     "CONFIG_SDCARD_FS=" + ("from fleur_defconfig" if storage_mode == "native-v13" else ("y" if storage_mode == "sdcardfs" else "n")),
     "FUSE_FS=" + ("from fleur_defconfig" if storage_mode == "native-v13" else "y"),
