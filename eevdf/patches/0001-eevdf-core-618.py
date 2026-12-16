@@ -212,7 +212,7 @@ old_picker = fair[a:b]
 new_picker = r'''static inline void set_protect_slice(struct cfs_rq *cfs_rq,
 				     struct sched_entity *se)
 {
-	u64 slice = sysctl_sched_base_slice;
+	u64 slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
 	u64 vprot = se->deadline;
 
 	if (sched_feat(RUN_TO_PARITY))
@@ -327,6 +327,16 @@ replace_once(
 )
 replace_once(
     "kernel/sysctl.c",
+    "#ifdef CONFIG_SCHED_DEBUG\n"
+    "static int min_sched_granularity_ns = 100000;\t\t/* 100 usecs */",
+    "static unsigned int min_sched_base_slice_ns = 0;\n"
+    "static unsigned int max_sched_base_slice_ns = 4000000000U;\n"
+    "#ifdef CONFIG_SCHED_DEBUG\n"
+    "static int min_sched_granularity_ns = 100000;\t\t/* 100 usecs */",
+    "EEVDF base slice unsigned range bounds",
+)
+replace_once(
+    "kernel/sysctl.c",
     "\t{\n"
     "\t\t.procname\t= \"sched_min_granularity_ns\",\n"
     "\t\t.data\t\t= &sysctl_sched_min_granularity,\n"
@@ -353,13 +363,13 @@ replace_once(
 replace_once(
     "kernel/sched/fair.c",
     "se->slice = sysctl_sched_min_granularity;\n\n\t/*\n\t * EEVDF: vd_i = ve_i + r_i / w_i",
-    "if (!se->custom_slice)\n\t\tse->slice = sysctl_sched_base_slice;\n\n\t/*\n\t * EEVDF: vd_i = ve_i + r_i / w_i",
+    "if (!se->custom_slice)\n\t\tse->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));\n\n\t/*\n\t * EEVDF: vd_i = ve_i + r_i / w_i",
     "EEVDF deadline request sizing",
 )
 replace_once(
     "kernel/sched/fair.c",
     "se->slice = sysctl_sched_min_granularity;\n\tvslice = calc_delta_fair(se->slice, se);",
-    "if (!se->slice)\n\t\tse->slice = sysctl_sched_base_slice;\n\tvslice = calc_delta_fair(se->slice, se);",
+    "if (!se->slice)\n\t\tse->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));\n\tvslice = calc_delta_fair(se->slice, se);",
     "EEVDF placement request sizing",
 )
 
@@ -495,7 +505,7 @@ replace_once(
     "\t\t\t\t\t      NSEC_PER_MSEC * 100);\n"
     "\t\t} else {\n"
     "\t\t\tp->se.custom_slice = 0;\n"
-    "\t\t\tp->se.slice = sysctl_sched_base_slice;\n"
+    "\t\t\tp->se.slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));\n"
     "\t\t}\n"
     "\t}",
     "custom fair slice sched_setattr handling",
@@ -573,6 +583,8 @@ replace_once(
     "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
     "\t\t.mode\t\t= 0644,\n"
     "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
+    "\t\t.extra1\t\t= &min_sched_base_slice_ns,\n"
+    "\t\t.extra2\t\t= &max_sched_base_slice_ns,\n"
     "\t},\n"
     "\t{\n"
     "\t\t.procname\t= \"sched_eevdf_place_lag\",\n"
@@ -646,7 +658,7 @@ replace_once(
     "\tp->se.rel_deadline\t\t= 0;\n"
     "\tp->se.custom_slice\t\t= 0;\n"
     "\tp->se.sched_delayed\t\t= 0;\n"
-    "\tp->se.slice\t\t\t= sysctl_sched_base_slice;",
+    "\tp->se.slice\t\t\t= max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));",
     "EEVDF task initialization",
 )
 
