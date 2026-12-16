@@ -369,6 +369,15 @@ export SUBARCH=arm64
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Meys}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-reproducible-runner}"
 make -C "$SRC_DIR" O="$OUT_DIR" fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+if [[ "$BUILD_PROFILE" == "meys-v13-clean-eas" ]]; then
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable SCHED_WALT
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable SCHED_HMP
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable SCHED_HMP_PLUS
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_WALT
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable CPU_FREQ_DEFAULT_GOV_WALT
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_SCHEDUTIL
+  "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_DEFAULT_GOV_SCHEDUTIL
+fi
 if [[ "$SOURCE_REF" == "v13" ]]; then
   if ! grep -qx "missing_kernel_priority_uid_apis=none" "$ARTIFACT_DIR/susfs-compat-audit.txt"; then
     "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable KSU_SUSFS_PRIORITY_UID_FILTER
@@ -422,6 +431,17 @@ if [[ "$SOURCE_REF" == "v13" ]]; then
   if ! grep -qx "missing_kernel_selinux_apis=none" "$ARTIFACT_DIR/susfs-compat-audit.txt"; then
     grep -qx "# CONFIG_KSU_SUSFS_SELINUX_HIDE is not set" "$OUT_DIR/.config" || { echo "Unsupported SUSFS SELinux integration survived olddefconfig." >&2; exit 1; }
   fi
+fi
+if [[ "$BUILD_PROFILE" == "meys-v13-clean-eas" ]]; then
+  grep -qx "CONFIG_CPU_FREQ_GOV_WALT=y" "$OUT_DIR/.config" || { echo "WALT governor was not enabled." >&2; exit 1; }
+  grep -qx "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" "$OUT_DIR/.config" || { echo "Fleux V13 schedutil default was not preserved." >&2; exit 1; }
+  grep -qx "CONFIG_ENERGY_MODEL=y" "$OUT_DIR/.config" || { echo "Fleux V13 Energy Model/EAS was not enabled." >&2; exit 1; }
+  for forbidden in CONFIG_SCHED_WALT CONFIG_SCHED_HMP CONFIG_SCHED_HMP_PLUS CONFIG_CPU_FREQ_DEFAULT_GOV_WALT; do
+    if grep -qx "${forbidden}=y" "$OUT_DIR/.config"; then
+      echo "Forbidden scheduler/default governor enabled in clean EAS profile: ${forbidden}" >&2
+      exit 1
+    fi
+  done
 fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   grep -qx "CONFIG_LTO_CLANG=y" "$OUT_DIR/.config" || { echo "Clang LTO did not survive olddefconfig." >&2; exit 1; }
