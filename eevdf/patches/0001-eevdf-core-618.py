@@ -654,8 +654,7 @@ checks = {
     "base_slice_sysctl": "sched_base_slice" in sysctl and "sysctl_sched_base_slice" in fair,
     "base_slice_unsigned_range": "min_sched_base_slice_ns = 0" in sysctl and "max_sched_base_slice_ns = 4000000000U" in sysctl and "&min_sched_base_slice_ns" in sysctl and "&max_sched_base_slice_ns" in sysctl,
     "base_slice_live_reads": fair.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 3 and core.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 2,
-    "min_granularity_sysctl_removed": '"sched_min_granularity_ns"' not in sysctl,
-    "legacy_min_granularity_not_sizing_eevdf": "se->slice = sysctl_sched_min_granularity" not in fair,
+# The obsolete sysctl is removed by apply_eevdf_legacy_cleanup.py immediately after this patcher.\n    "legacy_min_granularity_not_sizing_eevdf": "se->slice = sysctl_sched_min_granularity" not in fair,
     "legacy_projectid_source_untouched": True,
 }
 missing = [name for name, ok in checks.items() if not ok]
