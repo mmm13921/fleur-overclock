@@ -282,6 +282,27 @@ sched_h_path.write_text(sched_h)
 # cadence. Isolated CPUs must never be selected as balance executors.
 replace_once(
     "kernel/sched/fair.c",
+    "\tif (!cpumask_test_cpu(env->dst_cpu, env->cpus))\n\t\treturn 0;\n\n"
+    "\t/*\n"
+    "\t * In the newly idle case, we will allow all the CPUs\n"
+    "\t * to do the newly idle load balance.\n"
+    "\t */\n"
+    "\tif (env->idle == CPU_NEWLY_IDLE)\n\t\treturn 1;",
+    "\tif (!cpumask_test_cpu(env->dst_cpu, env->cpus))\n\t\treturn 0;\n\n"
+    "#ifdef CONFIG_MTK_SCHED_EXTENSION\n"
+    "\t/* An isolated CPU must never become a load-balance destination. */\n"
+    "\tif (cpu_isolated(env->dst_cpu))\n\t\treturn 0;\n"
+    "#endif\n\n"
+    "\t/*\n"
+    "\t * In the newly idle case, we will allow all the CPUs\n"
+    "\t * to do the newly idle load balance.\n"
+    "\t */\n"
+    "\tif (env->idle == CPU_NEWLY_IDLE)\n\t\treturn 1;",
+    "newly-idle isolated destination guard",
+)
+
+replace_once(
+    "kernel/sched/fair.c",
     "\t\tif (!cpu_isolated(cpu))\n\t\t\tcontinue;",
     "\t\tif (cpu_isolated(cpu))\n\t\t\tcontinue;",
     "load-balance executor isolation filter",
@@ -428,6 +449,8 @@ if "WRITE_ONCE(sysctl_sched_cpu_mode_transition, true)" not in topology or "WRIT
 # Both names point at the same live backing variable, and the actual EAS
 # capacity-fit test must read it dynamically.
 fair = fair_path.read_text()
+if "#ifdef CONFIG_MTK_SCHED_EXTENSION\n\t/* An isolated CPU must never become a load-balance destination. */" not in fair:
+    raise SystemExit("newly-idle load balancing can still run on an isolated destination")
 if "\t\tif (cpu_isolated(cpu))\n\t\t\tcontinue;" not in fair:
     raise SystemExit("isolated CPUs can still be selected as load-balance executors")
 if "\t\tif (cpu_isolated(i))\n\t\t\tcontinue;" not in fair or "if (!sum_cap)" not in fair:
