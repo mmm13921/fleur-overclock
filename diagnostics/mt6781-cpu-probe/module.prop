@@ -1,0 +1,6 @@
+id=meys_mt6781_cpu_probe
+name=MEYS MT6781 CPU Probe (Read Only)
+version=0.1
+versionCode=1
+author=MEYS
+description=Read-only MT6781 CPU DVFS, SSPM, CSRAM, EEM and cpufreq diagnostics. Makes no hardware changes.
