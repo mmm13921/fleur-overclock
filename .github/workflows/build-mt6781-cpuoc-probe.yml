@@ -1,0 +1,50 @@
+name: MT6781 CPU OC Probe v0.1.0
+
+on:
+  push:
+    branches:
+      - test/mt6781-cpuoc-probe
+    paths:
+      - "CPU-OC-PROBE/**"
+      - ".github/workflows/build-mt6781-cpuoc-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate read-only module
+        run: |
+          set -euo pipefail
+          test -s CPU-OC-PROBE/module/module.prop
+          test -s CPU-OC-PROBE/module/service.sh
+          test -s CPU-OC-PROBE/module/dump.sh
+          grep -q 'MODE=READ_ONLY' CPU-OC-PROBE/module/dump.sh
+          ! grep -E '(^|[[:space:]])(insmod|rmmod|modprobe|devmem|busybox devmem)([[:space:]]|$)' CPU-OC-PROBE/module/*.sh
+          ! grep -E 'echo .* > .*eem_setmargin|echo .* > .*scaling_(min|max)_freq|writel|ioremap' CPU-OC-PROBE/module/*.sh
+      - name: Package KernelSU module
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cd CPU-OC-PROBE/module
+          zip -r ../../out/MT6781-CPU-OC-PROBE-v0.1.0.zip .
+          cd ../..
+          unzip -l out/MT6781-CPU-OC-PROBE-v0.1.0.zip
+          sha256sum out/MT6781-CPU-OC-PROBE-v0.1.0.zip > out/MT6781-CPU-OC-PROBE-v0.1.0.zip.sha256
+      - name: Publish flashable ZIP
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mt6781-cpuoc-probe-v0.1.0
+          target_commitish: ${{ github.sha }}
+          name: MT6781 CPU OC Probe v0.1.0
+          body: |
+            Read-only diagnostic module for Redmi Note 11S 4G (fleur / MT6781).
+            No CPU frequency, voltage, EEM, PPM, SSPM, PLL or thermal settings are modified.
+            Install with KernelSU. Report: /sdcard/MT6781_CPUOC_PROBE/report.txt
+          files: |
+            out/MT6781-CPU-OC-PROBE-v0.1.0.zip
+            out/MT6781-CPU-OC-PROBE-v0.1.0.zip.sha256
