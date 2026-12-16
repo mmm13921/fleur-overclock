@@ -33,6 +33,16 @@ def replace_function(path, pattern, replacement, label):
         raise SystemExit(f"{label}: closing brace missing")
     file_path.write_text(source[:match.start()] + replacement + source[end:])
 
+
+def replace_once(path, old, new, label):
+    file_path = root / path
+    source = file_path.read_text()
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected one anchor, found {count} in {path}")
+    file_path.write_text(source.replace(old, new, 1))
+
+
 hmp_h_path = root / "kernel/sched/hmp.h"
 hmp_h = hmp_h_path.read_text()
 hmp_h = hmp_h.replace("extern unsigned int sysctl_sched_migration_mode;\n", "")
@@ -268,8 +278,86 @@ if field_count != 1:
     raise SystemExit(f"expected one hmp_next_balance rq field, found {field_count}")
 sched_h_path.write_text(sched_h)
 
-# Readback: the user-facing migration-mode control is gone, while the
-# Fleux-native EAS rebalance path remains intact and unmodified.
+# Fix the MTK isolation checks without changing the generic EAS balancing
+# cadence. Isolated CPUs must never be selected as balance executors.
+replace_once(
+    "kernel/sched/fair.c",
+    "\t\tif (!cpu_isolated(cpu))\n\t\t\tcontinue;",
+    "\t\tif (cpu_isolated(cpu))\n\t\t\tcontinue;",
+    "load-balance executor isolation filter",
+)
+
+# Isolated CPUs are unavailable capacity for EAS. Exclude them from both
+# utilization and capacity totals; an entirely isolated performance domain
+# must not be reported as overutilized.
+replace_once(
+    "kernel/sched/fair.c",
+    "\tfor_each_cpu(i, perf_domain_span(pd)) {\n"
+    "\t\tsum_util += cpu_util(i);\n"
+    "\t\tsum_cap += capacity_of(i);\n"
+    "\t}\n\n"
+    "\t*overutilized = !fits_capacity(sum_util, sum_cap);",
+    "\tfor_each_cpu(i, perf_domain_span(pd)) {\n"
+    "\t\tif (cpu_isolated(i))\n"
+    "\t\t\tcontinue;\n"
+    "\t\tsum_util += cpu_util(i);\n"
+    "\t\tsum_cap += capacity_of(i);\n"
+    "\t}\n\n"
+    "\tif (!sum_cap) {\n"
+    "\t\t*overutilized = 0;\n"
+    "\t\trcu_read_unlock();\n"
+    "\t\treturn;\n"
+    "\t}\n\n"
+    "\t*overutilized = !fits_capacity(sum_util, sum_cap);",
+    "EAS isolated performance-domain accounting",
+)
+
+# A child sched_group can represent an entire cluster. Testing only its first
+# CPU incorrectly drops the whole cluster when that one CPU is isolated.
+# Its capacity was already aggregated with per-CPU isolation filtering in
+# the child domain, so include the group whenever any member remains usable.
+replace_once(
+    "kernel/sched/fair.c",
+    "\t\t\tstruct sched_group_capacity *sgc = group->sgc;\n"
+    "#ifdef CONFIG_MTK_SCHED_EXTENSION\n"
+    "\t\t\tcpumask_t *cpus = sched_group_cpus(group);\n"
+    "\t\t\t/* Revisit this later. This won't work for MT domain */\n"
+    "\t\t\tif (!cpu_isolated(cpumask_first(cpus)))\n"
+    "#endif\n"
+    "\t\t\t\tcapacity += sgc->capacity;\n"
+    "\t\t\tmin_capacity = min(sgc->min_capacity, min_capacity);\n"
+    "\t\t\tmax_capacity = max(sgc->max_capacity, max_capacity);",
+    "\t\t\tstruct sched_group_capacity *sgc = group->sgc;\n"
+    "#ifdef CONFIG_MTK_SCHED_EXTENSION\n"
+    "\t\t\tcpumask_t active_cpus;\n"
+    "\t\t\tcpumask_andnot(&active_cpus, sched_group_span(group),\n"
+    "\t\t\t\t       cpu_isolated_mask);\n"
+    "\t\t\tif (!cpumask_empty(&active_cpus)) {\n"
+    "#endif\n"
+    "\t\t\t\tcapacity += sgc->capacity;\n"
+    "\t\t\t\tmin_capacity = min(sgc->min_capacity, min_capacity);\n"
+    "\t\t\t\tmax_capacity = max(sgc->max_capacity, max_capacity);\n"
+    "#ifdef CONFIG_MTK_SCHED_EXTENSION\n"
+    "\t\t\t}\n"
+    "#endif",
+    "nested scheduler-domain isolated capacity aggregation",
+)
+
+replace_once(
+    "kernel/sched/fair.c",
+    "\t\tsdg->sgc->capacity = capacity;\n"
+    "\t\tsdg->sgc->min_capacity = min_capacity;\n"
+    "\t\tsdg->sgc->max_capacity = max_capacity;",
+    "\t\tif (min_capacity == ULONG_MAX)\n"
+    "\t\t\tmin_capacity = 0;\n"
+    "\t\tsdg->sgc->capacity = capacity;\n"
+    "\t\tsdg->sgc->min_capacity = min_capacity;\n"
+    "\t\tsdg->sgc->max_capacity = max_capacity;",
+    "empty isolated scheduler-domain capacity guard",
+)
+
+# Readback: the user-facing migration-mode control is gone, and EAS/HMP now
+# share a coherent isolation-aware scheduler-domain/load-balance model.
 for path in ("kernel/sched/hmp.h", "kernel/sched/hmp.c", "kernel/sysctl.c"):
     if "sched_migration_mode" in (root / path).read_text():
         raise SystemExit(f"sched_migration_mode still present in {path}")
@@ -325,6 +413,10 @@ if "should_hmp_migrate(this_rq->cpu)" not in fair_path.read_text():
     raise SystemExit("HMP periodic migration hook is not mode-gated")
 
 topology = topology_path.read_text()
+if "cpumask_andnot(&active_cpus, sched_group_span(group)," not in fair:
+    raise SystemExit("scheduler-domain capacity still drops a whole cluster based on its first CPU")
+if "if (min_capacity == ULONG_MAX)" not in fair:
+    raise SystemExit("empty scheduler-domain capacity is not normalized")
 if "bool sysctl_sched_cpu_mode_transition;" not in topology:
     raise SystemExit("scheduler mode transition state missing")
 for handler in ("sched_energy_aware_handler", "sched_cpu_mode_handler"):
@@ -336,6 +428,14 @@ if "WRITE_ONCE(sysctl_sched_cpu_mode_transition, true)" not in topology or "WRIT
 # Both names point at the same live backing variable, and the actual EAS
 # capacity-fit test must read it dynamically.
 fair = fair_path.read_text()
+if "\t\tif (cpu_isolated(cpu))\n\t\t\tcontinue;" not in fair:
+    raise SystemExit("isolated CPUs can still be selected as load-balance executors")
+if "\t\tif (cpu_isolated(i))\n\t\t\tcontinue;" not in fair or "if (!sum_cap)" not in fair:
+    raise SystemExit("EAS perf-domain utilization still counts isolated CPU capacity")
+if "if (se->rel_deadline)" not in fair or "se->rel_deadline = 1;" not in fair:
+    raise SystemExit("EEVDF relative deadline is not preserved across non-sleep migration")
+if "update_entity_lag(cfs_rq, se);" not in fair or "detach_entity_cfs_rq(&p->se);" not in fair:
+    raise SystemExit("EEVDF lag/PELT migration handoff is incomplete")
 if "READ_ONCE(capacity_margin)" not in fair:
     raise SystemExit("EAS fits_capacity does not consume live capacity_margin")
 sysctl = sysctl_path.read_text()
@@ -364,7 +464,11 @@ audit.write_text("\n".join([
     "hmp_topology=separate two-cluster map; CPUs 0-5 LITTLE, CPUs 6-7 BIG",
     "sched_domain=Fleux generic hierarchy retained; HMP reads SD_LOAD_BALANCE domains without changing flags",
     "vcore=left independent; no sched_vcore_enable implementation exists in this repository patch set",
-    "native_load_balance=verified",
+    "native_load_balance=Fleux cadence retained; isolated balance executor selection corrected",
+    "isolated_cpu_balance=excluded from idle balance executor selection",
+    "eas_overutilization=isolated CPUs excluded from performance-domain util/capacity totals",
+    "sched_domain_capacity=child group included when any non-isolated member remains; no first-CPU cluster drop",
+    "eevdf_migration=lag and relative virtual deadline preserved across non-sleep migration",
     "capacity_sysctl=/proc/sys/kernel/sched_capacity_margin",
     "capacity_backing_variable=capacity_margin",
     "eas_fits_capacity_runtime_read=READ_ONCE",
