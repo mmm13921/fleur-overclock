@@ -104,6 +104,7 @@ if [[ "$SOURCE_REF" == "v13" ]]; then
   python3 "$WORKSPACE/scripts/apply_fleux_susfs_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/susfs-compat-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/susfs-compat-audit.txt"
   git -C "$SRC_DIR/KernelSU" diff --check
+  git -C "$SRC_DIR/KernelSU" diff --binary > "$ARTIFACT_DIR/susfs-compat.patch"
 fi
 # Keep the optional SUSFS priority-UID ioctl compatible with older SUSFS headers.
 python3 - "$SRC_DIR/drivers/kernelsu/supercall/dispatch.c" <<'PY'
@@ -731,6 +732,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/susfs-compat-audit.txt" ]]; then echo "susfs_compat_audit=susfs-compat-audit.txt"; sha256sum "$ARTIFACT_DIR/susfs-compat-audit.txt"; fi
+  if [[ -f "$ARTIFACT_DIR/susfs-compat.patch" ]]; then sha256sum "$ARTIFACT_DIR/susfs-compat.patch"; fi
   sha256sum "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt" "$ARTIFACT_DIR/compiler-optimization-audit.txt" "$ARTIFACT_DIR/bpf-android-audit.txt" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
   if [[ -f "$ARTIFACT_DIR/fleux-filesystem-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/fleux-filesystem-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
