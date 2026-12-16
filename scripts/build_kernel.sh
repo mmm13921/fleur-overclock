@@ -62,6 +62,10 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     EXPECTED_SOURCE_COMMIT="19fb30ded8c5f0dfe5ed0c4d7b0308ea8b8639fc"
     LOCALVERSION="-Meys-V8.9"
     ;;
+  "v13:meys-v13-clean-eas")
+    EXPECTED_SOURCE_COMMIT="19fb30ded8c5f0dfe5ed0c4d7b0308ea8b8639fc"
+    LOCALVERSION="-Meys-V8.9"
+    ;;
   *)
     echo "Unsupported source/profile pair: $SOURCE_REF / $BUILD_PROFILE" >&2
     exit 2
@@ -193,7 +197,12 @@ else
     echo "fuse_passthrough=Fleux V13 upstream implementation audited separately"
   } > "$ARTIFACT_DIR/fleux-filesystem-audit.txt"
 fi
-python3 "$WORKSPACE/scripts/apply_scheduler_modes.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
+if [[ "$BUILD_PROFILE" == "meys-v13-clean-eas" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/audit_fleux_v13_stock_eas.py"
+  python3 "$WORKSPACE/scripts/audit_fleux_v13_stock_eas.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
+else
+  python3 "$WORKSPACE/scripts/apply_scheduler_modes.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
+fi
 grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 if [[ "$SOURCE_REF" == "v13" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/audit_fleux_v13.py"
@@ -225,9 +234,17 @@ grep -qx "result=PASS" "$ARTIFACT_DIR/eevdf-legacy-cleanup-audit.txt"
 python3 "$WORKSPACE/eevdf/audit_eevdf_618.py" "$SRC_DIR" > "$ARTIFACT_DIR/eevdf-audit.txt"
 grep -q "^eevdf_core=PASS$" "$ARTIFACT_DIR/eevdf-audit.txt"
 grep -q "^eevdf_6_18_full=" "$ARTIFACT_DIR/eevdf-audit.txt"
-# Apply VSMT after EEVDF so lane ordering is integrated into the final EEVDF picker.
-python3 -m py_compile "$WORKSPACE/scripts/apply_vsmt_lanes.py"
-python3 "$WORKSPACE/scripts/apply_vsmt_lanes.py" "$SRC_DIR" "$ARTIFACT_DIR/vsmt-audit.txt"
+# VSMT is not part of the clean Fleux V13 scheduler profile.
+if [[ "$BUILD_PROFILE" == "meys-v13-clean-eas" ]]; then
+  cat > "$ARTIFACT_DIR/vsmt-audit.txt" <<'EOF'
+result=PASS
+vsmt=disabled
+source=Fleux V13 native scheduler; no VSMT patch applied
+EOF
+else
+  python3 -m py_compile "$WORKSPACE/scripts/apply_vsmt_lanes.py"
+  python3 "$WORKSPACE/scripts/apply_vsmt_lanes.py" "$SRC_DIR" "$ARTIFACT_DIR/vsmt-audit.txt"
+fi
 grep -qx "result=PASS" "$ARTIFACT_DIR/vsmt-audit.txt"
 if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimited-sampling-mt6781" || "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-isolated-mt6781" || "$BUILD_PROFILE" == "meys-v12-build62-walt-full-mt6781" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_walt_mt6781.py" "$WORKSPACE/scripts/apply_hmp_mt6781.py" "$WORKSPACE/scripts/apply_walt_controls_mt6781.py"
