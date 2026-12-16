@@ -103,8 +103,6 @@ if [[ "$SOURCE_REF" == "v13" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_fleux_susfs_compat.py"
   python3 "$WORKSPACE/scripts/apply_fleux_susfs_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/susfs-compat-audit.txt"
   grep -qx "result=PASS" "$ARTIFACT_DIR/susfs-compat-audit.txt"
-  git -C "$SRC_DIR/KernelSU" diff --check
-  git -C "$SRC_DIR/KernelSU" diff --binary > "$ARTIFACT_DIR/susfs-compat.patch"
 fi
 # Keep the optional SUSFS priority-UID ioctl compatible with older SUSFS headers.
 python3 - "$SRC_DIR/drivers/kernelsu/supercall/dispatch.c" <<'PY'
@@ -149,6 +147,10 @@ elif count == 1:
 else:
     raise SystemExit(f"ambiguous SUSFS priority-UID dispatch cases: {count}")
 PY
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  git -C "$SRC_DIR/KernelSU" diff --check
+  git -C "$SRC_DIR/KernelSU" diff --binary > "$ARTIFACT_DIR/susfs-compat.patch"
+fi
 if [[ "$BUILD_LABEL" == "MEYS-V8.6-CPU-CORE" || "$BUILD_LABEL" == "MEYS-V8.5" || "$BUILD_LABEL" == "MEYS V8.5" || "$BUILD_LABEL" == "MEYS V8.6" || "$BUILD_LABEL" == "MEYS V8.7" || "$BUILD_LABEL" == "MEYS V8.8" || "$BUILD_LABEL" == "MEYS V8.9" ]]; then
   python3 -m py_compile "$WORKSPACE/scripts/apply_cpu_core_optimization.py"
   python3 "$WORKSPACE/scripts/apply_cpu_core_optimization.py" "$SRC_DIR" "$ARTIFACT_DIR/cpu-core-optimization-audit.txt"
