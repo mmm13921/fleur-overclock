@@ -95,6 +95,12 @@ test -f "$WLAN_DOMAIN_SOURCE" || { echo "Expected rlm_domain.c source missing." 
 grep -qF '#pragma clang diagnostic ignored "-Wconstant-conversion"' "$WLAN_DOMAIN_SOURCE" || sed -i '1i#pragma clang diagnostic ignored "-Wconstant-conversion"' "$WLAN_DOMAIN_SOURCE"
 git -C "$SRC_DIR" submodule sync --recursive
 git -C "$SRC_DIR" submodule update --init --depth=1 --recursive
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_fleux_susfs_compat.py"
+  python3 "$WORKSPACE/scripts/apply_fleux_susfs_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/susfs-compat-audit.txt"
+  grep -qx "result=PASS" "$ARTIFACT_DIR/susfs-compat-audit.txt"
+  git -C "$SRC_DIR/KernelSU" diff --check
+fi
 # Keep the optional SUSFS priority-UID ioctl compatible with older SUSFS headers.
 python3 - "$SRC_DIR/drivers/kernelsu/supercall/dispatch.c" <<'PY'
 from pathlib import Path
@@ -313,6 +319,14 @@ export SUBARCH=arm64
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Meys}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-reproducible-runner}"
 make -C "$SRC_DIR" O="$OUT_DIR" fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  if ! grep -qx "missing_kernel_priority_uid_apis=none" "$ARTIFACT_DIR/susfs-compat-audit.txt"; then
+    "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable KSU_SUSFS_PRIORITY_UID_FILTER
+  fi
+  if ! grep -qx "missing_kernel_selinux_apis=none" "$ARTIFACT_DIR/susfs-compat-audit.txt"; then
+    "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --disable KSU_SUSFS_SELINUX_HIDE
+  fi
+fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable LTO_CLANG
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable THINLTO
@@ -351,6 +365,14 @@ if [[ "$BUILD_PROFILE" == "meys-v12-hmp-hybrid-capacity-freq-conservative-unlimi
   "$SRC_DIR/scripts/config" --file "$OUT_DIR/.config" --enable CPU_FREQ_GOV_ONDEMAND
 fi
 make -C "$SRC_DIR" O="$OUT_DIR" olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  if ! grep -qx "missing_kernel_priority_uid_apis=none" "$ARTIFACT_DIR/susfs-compat-audit.txt"; then
+    grep -qx "# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set" "$OUT_DIR/.config" || { echo "Unsupported SUSFS priority UID filter survived olddefconfig." >&2; exit 1; }
+  fi
+  if ! grep -qx "missing_kernel_selinux_apis=none" "$ARTIFACT_DIR/susfs-compat-audit.txt"; then
+    grep -qx "# CONFIG_KSU_SUSFS_SELINUX_HIDE is not set" "$OUT_DIR/.config" || { echo "Unsupported SUSFS SELinux integration survived olddefconfig." >&2; exit 1; }
+  fi
+fi
 if [[ "$BUILD_FEATURE_LABEL" == "MEYS-V8.1-THINLTO-TEST" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.2" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.3" || ( "$BUILD_FEATURE_LABEL" == "MEYS-V8.4" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.5-IPC-UNIVERSAL" || "$BUILD_FEATURE_LABEL" == "MEYS-V8.6-CPU-CORE" ) ]]; then
   grep -qx "CONFIG_LTO_CLANG=y" "$OUT_DIR/.config" || { echo "Clang LTO did not survive olddefconfig." >&2; exit 1; }
   grep -qx "CONFIG_THINLTO=y" "$OUT_DIR/.config" || { echo "ThinLTO did not survive olddefconfig." >&2; exit 1; }
@@ -638,6 +660,7 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo
   if [[ -f "$ARTIFACT_DIR/capacity-margin-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/capacity-margin-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then echo "schedutil_static_capacity_audit=schedutil-static-capacity-audit.txt"; fi
+  if [[ -f "$ARTIFACT_DIR/susfs-compat-audit.txt" ]]; then echo "susfs_compat_audit=susfs-compat-audit.txt"; sha256sum "$ARTIFACT_DIR/susfs-compat-audit.txt"; fi
   sha256sum "$ARTIFACT_DIR/a55-compiler-tuning-audit.txt" "$ARTIFACT_DIR/compiler-optimization-audit.txt" "$ARTIFACT_DIR/bpf-android-audit.txt" "$ARTIFACT_DIR/Image.gz-dtb" "$ARTIFACT_DIR/cpuidle-tuning-audit.txt" "$ARTIFACT_DIR/gpu-oc-1003-audit.txt" "$ARTIFACT_DIR/kernel.config" "$ARTIFACT_DIR/hmp-hybrid-source.patch" "$ARTIFACT_DIR/scheduler-modes-audit.txt" "$ARTIFACT_DIR/android-storage-audit.txt" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt" "$ARTIFACT_DIR/eevdf-layer1-audit.txt" "$ARTIFACT_DIR/eevdf-audit.txt" "$ARTIFACT_DIR/debug-archive.md" "$ARTIFACT_DIR/cgroup-interface-audit.txt" "$ARTIFACT_DIR/check-cgroup-runtime.sh" "$ARTIFACT_DIR/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
   if [[ -f "$ARTIFACT_DIR/fleux-filesystem-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/fleux-filesystem-audit.txt"; fi
   if [[ -f "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt" ]]; then sha256sum "$ARTIFACT_DIR/schedutil-static-capacity-audit.txt"; fi
