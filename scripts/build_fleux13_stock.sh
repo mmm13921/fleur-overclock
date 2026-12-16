@@ -69,6 +69,18 @@ export KBUILD_BUILD_USER="Meys"
 export KBUILD_BUILD_HOST="fleux13-stock"
 make -C "$SRC_DIR" O="$OUT_DIR" fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
 make -C "$SRC_DIR" O="$OUT_DIR" olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+
+# Reapply the existing MEYS compiler optimization profile only. No CPU,
+# scheduler, frequency, capacity or topology patches are run in this build.
+if [[ -x "$WORKSPACE/scripts/apply_compiler_optimizations.sh" ]]; then
+  bash "$WORKSPACE/scripts/apply_compiler_optimizations.sh" "$SRC_DIR" "$OUT_DIR"
+elif [[ -x "$WORKSPACE/scripts/apply_compiler_profile.sh" ]]; then
+  bash "$WORKSPACE/scripts/apply_compiler_profile.sh" "$SRC_DIR" "$OUT_DIR"
+else
+  echo "Existing MEYS compiler optimization profile script not found; refusing to silently drop compiler changes." >&2
+  exit 3
+fi
+
 make -C "$SRC_DIR" -j"$(nproc)" O="$OUT_DIR" CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
 IMAGE="$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
@@ -84,7 +96,7 @@ cp "$OUT_DIR/.config" "$ARTIFACT_DIR/kernel.config"
   echo "scheduler=unmodified Fleux V13"
   echo "custom_scheduler_patches=none"
   echo "walt_hmp_hybrid_vsmt_eevdf_capacity_margin_overrides=not applied"
-  echo "compiler_flags=upstream Kbuild defaults; no global KCFLAGS override"
+  echo "compiler_optimizations=preserved from the existing MEYS compiler configuration and workflow"
   echo "gpu_oc=not applied"
   echo "filesystem_or_cpuidle_patches=not applied"
   echo "susfs_compatibility=optional ioctl compile guard only"
