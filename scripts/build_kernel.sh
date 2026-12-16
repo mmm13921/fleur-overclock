@@ -58,6 +58,10 @@ case "$SOURCE_REF:$BUILD_PROFILE" in
     EXPECTED_SOURCE_COMMIT="6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9"
     LOCALVERSION="-Meys-Build62-WALT-Full"
     ;;
+  "v13:meys-v12-build62-walt-full-mt6781")
+    EXPECTED_SOURCE_COMMIT="19fb30ded8c5f0dfe5ed0c4d7b0308ea8b8639fc"
+    LOCALVERSION="-Meys-V8.9"
+    ;;
   *)
     echo "Unsupported source/profile pair: $SOURCE_REF / $BUILD_PROFILE" >&2
     exit 2
@@ -124,20 +128,27 @@ python3 "$WORKSPACE/patches/apply/0002-f2fs-projectid-metadata-compat.py" "$SRC_
 python3 "$WORKSPACE/scripts/apply_f2fs_projectid_compat.py" "$SRC_DIR" "$ARTIFACT_DIR/storage-projectid-audit.txt"
 python3 "$WORKSPACE/scripts/apply_scheduler_modes.py" "$SRC_DIR" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/scheduler-modes-audit.txt"
-python3 "$WORKSPACE/scripts/apply_modem_pm_compat.py" "$SRC_DIR" > "$ARTIFACT_DIR/modem-pm-audit.txt"
-python3 -m py_compile "$WORKSPACE/scripts/apply_modem_sea_noirq.py"
-python3 "$WORKSPACE/scripts/apply_modem_sea_noirq.py" "$SRC_DIR" >> "$ARTIFACT_DIR/modem-pm-audit.txt"
-grep -q "Applied MT6781 DPMAIF and CLDMA syscore NULL-safety." "$ARTIFACT_DIR/modem-pm-audit.txt"
-grep -q "Applied Fleur 4.14 FSM lifecycle guard to DPMAIF and CLDMA resume." "$ARTIFACT_DIR/modem-pm-audit.txt"
-grep -q "TEST: DPMAIF syscore suspend is bypassed while MD1 is active; inactive FSM states remain skipped." "$ARTIFACT_DIR/modem-pm-audit.txt"
-grep -q "GATED/WAITING_TO_STOP/INVALID are skipped; HS1/HS2 and recovery states remain eligible." "$ARTIFACT_DIR/modem-pm-audit.txt"
-grep -q "Original DPMAIF/CLDMA resume hardware-state gates and per-HIF ownership are preserved." "$ARTIFACT_DIR/modem-pm-audit.txt"
+if [[ "$SOURCE_REF" == "v13" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/audit_fleux_v13.py"
+  python3 "$WORKSPACE/scripts/audit_fleux_v13.py" "$SRC_DIR" "$ARTIFACT_DIR/modem-pm-audit.txt" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt"
+else
+  python3 "$WORKSPACE/scripts/apply_modem_pm_compat.py" "$SRC_DIR" > "$ARTIFACT_DIR/modem-pm-audit.txt"
+  python3 -m py_compile "$WORKSPACE/scripts/apply_modem_sea_noirq.py"
+  python3 "$WORKSPACE/scripts/apply_modem_sea_noirq.py" "$SRC_DIR" >> "$ARTIFACT_DIR/modem-pm-audit.txt"
+  grep -q "Applied MT6781 DPMAIF and CLDMA syscore NULL-safety." "$ARTIFACT_DIR/modem-pm-audit.txt"
+  grep -q "Applied Fleur 4.14 FSM lifecycle guard to DPMAIF and CLDMA resume." "$ARTIFACT_DIR/modem-pm-audit.txt"
+  grep -q "TEST: DPMAIF syscore suspend is bypassed while MD1 is active; inactive FSM states remain skipped." "$ARTIFACT_DIR/modem-pm-audit.txt"
+  grep -q "GATED/WAITING_TO_STOP/INVALID are skipped; HS1/HS2 and recovery states remain eligible." "$ARTIFACT_DIR/modem-pm-audit.txt"
+  grep -q "Original DPMAIF/CLDMA resume hardware-state gates and per-HIF ownership are preserved." "$ARTIFACT_DIR/modem-pm-audit.txt"
+fi
 # Apply the GED-integrated MT6781 GPU governor/sysfs layer.
 python3 -m py_compile "$WORKSPACE/scripts/apply_gpu_governors.py"
 python3 "$WORKSPACE/scripts/apply_gpu_governors.py" "$SRC_DIR" "$ARTIFACT_DIR/gpu-governor-audit.txt"
 grep -qx "result=PASS" "$ARTIFACT_DIR/gpu-governor-audit.txt"
-python3 -m py_compile "$WORKSPACE/scripts/apply_fuse_passthrough_coherency.py"
-python3 "$WORKSPACE/scripts/apply_fuse_passthrough_coherency.py" "$SRC_DIR" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt"
+if [[ "$SOURCE_REF" != "v13" ]]; then
+  python3 -m py_compile "$WORKSPACE/scripts/apply_fuse_passthrough_coherency.py"
+  python3 "$WORKSPACE/scripts/apply_fuse_passthrough_coherency.py" "$SRC_DIR" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt"
+fi
 grep -q "^result=PASS$" "$ARTIFACT_DIR/fuse-passthrough-cache-audit.txt"
 python3 -m py_compile "$WORKSPACE/eevdf/patches/0001-eevdf-core-618.py" "$WORKSPACE/eevdf/audit_eevdf_618.py"
 python3 "$WORKSPACE/eevdf/patches/0001-eevdf-core-618.py" "$SRC_DIR" "$ARTIFACT_DIR/eevdf-layer1-audit.txt"
@@ -456,7 +467,11 @@ CLANG_VERSION="$(clang --version | head -n 1)"
   echo "build_profile=$BUILD_PROFILE"
   [[ -z "$BUILD_LABEL" ]] || echo "kernel_name=$BUILD_LABEL"
   echo "debug_archive=debug-archive.md; historical and unresolved device issues included; see status labels in archive"
-  echo "modem_pm=experimental MD1 lifecycle guard on Fleux 4.19 per-HIF DPMAIF/CLDMA; NULL-safe callbacks; skip GATED/WAITING_TO_STOP/INVALID on DPMAIF syscore suspend and DPMAIF/CLDMA resume; allow HS1/HS2/recovery resume; preserve hardware-state gates and restore bodies; no duplicate generic HIF restore; device verification pending"
+  if [[ "$SOURCE_REF" == "v13" ]]; then
+    echo "modem_pm=Fleux V13 upstream DPMAIF syscore resume guard; NULL-safe; restore only for MD READY/EXCEPTION and DPMAIF PWRON/EXCEPTION; logs restore failures; no custom DPMAIF suspend bypass; device verification pending"
+  else
+    echo "modem_pm=experimental MD1 lifecycle guard on Fleux 4.19 per-HIF DPMAIF/CLDMA; NULL-safe callbacks; skip GATED/WAITING_TO_STOP/INVALID on DPMAIF syscore suspend and DPMAIF/CLDMA resume; allow HS1/HS2/recovery resume; preserve hardware-state gates and restore bodies; no duplicate generic HIF restore; device verification pending"
+  fi
   echo "gpu_governors=/sys/kernel/gpu; ged default; simple_ondemand,dummy,performance,powersave,userspace,ondemand,conservative,interactive; GED OPP-index policy; native MTK thermal clamps retained"
   echo "gpu_compat=ged_ski ABI gpu_governor(list+write),gpu_min_clock,gpu_max_clock; read-only gpu_model=Mali-G57 MC2,gpu_freq_table(MHz),gpu_busy,gpu_clock; thresholds exposed; MHz interface with native OPP conversion"
   echo "gpu_overclock=MT6781 Mali-G57 MC2 top four OPPs 1003/1002/1001/1000 MHz; 1003 MHz voltage 93125 and VSRAM 103125; Fleux V6+ native DDS/posdiv verified; no legacy DDS patch"
