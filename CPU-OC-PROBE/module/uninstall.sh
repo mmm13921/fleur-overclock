@@ -1,2 +1,3 @@
 #!/system/bin/sh
-rm -rf /sdcard/MT6781_CPUOC_PROBE
+# Keep the diagnostic report after module removal.
+exit 0
