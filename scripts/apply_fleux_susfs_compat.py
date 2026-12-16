@@ -126,7 +126,7 @@ endmenu"""
 
 """
         kconfig = replace_once(kconfig, "config KSU_SUSFS_SUS_MOUNT\n",
-                               path_uid_config + "config KSU_SUSFS_SUS_MOUNT\\n",
+                               path_uid_config + "config KSU_SUSFS_SUS_MOUNT\n",
                                "SUS_PATH app UID filter Kconfig insertion")
 
     if missing_selinux and "config KSU_SUSFS_SELINUX_HIDE" not in kconfig:
