@@ -1,0 +1,6 @@
+id=mt6781_cpuoc_probe
+name=MT6781 CPU OC Probe
+version=0.1.0
+versionCode=1
+author=MEYS
+description=Read-only diagnostic collector for fleur MT6781 CPU OPP, cpufreq, EEM, SSPM and thermal interfaces. No overclocking or writes.
