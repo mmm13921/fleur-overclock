@@ -406,6 +406,7 @@ cp "$WORKSPACE/scripts/cpuset_v2.sh" "$ARTIFACT_DIR/cpuset_v2.sh"
 cp "$WORKSPACE/docs/cpuset-v2-runtime.md" "$ARTIFACT_DIR/cpuset-v2-runtime.md"
 if [[ "$SOURCE_REF" == "v13" ]]; then
   # Keep the complete Fleux V13 fleur_defconfig filesystem configuration untouched.
+  # Audit only filesystem Kconfig symbols still defined by the pinned Fleux V13 tree.
   python3 "$WORKSPACE/scripts/audit_android_storage.py" "$SRC_DIR" "$OUT_DIR/.config" "$ARTIFACT_DIR/android-storage-audit.txt" native-v13
 else
   SDCARD_FS_MODE=disabled bash "$WORKSPACE/scripts/configure_hyperos_fs.sh" "$SRC_DIR" "$OUT_DIR"
