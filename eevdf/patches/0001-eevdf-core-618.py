@@ -331,55 +331,9 @@ replace_once(
     "static int min_sched_granularity_ns = 100000;\t\t/* 100 usecs */",
     "static unsigned int min_sched_base_slice_ns = 0;\n"
     "static unsigned int max_sched_base_slice_ns = 4000000000U;\n"
-    "#ifdef CONFIG_SCHED_DEBUG\n"
-    "static int min_sched_granularity_ns = 100000;\t\t/* 100 usecs */",
+    "#ifdef CONFIG_SCHED_DEBUG",
     "EEVDF base slice unsigned range bounds",
 )
-replace_once(
-    "kernel/sysctl.c",
-    "\t{\n"
-    "\t\t.procname\t= \"sched_min_granularity_ns\",\n"
-    "\t\t.data\t\t= &sysctl_sched_min_granularity,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= sched_proc_update_handler,\n"
-    "\t\t.extra1\t\t= &min_sched_granularity_ns,\n"
-    "\t\t.extra2\t\t= &max_sched_granularity_ns,\n"
-    "\t},",
-    "\t{\n"
-    "\t\t.procname\t= \"sched_min_granularity_ns\",\n"
-    "\t\t.data\t\t= &sysctl_sched_min_granularity,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= sched_proc_update_handler,\n"
-    "\t\t.extra1\t\t= &min_sched_granularity_ns,\n"
-    "\t\t.extra2\t\t= &max_sched_granularity_ns,\n"
-    "\t},",
-    "EEVDF base slice sysctl",
-)
-replace_once(
-    "kernel/sysctl.c",
-    "\t{\n"
-    "\t\t.procname\t= \"sched_min_granularity_ns\",\n"
-    "\t\t.data\t\t= &sysctl_sched_min_granularity,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= sched_proc_update_handler,\n"
-    "\t\t.extra1\t\t= &min_sched_granularity_ns,\n"
-    "\t\t.extra2\t\t= &max_sched_granularity_ns,\n"
-    "\t},",
-    "\t{\n"
-    "\t\t.procname\t= \"sched_min_granularity_ns\",\n"
-    "\t\t.data\t\t= &sysctl_sched_min_granularity,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0444,\n"
-    "\t\t.proc_handler\t= sched_proc_update_handler,\n"
-    "\t\t.extra1\t\t= &min_sched_granularity_ns,\n"
-    "\t\t.extra2\t\t= &max_sched_granularity_ns,\n"
-    "\t},",
-    "legacy min granularity read-only",
-)
-
 # 6. Use base_slice for EEVDF request sizing; preserve custom_slice semantics
 # in the entity layout for the next ABI integration layer.
 replace_once(
@@ -700,7 +654,7 @@ checks = {
     "base_slice_sysctl": "sched_base_slice" in sysctl and "sysctl_sched_base_slice" in fair,
     "base_slice_unsigned_range": "min_sched_base_slice_ns = 0" in sysctl and "max_sched_base_slice_ns = 4000000000U" in sysctl and "&min_sched_base_slice_ns" in sysctl and "&max_sched_base_slice_ns" in sysctl,
     "base_slice_live_reads": fair.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 3 and core.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 2,
-    "legacy_min_granularity_read_only": '"sched_min_granularity_ns"' in sysctl and '.mode\t\t= 0444,' in sysctl,
+    "min_granularity_sysctl_removed": '"sched_min_granularity_ns"' not in sysctl,
     "legacy_min_granularity_not_sizing_eevdf": "se->slice = sysctl_sched_min_granularity" not in fair,
     "legacy_projectid_source_untouched": True,
 }
