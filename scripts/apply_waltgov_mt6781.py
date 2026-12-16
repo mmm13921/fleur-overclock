@@ -272,8 +272,8 @@ su = su.replace(attrs_list_anchor, attrs_list_anchor + """
 	&wakeup_boost.attr,
 	&wakeup_boost_duration_us.attr,""", 1)
 
-# Defaults follow the native WALT governor family: 90% threshold,
-# no forced hispeed floor until configured, and no utilization boost.
+# Defaults: 90% hispeed threshold, no forced hispeed floor, and all
+# utilization/wakeup boosting disabled until the user explicitly enables it.
 init_anchor = "gov_attr_set_init(&tunables->attr_set, &sg_policy->tunables_hook);"
 if su.count(init_anchor) != 1:
     raise SystemExit("WALT governor tunables initialization anchor missing or duplicated")
@@ -281,8 +281,8 @@ su = su.replace(init_anchor, init_anchor + """
 		tunables->hispeed_load = 90;
 		tunables->hispeed_freq = 0;
 		tunables->boost = 0;
-		tunables->wakeup_boost = 20;
-		tunables->wakeup_boost_duration_us = 80000;""", 1)
+		tunables->wakeup_boost = 0;
+		tunables->wakeup_boost_duration_us = 0;""", 1)
 
 # Apply the tunables to the final WALT-derived utilization before the native
 # schedutil frequency mapping. The 80% factor compensates for 1.25 headroom.
@@ -373,8 +373,9 @@ print(
     "policies=dynamic cpufreq policy masks; LITTLE and big policies handled independently\n"
     "frequency_tables=unchanged; existing MTK cpufreq driver and OPP tables retained\n"
     "tunables=up_rate_limit_us,down_rate_limit_us,hispeed_load,hispeed_freq,hispeed_freq_table,boost\n"
-    "tunables_defaults=hispeed_load:90;hispeed_freq:0(disabled);boost:0\n"
-    "tunables_effect=hispeed threshold/frequency floor and bounded utilization percentage boost\n"
+    "tunables_defaults=hispeed_load:90;hispeed_freq:0(disabled);boost:0;wakeup_boost:0;wakeup_boost_duration_us:0\n"
+    "boost_default=disabled (percentage boost and wakeup boost both initialize to zero)\n"
+    "tunables_effect=hispeed threshold/frequency floor and optional user-enabled utilization boosts\n"
 
     "eas_callback=base schedutil callback recognizes WALT governor changes\n"
     "fallback=schedutil remains available\n"
