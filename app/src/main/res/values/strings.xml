@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">RootManager</string>
+    <string name="check_root">Check Root</string>
+    <string name="request_root">Request Root</string>
+    <string name="run_command">Run Command</string>
+    <string name="command_hint">Enter shell command...</string>
+    <string name="checking_root">Checking root access…</string>
 </resources>
