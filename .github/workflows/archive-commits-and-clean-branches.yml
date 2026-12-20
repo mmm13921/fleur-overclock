@@ -1,0 +1,172 @@
+name: Archive all branch commits and clean branches
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/archive-commits-and-clean-branches.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  archive-and-clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout complete repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Archive every branch history into commits/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch --force --prune origin \
+            '+refs/heads/*:refs/remotes/origin/*' \
+            '+refs/tags/*:refs/tags/*'
+
+          mkdir -p commits
+          : > commits/branches.tsv
+
+          while IFS=' ' read -r branch sha; do
+            [[ -z "${branch:-}" || "$branch" == "HEAD" ]] && continue
+            git update-ref "refs/heads/$branch" "$sha"
+            count="$(git rev-list --count "$sha")"
+            printf '%s\t%s\t%s\n' "$branch" "$sha" "$count" >> commits/branches.tsv
+          done < <(git for-each-ref --format='%(refname:strip=3) %(objectname)' refs/remotes/origin)
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          rows = []
+          for line in Path("commits/branches.tsv").read_text().splitlines():
+              name, sha, count = line.split("\t", 2)
+              rows.append({"name": name, "sha": sha, "commit_count": int(count)})
+          Path("commits/branches.json").write_text(
+              json.dumps({"branch_count": len(rows), "branches": rows}, ensure_ascii=False, indent=2) + "\n"
+          )
+          PY
+
+          # One bundle retains the actual Git commit objects, trees, blobs, parents and refs.
+          git bundle create /tmp/repository-all-branches.bundle --all
+          git bundle verify /tmp/repository-all-branches.bundle
+          git bundle list-heads /tmp/repository-all-branches.bundle > commits/bundle-refs.txt
+
+          # Keep each committed part below GitHub's 100 MB per-file limit.
+          split -b 45m -d -a 3 /tmp/repository-all-branches.bundle \
+            commits/repository-all-branches.bundle.part-
+          cat commits/repository-all-branches.bundle.part-* > /tmp/repository-all-branches.reassembled.bundle
+          cmp /tmp/repository-all-branches.bundle /tmp/repository-all-branches.reassembled.bundle
+          git bundle verify /tmp/repository-all-branches.reassembled.bundle
+
+          sha256sum /tmp/repository-all-branches.bundle | awk '{print $1}' \
+            > commits/repository-all-branches.bundle.sha256
+
+          git log --all --no-show-signature \
+            --format='%H%x09%P%x09%aI%x09%cI%x09%an%x09%ae%x09%s' \
+            > commits/commit-index.tsv
+
+          python3 - <<'PY'
+          import hashlib, json, subprocess
+          from pathlib import Path
+          manifest = json.loads(Path("commits/branches.json").read_text())
+          manifest["unique_commit_count"] = int(subprocess.check_output(
+              ["git", "rev-list", "--all", "--count"], text=True
+          ).strip())
+          manifest["bundle_sha256"] = Path(
+              "commits/repository-all-branches.bundle.sha256"
+          ).read_text().strip()
+          manifest["bundle_parts"] = sorted(
+              p.name for p in Path("commits").glob("repository-all-branches.bundle.part-*")
+          )
+          Path("commits/manifest.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+          )
+          PY
+
+          cat > commits/README.md <<'EOF'
+          # Complete Git history archive
+
+          This directory contains a complete Git bundle of the branch and tag refs fetched
+          before branch cleanup, plus a readable branch manifest and a deduplicated commit index.
+
+          The bundle parts are binary chunks. Reassemble them in lexical order:
+
+          ```sh
+          cat repository-all-branches.bundle.part-* > repository-all-branches.bundle
+          sha256sum -c repository-all-branches.bundle.sha256
+          git bundle verify repository-all-branches.bundle
+          git clone --mirror repository-all-branches.bundle restored.git
+          ```
+
+          The bundle preserves the original Git commit graph and file trees; the TSV index is
+          for browsing and is not a substitute for the bundle.
+          EOF
+
+          # Verify the archive is complete before writing it to main.
+          test -s commits/manifest.json
+          test -s commits/commit-index.tsv
+          test -s commits/bundle-refs.txt
+          test "$(wc -l < commits/branches.tsv)" -ge 2
+          test "$(wc -l < commits/commit-index.tsv)" -gt 0
+
+          git add commits/
+          git commit -m "Archive complete commit history for all branches"
+          archive_commit="$(git rev-parse HEAD)"
+          git push origin HEAD:refs/heads/main
+
+          # Deletion is strictly gated on the archive commit being visible on main.
+          remote_main="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          if [[ "$remote_main" != "$archive_commit" ]]; then
+            echo "Archive commit is not confirmed on origin/main; refusing branch deletion."
+            exit 1
+          fi
+
+          failed=0
+          while IFS=$'\t' read -r branch expected_sha count; do
+            [[ "$branch" == "main" ]] && continue
+            encoded="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$branch")"
+
+            current_sha="$(gh api "repos/$GITHUB_REPOSITORY/branches/$encoded" --jq '.commit.sha' 2>/dev/null || true)"
+            if [[ -z "$current_sha" ]]; then
+              echo "Could not read branch $branch; leaving it untouched."
+              failed=1
+              continue
+            fi
+            if [[ "$current_sha" != "$expected_sha" ]]; then
+              echo "Branch $branch moved after archive snapshot; leaving it untouched."
+              failed=1
+              continue
+            fi
+
+            if ! gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$encoded"; then
+              echo "Failed to delete $branch."
+              failed=1
+            else
+              echo "Deleted $branch"
+            fi
+          done < <(jq -r '.branches[] | [.name, .sha, .commit_count] | @tsv' commits/manifest.json)
+
+          remaining="$(gh api --paginate "repos/$GITHUB_REPOSITORY/branches?per_page=100" --jq '.[].name' | sort)"
+          if [[ "$remaining" != "main" ]]; then
+            echo "Cleanup incomplete. Remaining branches:"
+            printf '%s\n' "$remaining"
+            failed=1
+          fi
+
+          if [[ "$failed" -ne 0 ]]; then
+            echo "Archive is safely committed, but some branch deletions need attention."
+            exit 1
+          fi
+          echo "Archive verified and all non-main branches deleted."
