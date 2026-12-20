@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Static consistency checks for the provisional MT6781 ACK CPU DTS fragment."""
+# Validation policy: syntax/structure only; MPIDR is not inferred.
 from pathlib import Path
 import re
 import sys
