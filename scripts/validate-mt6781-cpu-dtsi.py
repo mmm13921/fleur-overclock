@@ -10,7 +10,10 @@ path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
 )
 source = path.read_text(encoding="utf-8")
 errors = []
-\nif not re.search(r"(?m)^\\s*#address-cells\\s*=\\s*<\\s*1\\s*>;", source):\n    errors.append("cpus: expected #address-cells = <1> for the provisional single-cell MPIDR format")\nif not re.search(r"(?m)^\\s*#size-cells\\s*=\\s*<\\s*0\\s*>;", source):\n    errors.append("cpus: expected #size-cells = <0>")
+if not re.search(r"(?m)^\s*#address-cells\s*=\s*<\s*1\s*>;", source):
+    errors.append("cpus: expected #address-cells = <1> for the provisional single-cell MPIDR format")
+if not re.search(r"(?m)^\s*#size-cells\s*=\s*<\s*0\s*>;", source):
+    errors.append("cpus: expected #size-cells = <0>")
 
 def block_after(text, marker):
     pos = text.find(marker)
