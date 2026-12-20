@@ -52,47 +52,8 @@ endif
 KBUILD_CFLAGS	+= -mgeneral-regs-only $(lseinstr) $(brokengasinst) $(compat_vdso)
 KBUILD_CFLAGS	+= -fno-asynchronous-unwind-tables
 
-# MEYS V9.0 compiler profiles.
-# Override with MEYS_OPT_LEVEL=2 or 3. Keep the common ARM64 ISA for the
-# mixed Cortex-A55/A76 cluster; kernel SIMD auto-vectorization stays disabled.
-MEYS_OPT_LEVEL ?= 3
-ifeq ($(filter 2 3,$(MEYS_OPT_LEVEL)),)
-$(error MEYS_OPT_LEVEL must be 2 or 3)
-endif
-KBUILD_CFLAGS += -O$(MEYS_OPT_LEVEL)
-
-# LLVM-only passes/options must never leak into a GCC build.
-ifneq ($(LLVM),)
-KBUILD_CFLAGS += -mtune=generic -fno-vectorize -fno-slp-vectorize
-KBUILD_CFLAGS += -fbasic-block-address-map
-# LLVM's machine scheduler, register allocation and AArch64 codegen tuning.
-KBUILD_CFLAGS += -mllvm -enable-misched -mllvm -misched-regpressure=true -mllvm -misched-cluster=true
-KBUILD_CFLAGS += -mllvm -regalloc=greedy -mllvm -split-spill-mode=speed
-KBUILD_CFLAGS += -mllvm -aarch64-enable-ccmp=true -mllvm -aarch64-enable-early-ifcvt=true
-KBUILD_CFLAGS += -mllvm -aarch64-enable-condopt=true -mllvm -aarch64-enable-cond-br-tune=true
-LDFLAGS_vmlinux += --lto-basic-block-address-map
-
-# GlobalISel is exposed as an opt-in experiment. LLVM reports incomplete
-# AArch64 support at optimized levels; keep the known-good SelectionDAG
-# backend as the default until a complete kernel build validates GISel.
-ifeq ($(MEYS_ENABLE_GLOBAL_ISEL),1)
-KBUILD_CFLAGS += -fglobal-isel -Wno-error=global-isel
-KBUILD_CFLAGS += -mllvm -aarch64-enable-gisel-ldst-postlegal=true
-endif
-else
-# GCC uses its native optimization and code-generation passes. Probe each
-# optional flag so older cross-GCC releases can still build this 4.19 tree.
-KBUILD_CFLAGS += $(call cc-option,-mtune=generic)
-KBUILD_CFLAGS += $(call cc-option,-fno-tree-vectorize)
-KBUILD_CFLAGS += $(call cc-option,-fno-tree-slp-vectorize)
-# Explicit GCC instruction scheduling; the remaining DCE/IPA/RTL passes are
-# supplied by the compiler's normal -O3 optimization pipeline.
-KBUILD_CFLAGS += $(call cc-option,-fschedule-insns)
-KBUILD_CFLAGS += $(call cc-option,-fschedule-insns2)
-ifeq ($(MEYS_ENABLE_GLOBAL_ISEL),1)
-$(warning MEYS_ENABLE_GLOBAL_ISEL is LLVM-only and is ignored for GCC)
-endif
-endif
+# MEYS compiler profiles are centralized in the top-level Makefile
+# after Kbuild's generic optimization flags, so GCC and Clang use one selector.
 KBUILD_CFLAGS	+= $(call cc-disable-warning, psabi)
 KBUILD_AFLAGS	+= $(lseinstr) $(brokengasinst) $(compat_vdso)
 
