@@ -33,6 +33,7 @@ jobs:
       - name: Validate MediaTek board binding schema
         run: |
           set -euxo pipefail
+          mkdir -p out
           .venv/bin/dt-doc-validate Documentation/devicetree/bindings/arm/mediatek.yaml
           .venv/bin/dt-mk-schema -o out/processed-schema.json Documentation/devicetree/bindings
 
