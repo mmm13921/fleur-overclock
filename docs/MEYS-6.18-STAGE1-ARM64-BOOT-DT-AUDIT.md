@@ -413,3 +413,119 @@ The source inventory, pinned ACK baseline, ARM64/legacy-build audit, MT6781 supp
 ### Required next evidence
 
 Run `scripts/capture-mt6781-stage1-evidence.sh` on the actual phone and review the redacted output. The collector is read-only. Its output is required to close the MPIDR, memory/reserved-memory and partition-inventory gates; schema and boot validation still require the completed ACK-side DTS integration.
+
+
+## Fifth pass: raw live FDT binary inspection (2026-12-20)
+
+The user supplied the raw binary exported from `/sys/firmware/fdt`. It was read directly from the attached file and parsed as a Flattened Device Tree (FDT), not inferred from the earlier text collector output.
+
+### FDT integrity and root properties
+
+- FDT magic: `0xd00dfeed`.
+- FDT version: 17.
+- Total blob size: 220,317 bytes.
+- Root `compatible`: `mediatek,MT6781`.
+- Root `model`: `MT6781`.
+- The live memory node is named `memory` (not `memory@40000000`), with `device_type = "memory"`.
+- Its `reg` is two address cells followed by two size cells: base `0x0000000040000000`, size `0x0000000200000000` (8 GiB). The live FDT therefore advertises one 8-GiB bank starting at 1 GiB, ending at `0x240000000`.
+
+This corrects the earlier text-only interpretation that the full live memory map was still unknown. The live FDT does supply the memory node and its advertised bank. It does not by itself prove that every physical DRAM byte is usable by Linux after bootloader/firmware reservations.
+
+### CPU tree: what the raw FDT proves
+
+The live `/cpus` node has `#address-cells = <1>` and `#size-cells = <0>`. It contains eight CPU nodes, each with `enable-method = "psci"`:
+
+| Node name | `reg` cell | Live compatible |
+|---|---:|---|
+| `cpu@000` | `0x000` | `arm,cortex-a55` |
+| `cpu@001` | `0x100` | `arm,cortex-a55` |
+| `cpu@002` | `0x200` | `arm,cortex-a55` |
+| `cpu@003` | `0x300` | `arm,cortex-a55` |
+| `cpu@100` | `0x400` | `arm,cortex-a55` |
+| `cpu@101` | `0x500` | `arm,cortex-a55` |
+| `cpu@102` | `0x600` | `arm,cortex-a75` |
+| `cpu@103` | `0x700` | `arm,cortex-a75` |
+
+The `cpu-map` phandles place six CPU nodes under `cluster0` and two under `cluster1`. This is consistent with the Linux topology and MIDR evidence for a 6+2 cluster arrangement. The MIDR evidence identifies CPUs 0–5 as Cortex-A55 and CPUs 6–7 as Cortex-A76, so the two live FDT A75 compatibles are incorrect for the actual big-core implementation.
+
+**MPIDR is still not directly measured.** The raw FDT exposes the `reg` cells that firmware supplied; it does not independently prove those cells match the hardware MPIDR_EL1 affinity values. Linux logical CPU topology and cpu-map cluster membership are useful cross-checks, but do not replace a direct MPIDR read or authoritative boot-firmware mapping. Therefore the provisional `mt6781-cpus-ack.dtsi` remains unapproved for integration: its A55/A76 split and cluster count are supported, but its `reg` values are not yet certified.
+
+### Raw reserved-memory findings
+
+The parent `/reserved-memory` has `#address-cells = <2>`, `#size-cells = <2>` and an empty `ranges` property. The raw FDT contains the following fixed regions (64-bit base and size decoded from the four-cell `reg` values):
+
+| Node | Base | Size | Notes |
+|---|---:|---:|---|
+| `mblock-25-mediatek,reserve-memory-adsp` | `0x56000000` | `0x720000` | no-map |
+| `mblock-24-ap_md_c_smem` | `0x8c000000` | `0x016a0000` | no-map |
+| `mblock-23-ap_md_nc_smem` | `0x8e000000` | `0x700000` | no-map |
+| `mblock-22-md_mem_usage` | `0xae000000` | `0x10000000` | compatible `mediatek,md_mem_usage` |
+| `mblock-21-ccci_tag_mem` | `0xbff70000` | `0x10000` | no-map |
+| `mblock-20-SCP-reserved` | `0x9fc00000` | `0x300000` | no-map |
+| `mblock-19-SPM-reserved` | `0x77ff0000` | `0x10000` | no-map |
+| `mblock-18-framebuffer` | `0x7c010000` | `0x01df0000` | framebuffer |
+| `mblock-17-minirdump` | `0x4d0f0000` | `0x10000` | no-map |
+| `mblock-16-pstore` | `0x4d010000` | `0xe0000` | no-map |
+| `mblock-15-aee_debug_kinfo` | `0x4d000000` | `0x10000` | no-map |
+| `mblock-14-PICACHU` | `0x5ff00000` | `0x80000` | no-map |
+| `mblock-13-tee_ree_reserved` | `0x7de00000` | `0xc00000` | no-map |
+| `mblock-12-tee-log-reserved` | `0xbfc00000` | `0x20000` | no-map |
+| `mblock-11-tee-reserved` | `0x70000000` | `0x5c00000` | no-map |
+| `mblock-10-SSPM-reserved` | `0x7eec0000` | `0x100000` | no-map |
+| `mblock-9-tee-secmem` | `0x7ea00000` | `0x400000` | no-map |
+| `mblock-8-atf-log-reserved` | `0xbfe00000` | `0x40000` | no-map |
+| `mblock-7-atf-ramdump-reserved` | `0xbff80000` | `0x80000` | no-map |
+| `mblock-6-atf-reserved` | `0x4ce00000` | `0x200000` | no-map |
+| `mblock-5-log_store` | `0x7efc0000` | `0x40000` | log store |
+| `mblock-4-gz-log` | `0x7ee00000` | `0x41000` | GZ log |
+| `mblock-3-gz` | `0x7f000000` | `0x1000000` | no-map |
+| `mblock-2-dramc-rk1` | `0x23ffff000` | `0x1000` | 64-bit address |
+| `mblock-1-dramc-rk0` | `0x13ffff000` | `0x1000` | 64-bit address |
+
+The raw FDT also has dynamic reserved-memory requests. These have `size`, `alignment`, and `alloc-ranges` rather than a fixed `reg`; their final physical placement must not be invented from the request:
+
+| Node | Requested size | Alignment | Allocation constraint |
+|---|---:|---:|---|
+| `reserve-memory-sspm_share` | `0x510000` | `0x10000` | base `0x40000000`, span `0x60000000` |
+| `ion-carveout-heap` | `0xc000` | `0x1000` | base `0x40000000`, span `0x80000000` |
+| `reserve-memory-adsp_share` | `0x420000` | `0x1000` | base `0x40000000`, span `0x40000000` |
+| `consys-reserve-memory` | `0x500000` | `0x1000000` | base `0x40000000`, span `0x80000000` |
+| `wifi-reserve-memory` | `0x600000` | `0x1000000` | base `0x40000000`, span `0x80000000` |
+| `reserve-memory-scp_share` | `0x320000` | `0x1000000` | base `0x50000000`, span `0x40000000` |
+| `ssmr-reserved-cma_memory` | `0x20000000` | `0x1000000` | raw property is singular `alloc-range`, base `0xc0000000`, span `0x10000000`; requires driver/allocator semantic review |
+
+The raw FDT has two DRAMC rank-register regions above 4 GiB, which is why the parent uses two address cells. The `zone-movable-cma-memory` node is present but has no properties in the captured FDT.
+
+### Important corrections to the earlier text evidence interpretation
+
+The raw binary is the more authoritative representation of the exact live FDT bytes and exposes discrepancies with the earlier text capture summary:
+
+- `mblock-22-md_mem_usage` is `0x10000000` (256 MiB), not 1 MiB.
+- `ion-carveout-heap` requests `0xc000` (48 KiB), not 12 MiB.
+- The memory node is named `memory`, not `memory@40000000`; the earlier collector's loop did not enumerate it as a node.
+- The raw tree contains dynamic allocation constraints, phandles and parent cell declarations that were not printed by the earlier collector.
+
+These differences must be treated as parser/collection interpretation errors in the earlier text summary, not silently merged into the new DTS. The raw FDT values above are the current evidence record. Before using any vendor carveout, inspect the matching 4.19 driver/firmware consumer and confirm whether the runtime FDT has already been rewritten by boot firmware.
+
+### Source-side follow-up
+
+The read-only evidence collector was improved in commit `a53d92b4d65f859a28f95db5696e1b6bda7425c8` to:
+- enumerate the `memory` node as well as `memory@*`;
+- print reserved-memory parent cell declarations and ranges;
+- print dynamic `alloc-ranges` and singular `alloc-range` properties;
+- print reusable/phandle properties;
+- list exposed CPU identification registers and attempt to read `mpidr_el1` if the kernel exports it.
+
+The collector update has not yet been rerun on the phone. Its shell syntax and runtime output must be checked before treating the added fields as available evidence.
+
+### Revised Stage 1 evidence status
+
+- Live FDT integrity and root identity: **[APPROVED]**.
+- Live memory node and advertised 8-GiB bank: **[APPROVED AS FDT EVIDENCE]**.
+- Fixed reserved-memory ranges listed above: **[CAPTURED; CONSUMER/OWNERSHIP REVIEW REQUIRED]**.
+- Dynamic reserved-memory requests and allocation windows: **[CAPTURED; FINAL PLACEMENT NOT ESTABLISHED]**.
+- Six-plus-two cluster grouping and A55/A76 identity: **[SUPPORTED BY COMBINED FDT + LINUX MIDR/TOPOLOGY EVIDENCE]**.
+- CPU MPIDR affinity and validity of the eight `reg` cells: **[BLOCKED]**.
+- Board DTS, complete SoC DTS, binding schema checks, boot-chain integration and runtime boot: **[OPEN]**.
+
+This raw FDT pass closes the request for a live memory-node capture, but it does not close CPU affinity or boot-chain gates. No DTS source has been changed from these raw values yet; the next source edit must wait for a reviewed MPIDR mapping and a driver-by-driver audit of reserved-memory consumers.
