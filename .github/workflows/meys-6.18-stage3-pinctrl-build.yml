@@ -1,0 +1,55 @@
+name: MEYS 6.18
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - MEYS-6.18
+    paths:
+      - 'drivers/pinctrl/mediatek/pinctrl-mt6781.c'
+      - 'drivers/pinctrl/mediatek/pinctrl-mtk-mt6781.h'
+      - 'drivers/pinctrl/mediatek/Kconfig'
+      - 'drivers/pinctrl/mediatek/Makefile'
+      - 'include/dt-bindings/pinctrl/mt6781-pinfunc.h'
+      - '.github/workflows/meys-6.18-stage3-pinctrl-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mt6781-pinctrl:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout MEYS 6.18
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: MEYS-6.18
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential clang flex libelf-dev libssl-dev lld llvm python3
+
+      - name: Configure ARM64 with MT6781 pinctrl
+        run: |
+          set -euxo pipefail
+          make O=out ARCH=arm64 LLVM=1 defconfig
+          scripts/config --file out/.config --enable ARCH_MEDIATEK
+          scripts/config --file out/.config --enable PINCTRL
+          scripts/config --file out/.config --enable PINCTRL_MTK_PARIS
+          scripts/config --file out/.config --enable PINCTRL_MT6781
+          make O=out ARCH=arm64 LLVM=1 olddefconfig
+          grep -E 'CONFIG_(ARCH_MEDIATEK|PINCTRL_MTK_PARIS|PINCTRL_MT6781)=' out/.config
+
+      - name: Compile MT6781 pinctrl object
+        run: |
+          set -euxo pipefail
+          make O=out ARCH=arm64 LLVM=1 -j2 drivers/pinctrl/mediatek/pinctrl-mt6781.o
+          test -s out/drivers/pinctrl/mediatek/pinctrl-mt6781.o
+
+      - name: Upload pinctrl object
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-6.18-mt6781-pinctrl-object
+          path: out/drivers/pinctrl/mediatek/pinctrl-mt6781.o
+          if-no-files-found: error
