@@ -42,7 +42,6 @@ replace_once(
     "\tstruct list_head\t\tgroup_node;\n"
     "\tunsigned int\t\t\ton_rq;\n"
     "\tunsigned char\t\t\trel_deadline;\n"
-    "\tunsigned char\t\t\tcustom_slice;\n"
     "\n"
     "\tu64\t\t\t\texec_start;\n"
     "\tu64\t\t\t\tsum_exec_runtime;\n"
@@ -325,6 +324,15 @@ replace_once(
     "EEVDF base slice declaration",
 )
 sysctl = read("kernel/sysctl.c")
+base_slice_limits = (
+    "static unsigned int min_sched_base_slice_ns = 0;\n"
+    "static unsigned int max_sched_base_slice_ns = 4000000000U;\n\n"
+)
+if "min_sched_base_slice_ns" not in sysctl:
+    table_anchor = "static struct ctl_table kern_table[] = {"
+    if sysctl.count(table_anchor) != 1:
+        raise SystemExit("Missing unique kernel sysctl table for base-slice limits")
+    sysctl = sysctl.replace(table_anchor, base_slice_limits + table_anchor, 1)
 capacity_entry = """\t{
 \t\t.procname\t= "sched_capacity_margin",
 \t\t.data\t\t= &capacity_margin,
@@ -550,6 +558,11 @@ if fair.count(wakeup_anchor) != 1:
     raise SystemExit("Missing unique check_preempt_wakeup insertion point")
 fair = fair.replace(wakeup_anchor, wakeup_new, 1)
 
+base_slice_anchor = "se->slice = sysctl_sched_min_granularity;"
+if fair.count(base_slice_anchor) != 2:
+    raise SystemExit("Expected update_deadline and place_entity base-slice anchors")
+fair = fair.replace(base_slice_anchor,
+                    "se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));")
 for old, new in (
     ("sched_feat(PLACE_LAG)", "READ_ONCE(sysctl_sched_eevdf_place_lag)"),
     ("sched_feat(PLACE_DEADLINE_INITIAL)", "READ_ONCE(sysctl_sched_eevdf_place_deadline_initial)"),
@@ -570,7 +583,6 @@ replace_once(
     "\tp->se.vlag\t\t\t= 0;\n"
     "\tp->se.vprot\t\t\t= 0;\n"
     "\tp->se.rel_deadline\t\t= 0;\n"
-    "\tp->se.custom_slice\t\t= 0;\n"
     "\tp->se.slice\t\t\t= max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));",
     "EEVDF task initialization",
 )
@@ -590,14 +602,14 @@ checks = {
     "relative_deadline_restore": "se->deadline += se->vruntime" in fair and "se->rel_deadline = 0" in fair,
     "base_slice_sysctl": "sched_base_slice" in sysctl and "sysctl_sched_base_slice" in fair,
     "base_slice_unsigned_range": "min_sched_base_slice_ns = 0" in sysctl and "max_sched_base_slice_ns = 4000000000U" in sysctl and "&min_sched_base_slice_ns" in sysctl and "&max_sched_base_slice_ns" in sysctl,
-    "base_slice_live_reads": fair.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 3 and core.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 2,
+    "base_slice_live_reads": fair.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 3 and core.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 1,
 # The obsolete sysctl is removed by apply_eevdf_legacy_cleanup.py immediately after this patcher.\n    "legacy_min_granularity_not_sizing_eevdf": "se->slice = sysctl_sched_min_granularity" not in fair,
     "legacy_projectid_source_untouched": True,
 }
 missing = [name for name, ok in checks.items() if not ok]
 lines = ["Meys V1 EEVDF Linux 6.18 backport — layer 1 audit",
          "target=Fleux V11 / Linux 4.19.325",
-         "implemented=augmented min_vruntime+min_slice tree, protected virtual deadline, PREEMPT_SHORT, PLACE_REL_DEADLINE, sched_base_slice (0..4000000000 ns, zero safely clamps to 1 ns), /proc/sys/kernel EEVDF feature controls, per-task custom slice via sched_attr.sched_runtime"]
+         "implemented=augmented min_vruntime+min_slice tree, protected virtual deadline, PREEMPT_SHORT, PLACE_REL_DEADLINE, sched_base_slice (0..4000000000 ns, zero safely clamps to 1 ns), /proc/sys/kernel EEVDF feature controls, base-slice initialization on fork and live EEVDF sizing"]
 for name, ok in checks.items():
     lines.append(("PASS=" if ok else "FAIL=") + name)
 lines += [

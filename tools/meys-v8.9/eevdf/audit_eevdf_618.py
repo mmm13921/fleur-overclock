@@ -33,7 +33,7 @@ checks = [
     ("core.relative_deadline", "SCHED_FEAT(PLACE_REL_DEADLINE, true)" in src["features"] and "se->rel_deadline = 1" in src["fair"]),
     ("core.base_slice_sysctl", "sched_base_slice" in src["sysctl"] and "sysctl_sched_base_slice" in src["fair"]),
     ("core.base_slice_unsigned_range", "min_sched_base_slice_ns = 0" in src["sysctl"] and "max_sched_base_slice_ns = 4000000000U" in src["sysctl"] and "&min_sched_base_slice_ns" in src["sysctl"] and "&max_sched_base_slice_ns" in src["sysctl"]),
-    ("core.base_slice_live_reads", src["fair"].count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 3 and src["core"].count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 2),
+    ("core.base_slice_live_reads", src["fair"].count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 3 and src["core"].count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 1),
     ("core.min_granularity_sysctl_removed", '"sched_min_granularity_ns"' not in src["sysctl"]),
     ("core.min_granularity_not_used_for_eevdf", "se->slice = sysctl_sched_min_granularity" not in src["fair"]),
     ("core.feature_sysctls", all(n in src["sysctl"] for n in (
