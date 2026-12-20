@@ -1,4 +1,5 @@
 name: MEYS 6.18
+# Stage 2 now pins ACK by immutable commit SHA to avoid repo treating the tag as a branch.
 on:
   push:
     branches:
