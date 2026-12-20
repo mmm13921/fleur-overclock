@@ -24,6 +24,10 @@ Execute Stage 3 as one integrated, reproducible CI audit. The workflow pins ACK 
 - Compatible hits are search leads only. They do not prove binding compliance, register-level support, Kconfig dependencies, firmware ABI or KMI compatibility.
 - The analyzer reports unresolved facts rather than guessing MPIDR values, carveout ownership or dynamic memory addresses.
 
+## Source reconciliation report
+
+Detailed, source-pinned discrepancy findings are recorded in [MEYS-6.18-STAGE3-REFERENCE-RECONCILIATION.md](MEYS-6.18-STAGE3-REFERENCE-RECONCILIATION.md). Key blockers include the A75-vs-A76 CPU compatible mismatch, the 998.02 MiB reference DTS memory node versus the 8 GiB live FDT bank, unresolved MPIDR affinity, MT6781 SSPM-based CPU DVFS, and ADSP reserved-memory firmware ownership.
+
 ## Device facts carried forward
 
 The captured live FDT evidence identifies six Cortex-A55 and two Cortex-A76 cores, an 8 GiB RAM bank at 0x40000000, and fixed/dynamic reserved-memory entries. The live FDT labels the A76 nodes as A75. MPIDR affinity and reserved-memory consumer ownership remain unverified. These facts must be checked against raw device evidence before DTS integration.
