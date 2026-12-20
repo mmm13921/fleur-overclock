@@ -1,0 +1,47 @@
+name: MEYS 6.18
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - MEYS-6.18
+    paths:
+      - 'arch/arm64/boot/dts/mediatek/mt6781-fleur.dts'
+      - 'arch/arm64/boot/dts/mediatek/Makefile'
+      - '.github/workflows/meys-6.18-stage3-dtb-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mt6781-fleur-dtb:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout MEYS 6.18
+        uses: actions/checkout@v4
+        with:
+          ref: MEYS-6.18
+
+      - name: Install Device Tree Compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y device-tree-compiler
+
+      - name: Preprocess and compile MT6781 Fleur DTB
+        run: |
+          set -euxo pipefail
+          mkdir -p out/dtb
+          cpp -nostdinc -I include -undef -x assembler-with-cpp \
+            arch/arm64/boot/dts/mediatek/mt6781-fleur.dts \
+            -o out/dtb/mt6781-fleur.dts.pp
+          dtc -I dts -O dtb -o out/dtb/mt6781-fleur.dtb \
+            out/dtb/mt6781-fleur.dts.pp
+          test -s out/dtb/mt6781-fleur.dtb
+          file out/dtb/mt6781-fleur.dtb
+
+      - name: Upload DTB validation output
+        uses: actions/upload-artifact@v4
+        with:
+          name: meys-6.18-mt6781-fleur-dtb
+          path: out/dtb/
+          if-no-files-found: error
