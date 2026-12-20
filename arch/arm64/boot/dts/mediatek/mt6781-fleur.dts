@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
+ * Stage 3 source checkpoint: compile this DT independently before peripheral
+ * driver integration. No build-time source rewriting is performed.
+ *
  * Minimal, evidence-based MT6781/Fleur platform description.
  *
  * CPU MPIDR values, CPU implementer/part IDs, RAM range and fixed reserved
