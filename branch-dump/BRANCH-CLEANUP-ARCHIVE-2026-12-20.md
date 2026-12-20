@@ -228,3 +228,28 @@ The following branch-specific artifacts were copied byte-for-byte into `branch-a
 The initial mainline paths for the EEVDF core, boot patch map, F2FS Project ID, filesystem mount compatibility, modem PM compatibility, WALT controls, and project-ID cross-version comparison were checked and already existed on `main`. The delayed-dequeue patch was missing and has now been added at `eevdf/patches/0002-delayed-dequeue-618.py`.
 
 This is a partial preservation pass only. Branch comparisons show substantial divergence (including branches hundreds of commits ahead of and behind `main`); the 170 non-main branches have not all been exhaustively audited, and this archive does not yet contain every unique file, workflow, commit, or source state. Do not delete the remaining branches until the audit and preservation pass is complete. Branch deletion has not been performed.
+
+
+## Second preservation pass — additional snapshots
+
+Further unique branch artifacts copied into `branch-archive/2026-12-20/` on `main`:
+
+- `meys-eevdf-618-porting/eevdf/PORTING_MATRIX.md`
+- `meys-eevdf-618-porting/eevdf/patches/0002-dequeue-bool.py`
+- `meys-eevdf-618-porting/eevdf/patches/0003-delayed-dequeue-618.py`
+- `meys-vx-v15-modem414-eevdf618/modem/PORT_STATUS.md`
+- `meys-vx-v15-modem414-eevdf618/modem/ROOT_CAUSE_4.14.md`
+- `meys-vx-v17-build30-eevdf618-modemaudit/.github/workflows/build-v17-build30-eevdf.yml`
+- `meys-vx-v18-build30-eevdf-fs419191-test/scripts/anykernel_build30_eevdf.sh`
+- `meys-vx-v18-build30-eevdf-fs419191-test/docs/scheduler-modes-port.md`
+- `test/meys-v8.9-fleux13-stock/scripts/apply_fleux_eas_native_migration.py`
+- `test/meys-v8.9-fleux13-stock/scripts/audit_fleux_v13.py`
+- `test/meys-v8.9-fleux13-stock/scripts/anykernel_fleux13_stock.sh`
+- `test/meys-v8.9-capacity-margin-refresh/docs/vsmt-domain2-load-balance.md`
+- `test/meys-v8.9-capacity-margin-refresh/docs/vsmt-software-lanes.md`
+- `test/meys-v8.9-capacity-margin-refresh/scripts/apply_vsmt_lanes.py`
+- `test/meys-v8.9-capacity-margin-refresh/scripts/apply_xiaomi_touch.py`
+
+Comparisons completed for EEVDF 6.18 branches, V12 WALT/HMP/modem/storage branches, Fleux 13/EAS/capacity branches, and filesystem/modem integration branches. Several of these refs are hundreds or over one thousand commits ahead of `main`; the compare API's file list is not a complete content archive and may be capped. A comprehensive all-branch, all-commit preservation audit is therefore not yet complete.
+
+No branch was deleted. The connected GitHub toolset exposes branch search and ref update, but no branch-ref deletion operation. Do not repurpose file deletion or ref update as branch deletion.
