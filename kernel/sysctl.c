@@ -24,6 +24,7 @@
 #include <linux/swap.h>
 #include <linux/slab.h>
 #include <linux/sysctl.h>
+#include <linux/compiler.h>
 #include <linux/bitmap.h>
 #include <linux/signal.h>
 #include <linux/printk.h>
@@ -381,6 +382,24 @@ static int bpf_stats_handler(struct ctl_table *table, int write,
 }
 #endif
 
+extern unsigned int capacity_margin;
+static unsigned int min_sched_capacity_margin;
+static unsigned int max_sched_capacity_margin = 4096;
+
+static int sched_capacity_margin_handler(struct ctl_table *table, int write,
+					 void *buffer, size_t *lenp, loff_t *ppos)
+{
+	unsigned int value = READ_ONCE(capacity_margin);
+	struct ctl_table tmp = *table;
+	int ret;
+
+	tmp.data = &value;
+	ret = proc_douintvec_minmax(&tmp, write, buffer, lenp, ppos);
+	if (!ret && write)
+		WRITE_ONCE(capacity_margin, value);
+	return ret;
+}
+
 static struct ctl_table kern_table[] = {
 	{
 		.procname	= "sched_child_runs_first",
@@ -388,6 +407,15 @@ static struct ctl_table kern_table[] = {
 		.maxlen		= sizeof(unsigned int),
 		.mode		= 0644,
 		.proc_handler	= proc_dointvec,
+	},
+	{
+		.procname	= "sched_capacity_margin",
+		.data		= &capacity_margin,
+		.maxlen		= sizeof(unsigned int),
+		.mode		= 0644,
+		.proc_handler	= sched_capacity_margin_handler,
+		.extra1		= &min_sched_capacity_margin,
+		.extra2		= &max_sched_capacity_margin,
 	},
 #ifdef CONFIG_SCHED_DEBUG
 	{

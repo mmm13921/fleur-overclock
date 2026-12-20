@@ -4060,7 +4060,7 @@ done:
 
 static inline int task_fits_capacity(struct task_struct *p, long capacity)
 {
-	return capacity * 1024 > uclamp_task_util(p) * capacity_margin;
+	return capacity * 1024 > uclamp_task_util(p) * READ_ONCE(capacity_margin);
 }
 
 static inline void update_misfit_status(struct task_struct *p, struct rq *rq)
@@ -5338,7 +5338,7 @@ static inline unsigned long cpu_util(int cpu);
 static unsigned long capacity_of(int cpu);
 
 #ifdef CONFIG_MTK_SCHED_EXTENSION
-#define fits_capacity(cap, max) ((cap) * 1280 < (max) * 1024)
+#define fits_capacity(cap, max) ((cap) * READ_ONCE(capacity_margin) < (max) * 1024)
 
 static struct perf_domain *find_pd(struct perf_domain *pd, int cpu)
 {
@@ -5394,7 +5394,7 @@ static inline bool cpu_overutilized(int cpu)
 	if (overutilized != -1)
 		return overutilized;
 #endif
-	return (capacity_of(cpu) * 1024) < (cpu_util(cpu) * capacity_margin);
+	return (capacity_of(cpu) * 1024) < (cpu_util(cpu) * READ_ONCE(capacity_margin));
 }
 
 static inline void update_overutilized_status(struct rq *rq)
@@ -7186,7 +7186,7 @@ static void find_best_target(struct sched_domain *sd, cpumask_t *cpus,
 			 * The goal here is to remain in EAS mode as long as
 			 * possible at least for !prefer_idle tasks.
 			 */
-			if ((new_util * capacity_margin) >
+			if ((new_util * READ_ONCE(capacity_margin)) >
 			    (capacity_orig * SCHED_CAPACITY_SCALE))
 				continue;
 
@@ -7575,7 +7575,7 @@ static void select_cpu_candidates(struct sched_domain *sd, cpumask_t *cpus,
 			 * aligned with schedutil_cpu_util().
 			 */
 			util = uclamp_rq_util_with(cpu_rq(cpu), util, p);
-			if (cpu_cap * 1024 < util * capacity_margin)
+			if (cpu_cap * 1024 < util * READ_ONCE(capacity_margin))
 				continue;
 
 			/*
@@ -9304,7 +9304,7 @@ group_is_overloaded(struct lb_env *env, struct sg_lb_stats *sgs)
 static inline bool
 group_smaller_min_cpu_capacity(struct sched_group *sg, struct sched_group *ref)
 {
-	return sg->sgc->min_capacity * capacity_margin <
+	return sg->sgc->min_capacity * READ_ONCE(capacity_margin) <
 						ref->sgc->min_capacity * 1024;
 }
 
@@ -9315,7 +9315,7 @@ group_smaller_min_cpu_capacity(struct sched_group *sg, struct sched_group *ref)
 static inline bool
 group_smaller_max_cpu_capacity(struct sched_group *sg, struct sched_group *ref)
 {
-	return sg->sgc->max_capacity * capacity_margin <
+	return sg->sgc->max_capacity * READ_ONCE(capacity_margin) <
 						ref->sgc->max_capacity * 1024;
 }
 
@@ -12129,3 +12129,4 @@ __init void init_sched_fair_class(void)
 #endif /* SMP */
 
 }
+
