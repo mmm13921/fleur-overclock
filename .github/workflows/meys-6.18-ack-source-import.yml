@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: MEYS-6.18
-          fetch-depth: 0
+          fetch-depth: 1
       - name: Install repo and rsync
         run: |
           sudo apt-get update
@@ -32,9 +32,10 @@ jobs:
           repo init -u https://android.googlesource.com/kernel/manifest \
             -b 46a1a5274ff0b40419952c861a8958bba5f28cfc --no-clone-bundle
           repo sync -c -j4 -g default,ddk --no-clone-bundle
-          echo "Resolved ACK common commit: $(git -C common rev-parse HEAD)"
           test -f common/Makefile
-          grep -q '^VERSION = 6
+          grep -q '^VERSION = 6$' common/Makefile
+          grep -q '^PATCHLEVEL = 18$' common/Makefile
+          echo "ACK common commit: $(git -C common rev-parse HEAD)"
       - name: Replace legacy kernel root with ACK common source
         run: |
           rsync -a --delete \
@@ -45,109 +46,23 @@ jobs:
             --exclude='scripts/' \
             --exclude='README.md' \
             "$RUNNER_TEMP/ack-r3/common/" ./
-          cat > docs/MEYS-6.18-ACK-SOURCE-IMPORT.md <<'EOF'
+          common_commit="$(git -C "$RUNNER_TEMP/ack-r3/common" rev-parse HEAD)"
+          cat > docs/MEYS-6.18-ACK-SOURCE-IMPORT.md <<EOF
           # MEYS 6.18 — ACK source import
 
-          The tracked kernel source root is imported from Android 17 ACK r3.
-
-          - Manifest commit: 46a1a5274ff0b40419952c861a8958bba5f28cfc
-          - Common kernel commit: resolved and verified by the workflow; see the import commit and Actions log.
+          - Android kernel manifest commit: 46a1a5274ff0b40419952c861a8958bba5f28cfc
+          - ACK common commit: ${common_commit}
           - Target: Linux 6.18 / Android 17+
 
-          This import replaces the legacy Linux 4.19 kernel source at the repository root.
-          MT6781 device-specific drivers and device tree are not claimed to be ported by this
-          operation. They must be reconciled and integrated directly into the ACK source tree
-          in subsequent commits. No build-time source patching is permitted.
+          The repository root now tracks the ACK common kernel source.
+          MT6781 device-specific drivers and device tree are not yet claimed as ported.
+          They must be integrated directly into the ACK source tree in subsequent commits.
+          No build-time source patching is permitted.
           EOF
           grep -q '^VERSION = 6$' Makefile
           grep -q '^PATCHLEVEL = 18$' Makefile
           git status --short | head -200
       - name: Commit and push imported ACK source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No source changes to commit"
-            exit 0
-          fi
-          git commit -m "Import Android 17 ACK Linux 6.18 source"
-          git push origin HEAD:MEYS-6.18
- common/Makefile
-          grep -q '^PATCHLEVEL = 18
-      - name: Replace legacy kernel root with ACK common source
-        run: |
-          rsync -a --delete \
-            --exclude='.git' \
-            --exclude='.github/' \
-            --exclude='docs/' \
-            --exclude='ci/' \
-            --exclude='scripts/' \
-            --exclude='README.md' \
-            "$RUNNER_TEMP/ack-r3/common/" ./
-          cat > docs/MEYS-6.18-ACK-SOURCE-IMPORT.md <<'EOF'
-          # MEYS 6.18 — ACK source import
-
-          The tracked kernel source root is imported from Android 17 ACK r3.
-
-          - Manifest commit: 46a1a5274ff0b40419952c861a8958bba5f28cfc
-          - Common kernel commit: e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d
-          - Target: Linux 6.18 / Android 17+
-
-          This import replaces the legacy Linux 4.19 kernel source at the repository root.
-          MT6781 device-specific drivers and device tree are not claimed to be ported by this
-          operation. They must be reconciled and integrated directly into the ACK source tree
-          in subsequent commits. No build-time source patching is permitted.
-          EOF
-          grep -q '^VERSION = 6$' Makefile
-          grep -q '^PATCHLEVEL = 18$' Makefile
-          git status --short | head -200
-      - name: Commit and push imported ACK source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No source changes to commit"
-            exit 0
-          fi
-          git commit -m "Import Android 17 ACK Linux 6.18 source"
-          git push origin HEAD:MEYS-6.18
- common/Makefile
-      - name: Replace legacy kernel root with ACK common source
-        run: |
-          rsync -a --delete \
-            --exclude='.git' \
-            --exclude='.github/' \
-            --exclude='docs/' \
-            --exclude='ci/' \
-            --exclude='scripts/' \
-            --exclude='README.md' \
-            "$RUNNER_TEMP/ack-r3/common/" ./
-          cat > docs/MEYS-6.18-ACK-SOURCE-IMPORT.md <<'EOF'
-          # MEYS 6.18 — ACK source import
-
-          The tracked kernel source root is imported from Android 17 ACK r3.
-
-          - Manifest commit: 46a1a5274ff0b40419952c861a8958bba5f28cfc
-          - Common kernel commit: e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d
-          - Target: Linux 6.18 / Android 17+
-
-          This import replaces the legacy Linux 4.19 kernel source at the repository root.
-          MT6781 device-specific drivers and device tree are not claimed to be ported by this
-          operation. They must be reconciled and integrated directly into the ACK source tree
-          in subsequent commits. No build-time source patching is permitted.
-          EOF
-          grep -q '^VERSION = 6$' Makefile
-          grep -q '^PATCHLEVEL = 18$' Makefile
-          git status --short | head -200
-      - name: Commit and push imported ACK source
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
