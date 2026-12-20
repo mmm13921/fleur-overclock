@@ -1,0 +1,62 @@
+name: MEYS 6.18
+on:
+  workflow_dispatch:
+    inputs:
+      build_baseline:
+        description: "Run the clean ARM64 GKI Kleaf baseline build (resource intensive)"
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  import-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout MEYS-6.18 reference branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: MEYS-6.18
+          path: meys-reference
+          persist-credentials: false
+      - name: Install repo tool and host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y repo git curl python3
+      - name: Initialize pinned Android kernel manifest
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p ack-r3-workspace
+          cd ack-r3-workspace
+          repo init -u https://android.googlesource.com/kernel/manifest \
+            -b 46a1a5274ff0b40419952c861a8958bba5f28cfc \
+            --no-clone-bundle
+          mkdir -p .repo/local_manifests
+          cp ../meys-reference/ci/ack-r3-local-manifest.xml .repo/local_manifests/meys-ack-r3.xml
+          repo sync -c -j4 -g default,ddk --no-clone-bundle
+      - name: Verify immutable ACK source and Kleaf inputs
+        working-directory: ${{ github.workspace }}/ack-r3-workspace
+        run: |
+          bash ../meys-reference/scripts/verify-ack-r3-import.sh
+          git -C common status --short
+          git -C build/kernel status --short
+      - name: Query clean ARM64 GKI distribution target
+        if: ${{ inputs.build_baseline == false }}
+        working-directory: ${{ github.workspace }}/ack-r3-workspace
+        run: tools/bazel query //common:kernel_aarch64_dist
+      - name: Build clean ARM64 GKI baseline
+        if: ${{ inputs.build_baseline == true }}
+        working-directory: ${{ github.workspace }}/ack-r3-workspace
+        run: tools/bazel run //common:kernel_aarch64_dist -- --destdir="$GITHUB_WORKSPACE/ack-r3-dist"
+      - name: Upload source identity and resolved manifest
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-6.18-stage2-source-record
+          path: |
+            ack-r3-workspace/stage2-source-verification.txt
+            ack-r3-workspace/stage2-resolved-manifest.xml
+            ack-r3-dist/
+          if-no-files-found: warn
+          retention-days: 30
