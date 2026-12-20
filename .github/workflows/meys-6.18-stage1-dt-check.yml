@@ -8,6 +8,7 @@ on:
     paths:
       - 'arch/arm64/boot/dts/mediatek/mt6781-cpus-ack.dtsi'
       - 'scripts/validate-mt6781-cpu-dtsi.py'
+      - 'scripts/capture-mt6781-stage1-evidence.sh'
       - '.github/workflows/meys-6.18-stage1-dt-check.yml'
 
 permissions:
@@ -29,6 +30,9 @@ jobs:
 
       - name: Check CPU topology and unit-address consistency
         run: python3 scripts/validate-mt6781-cpu-dtsi.py
+
+      - name: Check evidence collector shell syntax
+        run: sh -n scripts/capture-mt6781-stage1-evidence.sh
 
       - name: Compile provisional DTS include
         working-directory: arch/arm64/boot/dts/mediatek
