@@ -56,6 +56,14 @@ Vendor DTS peripheral nodes were not copied wholesale. The legacy tree contains 
 
 ## Validation state
 
+A read-only structural audit of the committed DTS confirms:
+- Exactly eight CPU nodes are present with the expected six A55 plus two A76 compatibles and live FDT `reg` values.
+- All 25 fixed reserved-memory regions are inside the reported 8 GiB RAM bank.
+- No overlap was found among those 25 fixed regions.
+- Seven dynamic reservation nodes have the expected captured size/alignment fields.
+
+These checks validate the authored values and arithmetic only; they do not replace Device Tree Compiler, dtbs_check or hardware validation.
+
 - Source files committed directly to the MEYS branch: yes.
 - DTB target registered: yes.
 - Dedicated DTB compile workflow added: yes.
