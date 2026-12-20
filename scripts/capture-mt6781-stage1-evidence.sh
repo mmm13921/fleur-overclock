@@ -33,6 +33,12 @@ for d in /sys/devices/system/cpu/cpu[0-9]*; do
     show_file "$d/topology/physical_package_id"
     show_file "$d/topology/thread_siblings_list"
     show_file "$d/regs/identification/midr_el1"
+    show_file "$d/regs/identification/mpidr_el1"
+    if [ -d "$d/regs/identification" ]; then
+        printf "identification registers exposed: "
+        ls "$d/regs/identification" 2>/dev/null | tr "\n" " "
+        printf "\n"
+    fi
 done
 
 section "LIVE DEVICE TREE CPU NODES"
@@ -48,15 +54,23 @@ show_prop /proc/device-tree/cpus/#size-cells
 
 section "LIVE DEVICE TREE MEMORY AND RESERVED MEMORY"
 show_prop /proc/device-tree/memory/reg
-for d in /proc/device-tree/memory@* /proc/device-tree/reserved-memory/*; do
+show_prop /proc/device-tree/reserved-memory/#address-cells
+show_prop /proc/device-tree/reserved-memory/#size-cells
+show_prop /proc/device-tree/reserved-memory/ranges
+for d in /proc/device-tree/memory /proc/device-tree/memory@* /proc/device-tree/reserved-memory/*; do
     [ -d "$d" ] || continue
     printf '\n[%s]\n' "$d"
     show_prop "$d/reg"
     show_prop "$d/size"
     show_prop "$d/alignment"
+    show_prop "$d/alloc-ranges"
+    show_prop "$d/alloc-range"
     show_prop "$d/no-map"
+    show_prop "$d/reusable"
     show_prop "$d/compatible"
     show_prop "$d/status"
+    show_prop "$d/phandle"
+    show_prop "$d/linux,phandle"
 done
 
 section "BOOT CONFIGURATION"
