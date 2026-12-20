@@ -51,7 +51,7 @@ jobs:
           The tracked kernel source root is imported from Android 17 ACK r3.
 
           - Manifest commit: 46a1a5274ff0b40419952c861a8958bba5f28cfc
-          - Common kernel commit: $(git -C "$RUNNER_TEMP/ack-r3/common" rev-parse HEAD)
+          - Common kernel commit: resolved and verified by the workflow; see the import commit and Actions log.
           - Target: Linux 6.18 / Android 17+
 
           This import replaces the legacy Linux 4.19 kernel source at the repository root.
