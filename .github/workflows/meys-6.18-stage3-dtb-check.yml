@@ -8,6 +8,7 @@ on:
     paths:
       - 'arch/arm64/boot/dts/mediatek/mt6781-fleur.dts'
       - 'arch/arm64/boot/dts/mediatek/Makefile'
+      - 'Documentation/devicetree/bindings/arm/mediatek.yaml'
       - '.github/workflows/meys-6.18-stage3-dtb-check.yml'
 
 permissions:
@@ -22,10 +23,18 @@ jobs:
         with:
           ref: MEYS-6.18
 
-      - name: Install Device Tree Compiler
+      - name: Install DT compiler and schema tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y device-tree-compiler
+          sudo apt-get install -y device-tree-compiler python3-venv
+          python3 -m venv .venv
+          .venv/bin/pip install --upgrade pip dtschema
+
+      - name: Validate MediaTek board binding schema
+        run: |
+          set -euxo pipefail
+          .venv/bin/dt-doc-validate Documentation/devicetree/bindings/arm/mediatek.yaml
+          .venv/bin/dt-mk-schema -o out/processed-schema.json Documentation/devicetree/bindings
 
       - name: Preprocess and compile MT6781 Fleur DTB
         run: |
@@ -38,6 +47,7 @@ jobs:
             out/dtb/mt6781-fleur.dts.pp
           test -s out/dtb/mt6781-fleur.dtb
           file out/dtb/mt6781-fleur.dtb
+          .venv/bin/dt-validate -s out/processed-schema.json out/dtb/mt6781-fleur.dtb
 
       - name: Upload DTB validation output
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
