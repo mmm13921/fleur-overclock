@@ -96,4 +96,5 @@ if errors:
 
 print("MT6781 CPU DTS static validation: PASS")
 print("8 nodes, 6x Cortex-A55, 2x Cortex-A76, unique reg/unit-address, PSCI, 6+2 cpu-map.")
-print("MPIDR values remain provisional and are NOT validated by this script.")\nprint("The validator checks DTS internal consistency only; it cannot certify hardware affinity values.")
+print("MPIDR values remain provisional and are NOT validated by this script.")
+print("The validator checks DTS internal consistency only; it cannot certify hardware affinity values.")
