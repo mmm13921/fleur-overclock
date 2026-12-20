@@ -160,7 +160,7 @@ No kernel source file or DTS was modified in this second pass. This is deliberat
 
 ### References
 
-- Official ACK 6.18 pinned release tag: https://android.googlesource.com/kernel/common/+/refs/tags/android17-6.18-2026-12_r1
+- Official ACK 6.18 pinned release tag: https://android.googlesource.com/kernel/common/+/refs/tags/android17-6.18-2026-12_r3
 - Official AOSP kernel build guidance (Kleaf and modern build workflow): https://source.android.com/docs/setup/build/building-kernels
 - Official Kleaf implementation guidance: https://android.googlesource.com/kernel/build/+/refs/heads/master/kleaf/docs/impl.md
 - Official Android-mainline MediaTek DTS inventory: https://android.googlesource.com/kernel/common/+/android-mainline/arch/arm64/boot/dts/mediatek/
