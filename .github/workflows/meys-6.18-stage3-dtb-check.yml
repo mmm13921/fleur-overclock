@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout MEYS 6.18
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: MEYS-6.18
 
@@ -40,7 +40,7 @@ jobs:
           file out/dtb/mt6781-fleur.dtb
 
       - name: Upload DTB validation output
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: meys-6.18-mt6781-fleur-dtb
           path: out/dtb/
