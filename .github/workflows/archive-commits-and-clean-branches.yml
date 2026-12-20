@@ -16,25 +16,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
-      - name: Checkout complete repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Archive every branch history into commits/
+      - name: Fetch complete repository without external actions
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
+          mkdir -p "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          git init -b main
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch --force --prune origin \
             '+refs/heads/*:refs/remotes/origin/*' \
             '+refs/tags/*:refs/tags/*'
+          git checkout -B main refs/remotes/origin/main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           mkdir -p commits
           : > commits/branches.tsv
@@ -58,7 +55,7 @@ jobs:
           )
           PY
 
-          # One bundle retains the actual Git commit objects, trees, blobs, parents and refs.
+          # The bundle preserves actual Git commit objects, trees, blobs, parents and refs.
           git bundle create /tmp/repository-all-branches.bundle --all
           git bundle verify /tmp/repository-all-branches.bundle
           git bundle list-heads /tmp/repository-all-branches.bundle > commits/bundle-refs.txt
@@ -78,7 +75,7 @@ jobs:
             > commits/commit-index.tsv
 
           python3 - <<'PY'
-          import hashlib, json, subprocess
+          import json, subprocess
           from pathlib import Path
           manifest = json.loads(Path("commits/branches.json").read_text())
           manifest["unique_commit_count"] = int(subprocess.check_output(
@@ -101,7 +98,7 @@ jobs:
           This directory contains a complete Git bundle of the branch and tag refs fetched
           before branch cleanup, plus a readable branch manifest and a deduplicated commit index.
 
-          The bundle parts are binary chunks. Reassemble them in lexical order:
+          Reassemble and verify the bundle parts in lexical order:
 
           ```sh
           cat repository-all-branches.bundle.part-* > repository-all-branches.bundle
@@ -114,7 +111,7 @@ jobs:
           for browsing and is not a substitute for the bundle.
           EOF
 
-          # Verify the archive is complete before writing it to main.
+          # No deletion is attempted unless the complete bundle and indexes verify.
           test -s commits/manifest.json
           test -s commits/commit-index.tsv
           test -s commits/bundle-refs.txt
@@ -126,7 +123,7 @@ jobs:
           archive_commit="$(git rev-parse HEAD)"
           git push origin HEAD:refs/heads/main
 
-          # Deletion is strictly gated on the archive commit being visible on main.
+          # Deletion is gated on the archive commit being visible on main.
           remote_main="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
           if [[ "$remote_main" != "$archive_commit" ]]; then
             echo "Archive commit is not confirmed on origin/main; refusing branch deletion."
