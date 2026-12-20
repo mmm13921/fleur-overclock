@@ -51,6 +51,18 @@ endif
 
 KBUILD_CFLAGS	+= -mgeneral-regs-only $(lseinstr) $(brokengasinst) $(compat_vdso)
 KBUILD_CFLAGS	+= -fno-asynchronous-unwind-tables
+
+# MEYS V9.0: boot-tested V8.9 AArch64 LLVM compiler profile.
+# Keep the common ARM64 ISA for the mixed Cortex-A55/A76 cluster.
+# SIMD auto-vectorization remains disabled for kernel SIMD-context safety.
+KBUILD_CFLAGS += -O3 -mtune=generic -fno-vectorize -fno-slp-vectorize
+KBUILD_CFLAGS += -fglobal-isel -Wno-error=global-isel -fbasic-block-address-map
+KBUILD_CFLAGS += -mllvm -enable-misched -mllvm -misched-regpressure=true -mllvm -misched-cluster=true
+KBUILD_CFLAGS += -mllvm -regalloc=greedy -mllvm -split-spill-mode=speed
+KBUILD_CFLAGS += -mllvm -aarch64-enable-ccmp=true -mllvm -aarch64-enable-early-ifcvt=true
+KBUILD_CFLAGS += -mllvm -aarch64-enable-condopt=true -mllvm -aarch64-enable-cond-br-tune=true
+KBUILD_CFLAGS += -mllvm -aarch64-enable-gisel-ldst-postlegal=true
+LDFLAGS_vmlinux += --lto-basic-block-address-map
 KBUILD_CFLAGS	+= $(call cc-disable-warning, psabi)
 KBUILD_AFLAGS	+= $(lseinstr) $(brokengasinst) $(compat_vdso)
 
