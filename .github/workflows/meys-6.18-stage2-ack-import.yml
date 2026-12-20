@@ -1,5 +1,12 @@
 name: MEYS 6.18
 on:
+  push:
+    branches:
+      - MEYS-6.18
+    paths:
+      - 'ci/ack-r3-local-manifest.xml'
+      - 'scripts/verify-ack-r3-import.sh'
+      - '.github/workflows/meys-6.18-stage2-ack-import.yml'
   workflow_dispatch:
     inputs:
       build_baseline:
