@@ -1,0 +1,6 @@
+[submodule "Baseband-guard"]
+	path = Baseband-guard
+	url = https://github.com/vc-teahouse/Baseband-guard
+[submodule "KernelSU"]
+	path = KernelSU
+	url = https://gitlab.com/daliboss/FleuxSU.git
