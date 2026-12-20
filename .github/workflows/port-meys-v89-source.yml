@@ -74,7 +74,7 @@ jobs:
           grep -q 'fuse_passthrough_mmap' fs/fuse/passthrough.c
 
           grep -q 'opp-hz = /bits/ 64 <2055000000>' arch/arm64/boot/dts/mediatek/mt6781.dts
-          grep -q 'GPUOP(1003000, 93125, 103125' drivers/gpu/mediatek/gpufreq/v1/include/mt6781/mtk_gpufreq_internal_plat.h
+          grep -q 'GPUOP(1000000, 90000, 100000' drivers/gpu/mediatek/gpufreq/v1/include/mt6781/mtk_gpufreq_internal_plat.h
           grep -q 'find_energy_efficient_cpu' kernel/sched/fair.c
           grep -q -- '-fglobal-isel' arch/arm64/Makefile
           grep -q -- '-enable-misched' arch/arm64/Makefile
@@ -97,7 +97,7 @@ jobs:
           ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
-          grep -q 'MEYS_GPU_GOVERNOR_LAYER' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          ! grep -q 'MEYS_GPU_GOVERNOR_LAYER' drivers/gpu/mediatek/ged/src/ged_dvfs.c
           grep -q 'cpuidle_apply_runtime_policy' drivers/cpuidle/cpuidle.c
           grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
           grep -q 'b __memcpy' arch/arm64/lib/memmove.S
