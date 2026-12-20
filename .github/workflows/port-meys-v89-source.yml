@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout MEYS V9.0
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: meys-v9
           fetch-depth: 0
@@ -177,11 +177,11 @@ jobs:
 
       - name: Upload source-port audits and kernel image
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: meys-v9-v89-source-port-audit
           path: |
-            \${{ runner.temp }}/meys-reports/*
-            \${{ runner.temp }}/out/.config
-            \${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
