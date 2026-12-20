@@ -354,3 +354,10 @@ Run `scripts/capture-mt6781-stage1-evidence.sh` from the phone's Android shell. 
 **Source-audit substage: APPROVED. Device-specific boot/DTS acceptance: OPEN.**
 
 The project may prepare the clean ACK base in Stage 2, but the CPU fragment must remain provisional and must not be included in a bootable fleur DTS until MPIDR, memory map, reserved-memory and boot-chain evidence have been reviewed. No flashable build is authorized by this report.
+
+
+### CI follow-up after the third-pass review
+
+The SHA-pinned checkout and package-install steps completed successfully in run `50577715124`. The Python validator then failed with a SyntaxError caused by a literal escaped newline accidentally inserted into its final print statement. This was a real test failure and is not being hidden or counted as a pass.
+
+The validator output line has been corrected in commit `0dc1764f8f87b8d3a065d8a64f7edb23d10fc0af`. The workflow also now checks the read-only evidence collector with `sh -n`. A new push run was queued: `50577774066`. Its validator and dtc results remain pending until the run completes.
