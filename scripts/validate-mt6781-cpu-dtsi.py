@@ -7,19 +7,35 @@ import sys
 path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
     "arch/arm64/boot/dts/mediatek/mt6781-cpus-ack.dtsi"
 )
-text = path.read_text(encoding="utf-8")
+source = path.read_text(encoding="utf-8")
+errors = []
+
+def block_after(text, marker):
+    pos = text.find(marker)
+    if pos < 0:
+        return None
+    start = text.find("{", pos)
+    if start < 0:
+        return None
+    depth = 0
+    for end in range(start, len(text)):
+        if text[end] == "{":
+            depth += 1
+        elif text[end] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:end]
+    return None
 
 cpu_re = re.compile(
     r"(?P<label>cpu(?P<idx>[0-7])):\s*cpu@(?P<unit>[0-9a-fA-F]+)\s*\{(?P<body>.*?)\n\s*\};",
     re.S,
 )
-cpus = list(cpu_re.finditer(text))
-errors = []
+cpus = list(cpu_re.finditer(source))
 if len(cpus) != 8:
     errors.append(f"expected 8 CPU nodes, found {len(cpus)}")
 
-seen_idx = set()
-seen_reg = set()
+seen_idx, seen_reg = set(), set()
 for match in cpus:
     idx = int(match.group("idx"))
     unit = match.group("unit").lower().lstrip("0") or "0"
@@ -34,9 +50,8 @@ for match in cpus:
     if reg in seen_reg:
         errors.append(f"cpu{idx}: duplicate reg {reg:#x}")
     seen_reg.add(reg)
-    reg_unit = format(reg, "x")
-    if unit != reg_unit:
-        errors.append(f"cpu{idx}: unit-address {unit} does not match reg {reg_unit}")
+    if unit != format(reg, "x"):
+        errors.append(f"cpu{idx}: unit-address {unit} does not match reg {reg:#x}")
     expected = "arm,cortex-a55" if idx < 6 else "arm,cortex-a76"
     if not comp_match or comp_match.group(1) != expected:
         errors.append(f"cpu{idx}: expected compatible {expected}")
@@ -46,22 +61,25 @@ for match in cpus:
 if seen_idx != set(range(8)):
     errors.append(f"CPU labels must be cpu0..cpu7; got {sorted(seen_idx)}")
 
-map_match = re.search(r"cpu-map\s*\{(.*?)\n\s*\};", text, re.S)
-if not map_match:
+cpu_map = block_after(source, "cpu-map")
+if cpu_map is None:
     errors.append("missing cpu-map")
 else:
-    cpu_map = map_match.group(1)
-    clusters = re.findall(r"cluster[01]\s*\{(.*?)(?=\n\s*cluster[01]\s*\{|\Z)", cpu_map, re.S)
-    if len(clusters) != 2:
-        errors.append(f"expected two clusters, found {len(clusters)}")
+    cluster0 = block_after(cpu_map, "cluster0")
+    cluster1 = block_after(cpu_map, "cluster1")
+    if cluster0 is None:
+        errors.append("missing cluster0")
+    if cluster1 is None:
+        errors.append("missing cluster1")
     refs = re.findall(r"cpu\s*=\s*<&(cpu[0-7])>", cpu_map)
     if sorted(refs) != [f"cpu{i}" for i in range(8)]:
         errors.append(f"cpu-map must reference each CPU exactly once; got {refs}")
-    if len(clusters) == 2:
-        c0 = re.findall(r"cpu\s*=\s*<&(cpu[0-7])>", clusters[0])
-        c1 = re.findall(r"cpu\s*=\s*<&(cpu[0-7])>", clusters[1])
+    if cluster0 is not None:
+        c0 = re.findall(r"cpu\s*=\s*<&(cpu[0-7])>", cluster0)
         if c0 != [f"cpu{i}" for i in range(6)]:
             errors.append(f"cluster0 must map cpu0..cpu5; got {c0}")
+    if cluster1 is not None:
+        c1 = re.findall(r"cpu\s*=\s*<&(cpu[0-7])>", cluster1)
         if c1 != ["cpu6", "cpu7"]:
             errors.append(f"cluster1 must map cpu6,cpu7; got {c1}")
 
