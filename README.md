@@ -12,11 +12,11 @@ The repository root contains the imported Android 17 ACK common kernel source. T
 
 - Stage 1: live hardware/FDT evidence captured and documented. CPU MIDR evidence identifies six Cortex-A55 and two Cortex-A76 cores. MPIDR affinity and complete memory ownership are not yet verified.
 - Stage 2: pinned Android 17 ACK r3 baseline build succeeded in CI, and ACK source replacement was committed to this branch.
-- Stage 3: reference-source reconciliation and driver-gap inventory completed as an audit. **The actual MT6781/Fleur hardware port is not complete.** The current ACK tree does not yet contain a validated MT6781 SoC/board DTS or the required MT6781 platform drivers.
+- Stage 3: reference-source reconciliation and driver-gap inventory completed. An initial evidence-based MT6781/Fleur DTS bring-up foundation is now committed at `arch/arm64/boot/dts/mediatek/mt6781-fleur.dts`, with a DTB compile workflow. **The hardware port remains incomplete:** peripheral drivers, dynamic carveout allocation windows, clocks/resets, pinctrl, regulators, power domains, DVFS/SSPM and firmware consumers still require porting and validation.
 
 ## Stage 3 implementation blockers
 
-1. Reconstruct the SoC and Fleur board device tree from the live DTB and exact device-tree source, resolving CPU MPIDR, memory map, reserved-memory ownership, clocks, resets, interrupts, regulators, pinctrl and power domains.
+1. Complete the initial SoC/Fleur DTS foundation by validating the DTB, reconciling dynamic reserved-memory allocation windows and firmware carveout consumers, and then adding the missing board peripheral nodes.
 2. Port MT6781 clock/reset, pinctrl, regulator, power-domain, IOMMU/interconnect and other required platform support against ACK 6.18 APIs and current DT bindings.
 3. Reimplement or adapt MT6781 CPU DVFS/OPP and SSPM interfaces with verified firmware ABI; do not transplant legacy 4.19 internals or enable generic cpufreq-dt as a substitute.
 4. Integrate SCP, ADSP, connectivity and modem shared-memory/firmware interfaces with verified carveout ownership.
