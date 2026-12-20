@@ -62,11 +62,11 @@ jobs:
           test "$(git -C mt6781-reference-kernel rev-parse HEAD)" = "9996b68a1808b38f2f9e7798b26479e721bc2a84"
       - name: Run integrated Stage 3 hardware and source audit
         env:
-          ACK_ROOT: \${{ github.workspace }}/ack-r3-workspace/common
-          MEYS_ROOT: \${{ github.workspace }}/meys-reference
-          DEVICE_TREE_ROOT: \${{ github.workspace }}/fleur-device-tree
-          REFERENCE_KERNEL_ROOT: \${{ github.workspace }}/mt6781-reference-kernel
-          OUT_DIR: \${{ github.workspace }}/stage3-integrated-audit
+          ACK_ROOT: ${{ github.workspace }}/ack-r3-workspace/common
+          MEYS_ROOT: ${{ github.workspace }}/meys-reference
+          DEVICE_TREE_ROOT: ${{ github.workspace }}/fleur-device-tree
+          REFERENCE_KERNEL_ROOT: ${{ github.workspace }}/mt6781-reference-kernel
+          OUT_DIR: ${{ github.workspace }}/stage3-integrated-audit
         run: |
           python3 meys-reference/scripts/run-mt6781-stage3-full.py
           test -s "$OUT_DIR/MEYS-6.18-STAGE3-INTEGRATED-AUDIT.md"
