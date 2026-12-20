@@ -16,6 +16,12 @@
 
 / {
 	cpus {
+		/*
+		 * One-cell MPIDR affinity encoding is provisional: it is valid only
+		 * after confirming MPIDR_EL1[63:32] is zero on every CPU. The reg
+		 * values below are copied from the legacy vendor DTS and are not
+		 * hardware-certified; replace them if live MPIDR evidence differs.
+		 */
 		#address-cells = <1>;
 		#size-cells = <0>;
 
