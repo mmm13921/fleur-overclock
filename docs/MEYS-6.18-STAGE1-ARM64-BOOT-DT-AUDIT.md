@@ -218,3 +218,42 @@ Therefore:
 ### Current gate
 
 **Stage 1 is not yet approved.** The source-side ACK comparison now confirms the architecture build-flow differences and the absence of MT6781 DTS in ACK r3. The remaining blockers are the device-specific CPU/MPIDR and memory/reserved-memory evidence, plus the first clean target-tree DTS skeleton and schema validation. No experimental boot image should be flashed before those are resolved.
+
+
+## Fourth pass: provisional CPU topology source fragment (2026-12-20)
+
+A first source-side artifact has now been added:
+
+- `arch/arm64/boot/dts/mediatek/mt6781-cpus-ack.dtsi`
+- Commit: `e5da634fed2ceecce6218074dab68fb8d382c4a5`
+
+The fragment:
+- Corrects CPUs 6 and 7 from the old vendor `arm,cortex-a75` string to `arm,cortex-a76`.
+- Keeps CPUs 0–5 as Cortex-A55.
+- Rewrites the CPU node unit-addresses so they match the existing `reg` cells (`0x0` through `0x700`).
+- Expresses the six-plus-two cluster topology using the CPU map.
+- Retains PSCI as the enable method.
+- Deliberately omits vendor idle states, OPP tables, dynamic power coefficients, capacity values and thermal links until their 6.18 bindings and hardware data are validated.
+
+**Integration status: provisional / not included by a board DTS.** The existing vendor `reg` cells are carried forward as a hypothesis, not certified MPIDR values. This fragment must not be used to build or flash a boot image until CPU affinity is verified. It is a clean source artifact to continue the port, not a claim that CPU bring-up is solved.
+
+### Remaining Stage 1 gates
+
+The following cannot be truthfully derived from public specifications or the old DTS alone:
+- Actual MPIDR affinity values observed by the running firmware.
+- Complete DRAM bank map and bootloader-reserved ranges.
+- SSPM/SCP/ADSP/modem/secure-world carveouts and CMA constraints.
+- Actual boot partition/header arrangement and DTBO selection.
+
+These are hardware/bootloader facts, not values that can safely be invented. Until a trustworthy dump or exact vendor boot artifacts are available, the new SoC DTS must leave those sections uncommitted rather than guessing.
+
+### Stage 1 status after fourth pass
+
+- ACK 6.18 r3 baseline pinned: **done**.
+- ARM64 architecture/build-flow comparison: **done**.
+- Confirmed lack of MT6781 DTS in ACK r3: **done**.
+- Provisional CPU topology fragment: **added, not MPIDR-verified**.
+- Memory/reserved-memory reconstruction: **blocked by unavailable device evidence**.
+- Board DTS, binding validation and boot-chain integration: **not yet done**.
+
+**Stage 1 remains open and is not approved.** No build-ready or flashable kernel is claimed.
