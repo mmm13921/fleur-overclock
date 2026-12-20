@@ -257,3 +257,12 @@ These are hardware/bootloader facts, not values that can safely be invented. Unt
 - Board DTS, binding validation and boot-chain integration: **not yet done**.
 
 **Stage 1 remains open and is not approved.** No build-ready or flashable kernel is claimed.
+
+
+### Automated CPU-fragment checks added
+
+The branch now also contains:
+- `scripts/validate-mt6781-cpu-dtsi.py`: checks all eight CPU nodes, A55/A76 split, unique `reg`, unit-address consistency, PSCI declaration and 6+2 cpu-map.
+- `.github/workflows/meys-6.18-stage1-dt-check.yml`: runs the static check and compiles the provisional include with `dtc` on GitHub Actions.
+
+The workflow has been committed but its Actions execution has not yet been observed in this session. Even a passing result validates DTS syntax and internal consistency only; it cannot validate live MPIDR affinity, bootloader memory reservations, firmware carveouts or bootability.
