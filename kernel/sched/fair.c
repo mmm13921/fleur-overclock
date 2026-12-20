@@ -57,6 +57,13 @@ unsigned int sysctl_sched_min_granularity		= 750000ULL;
 unsigned int normalized_sysctl_sched_min_granularity	= 750000ULL;
 unsigned int sysctl_sched_base_slice			= 700000ULL;
 
+/* EEVDF runtime controls consumed by fair.c and kernel/sysctl.c. */
+unsigned int sysctl_sched_eevdf_place_lag = 1;
+unsigned int sysctl_sched_eevdf_place_deadline_initial = 1;
+unsigned int sysctl_sched_eevdf_place_rel_deadline = 1;
+unsigned int sysctl_sched_eevdf_run_to_parity = 1;
+unsigned int sysctl_sched_eevdf_preempt_short = 1;
+
 /*
  * After fork, child runs first. If set to 0 (default) then
  * parent will (try to) run first.
