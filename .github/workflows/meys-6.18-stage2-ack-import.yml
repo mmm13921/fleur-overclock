@@ -1,5 +1,5 @@
 name: MEYS 6.18
-# Stage 2 now pins ACK by immutable commit SHA to avoid repo treating the tag as a branch.
+# Stage 2: import, verify, and build the immutable Android 17 ACK r3 baseline.
 on:
   push:
     branches:
@@ -50,14 +50,15 @@ jobs:
           git -C common status --short
           git -C build/kernel status --short
       - name: Query clean ARM64 GKI distribution target
-        if: ${{ inputs.build_baseline == false }}
         working-directory: ${{ github.workspace }}/ack-r3-workspace
         run: tools/bazel query //common:kernel_aarch64_dist
       - name: Build clean ARM64 GKI baseline
-        if: ${{ inputs.build_baseline == true }}
+        if: ${{ github.event_name == 'push' || inputs.build_baseline == true }}
         working-directory: ${{ github.workspace }}/ack-r3-workspace
-        run: tools/bazel run //common:kernel_aarch64_dist -- --destdir="$GITHUB_WORKSPACE/ack-r3-dist"
-      - name: Upload source identity and resolved manifest
+        run: |
+          set -o pipefail
+          tools/bazel run //common:kernel_aarch64_dist -- --destdir="$GITHUB_WORKSPACE/ack-r3-dist" 2>&1 | tee "$GITHUB_WORKSPACE/ack-r3-build.log"
+      - name: Upload source identity, resolved manifest, build log and artifacts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -65,6 +66,7 @@ jobs:
           path: |
             ack-r3-workspace/stage2-source-verification.txt
             ack-r3-workspace/stage2-resolved-manifest.xml
+            ack-r3-build.log
             ack-r3-dist/
           if-no-files-found: warn
           retention-days: 30
