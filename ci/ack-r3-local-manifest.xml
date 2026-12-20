@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
-  <!-- The upstream manifest identifies this project by both name and path. -->
-  <extend-project name="kernel/common" path="common" revision="android17-6.18-2026-12_r3" />
+  <!-- Pin the ACK project directly to the verified immutable r3 commit. -->
+  <extend-project name="kernel/common" path="common" revision="e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d" />
 </manifest>
