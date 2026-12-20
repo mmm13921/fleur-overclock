@@ -468,16 +468,21 @@ struct sched_entity {
 	unsigned long			runnable_weight;
 	struct rb_node			run_node;
 	u64				deadline;
-	u64				min_deadline;
+	u64				min_vruntime;
+	u64				min_slice;
 
 	struct list_head		group_node;
 	unsigned int			on_rq;
+	unsigned char			rel_deadline;
 
 	u64				exec_start;
 	u64				sum_exec_runtime;
 	u64				vruntime;
 	u64				prev_sum_exec_runtime;
-	s64				vlag;
+	union {
+		s64			vlag;
+		u64			vprot;
+	};
 	u64				slice;
 
 	u64				nr_migrations;

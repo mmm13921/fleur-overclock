@@ -22,6 +22,7 @@
 #include <linux/module.h>
 #include <linux/suspend.h>
 #include <linux/tick.h>
+#include <linux/sysctl.h>
 #include <trace/events/power.h>
 
 #include "cpuidle.h"
@@ -273,6 +274,89 @@ int cpuidle_enter_state(struct cpuidle_device *dev, struct cpuidle_driver *drv,
 	return entered_state;
 }
 
+
+/* MEYS runtime policy: common post-governor enforcement for all governors. */
+static int sched_idle_exit_latency_us = -1;
+static int sched_idle_max_state;
+static int sched_idle_min_residency_us;
+static int cpuidle_latency_min = -1, cpuidle_latency_max = 1000000;
+static int cpuidle_zero, cpuidle_state_max = 10;
+static struct pm_qos_request cpuidle_latency_request;
+
+static int cpuidle_latency_sysctl_handler(struct ctl_table *table, int write,
+        void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+    int ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);
+    if (!ret && write)
+        pm_qos_update_request(&cpuidle_latency_request,
+            READ_ONCE(sched_idle_exit_latency_us) < 0 ? PM_QOS_DEFAULT_VALUE :
+            READ_ONCE(sched_idle_exit_latency_us));
+    return ret;
+}
+
+static struct ctl_table cpuidle_tuning_sysctls[] = {
+    {
+        .procname="sched_idle_exit_latency_us", .data=&sched_idle_exit_latency_us,
+        .maxlen=sizeof(sched_idle_exit_latency_us), .mode=0644,
+        .proc_handler=cpuidle_latency_sysctl_handler,
+        .extra1=&cpuidle_latency_min, .extra2=&cpuidle_latency_max,
+    },
+    {
+        .procname="sched_idle_max_state", .data=&sched_idle_max_state,
+        .maxlen=sizeof(sched_idle_max_state), .mode=0644,
+        .proc_handler=proc_dointvec_minmax,
+        .extra1=&cpuidle_zero, .extra2=&cpuidle_state_max,
+    },
+    {
+        .procname="sched_idle_min_residency_us", .data=&sched_idle_min_residency_us,
+        .maxlen=sizeof(sched_idle_min_residency_us), .mode=0644,
+        .proc_handler=proc_dointvec_minmax,
+        .extra1=&cpuidle_zero, .extra2=&cpuidle_latency_max,
+    },
+    { }
+};
+
+static int __init cpuidle_tuning_sysctl_init(void)
+{
+    struct ctl_table_header *header;
+    pm_qos_add_request(&cpuidle_latency_request, PM_QOS_CPU_DMA_LATENCY,
+                       PM_QOS_DEFAULT_VALUE);
+    header=register_sysctl("kernel", cpuidle_tuning_sysctls);
+    if (!header) {
+        pm_qos_remove_request(&cpuidle_latency_request);
+        return -ENOMEM;
+    }
+    return 0;
+}
+late_initcall(cpuidle_tuning_sysctl_init);
+
+static int cpuidle_apply_runtime_policy(struct cpuidle_driver *drv,
+                                        struct cpuidle_device *dev, int index)
+{
+    int latency_limit, max_state, min_residency;
+    ktime_t delta_next;
+    s64 next_timer_us;
+
+    if (index < 0 || index >= drv->state_count)
+        index=0;
+    max_state=READ_ONCE(sched_idle_max_state);
+    if (max_state > 0 && index > max_state)
+        index=max_state;
+    min_residency=READ_ONCE(sched_idle_min_residency_us);
+    if (index > 0 && min_residency > 0) {
+        next_timer_us=ktime_to_us(tick_nohz_get_sleep_length(&delta_next));
+        if (next_timer_us < min_residency)
+            index=0;
+    }
+    latency_limit=pm_qos_request(PM_QOS_CPU_DMA_LATENCY);
+    while (index > 0 && drv->states[index].exit_latency > latency_limit)
+        index--;
+    while (index > 0 &&
+           (drv->states[index].disabled || dev->states_usage[index].disable))
+        index--;
+    return index;
+}
+
 /**
  * cpuidle_select - ask the cpuidle framework to choose an idle state
  *
@@ -289,7 +373,9 @@ int cpuidle_enter_state(struct cpuidle_device *dev, struct cpuidle_driver *drv,
 int cpuidle_select(struct cpuidle_driver *drv, struct cpuidle_device *dev,
 		   bool *stop_tick)
 {
-	return cpuidle_curr_governor->select(drv, dev, stop_tick);
+	int index = cpuidle_curr_governor->select(drv, dev, stop_tick);
+
+	return cpuidle_apply_runtime_policy(drv, dev, index);
 }
 
 /**

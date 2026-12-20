@@ -1221,10 +1221,14 @@ static DECLARE_WORK(rebuild_sd_work, rebuild_sd_workfn);
  * EAS shouldn't be attempted without sugov, so rebuild the sched_domains
  * on governor changes to make sure the scheduler knows about it.
  */
+#ifdef CONFIG_CPU_FREQ_GOV_SUGOV_EXT
+extern struct cpufreq_governor sugov_ext_gov;
+#endif
+
 void sched_cpufreq_governor_change(struct cpufreq_policy *policy,
 				  struct cpufreq_governor *old_gov)
 {
-	if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov) {
+	if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov || old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov) {
 		/*
 		 * When called from the cpufreq_register_driver() path, the
 		 * cpu_hotplug_lock is already held, so use a work item to
