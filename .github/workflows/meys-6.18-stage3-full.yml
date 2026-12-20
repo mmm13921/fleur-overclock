@@ -5,6 +5,7 @@ on:
       - MEYS-6.18
     paths:
       - 'scripts/run-mt6781-stage3-full.py'
+      - 'scripts/audit-mt6781-stage3-driver-gaps.py'
       - '.github/workflows/meys-6.18-stage3-full.yml'
       - 'ci/ack-r3-local-manifest.xml'
   workflow_dispatch:
@@ -71,6 +72,15 @@ jobs:
           python3 meys-reference/scripts/run-mt6781-stage3-full.py
           test -s "$OUT_DIR/MEYS-6.18-STAGE3-INTEGRATED-AUDIT.md"
           python3 -m json.tool "$OUT_DIR/compatible-map.json" >/dev/null
+      - name: Build MT6781 driver-port gap inventory
+        env:
+          ACK_ROOT: ${{ github.workspace }}/ack-r3-workspace/common
+          REFERENCE_KERNEL_ROOT: ${{ github.workspace }}/mt6781-reference-kernel
+          OUT_DIR: ${{ github.workspace }}/stage3-integrated-audit
+        run: |
+          python3 meys-reference/scripts/audit-mt6781-stage3-driver-gaps.py
+          python3 -m json.tool "$OUT_DIR/driver-port-gap-inventory.json" >/dev/null
+          test -s "$OUT_DIR/MEYS-6.18-STAGE3-DRIVER-PORT-GAP-INVENTORY.md"
       - name: Upload integrated Stage 3 evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
