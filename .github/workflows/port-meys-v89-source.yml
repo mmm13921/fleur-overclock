@@ -78,7 +78,7 @@ jobs:
           grep -q 'find_energy_efficient_cpu' kernel/sched/fair.c
           grep -q 'MEYS_ENABLE_GLOBAL_ISEL' Makefile
           grep -q -- '-enable-misched' Makefile
-          grep -q '^MEYS_OPT_LEVEL ?= 3
+          grep -q 'MEYS_OPT_LEVEL ?= 3' Makefile
 
           python3 - <<'PY'
           from pathlib import Path
