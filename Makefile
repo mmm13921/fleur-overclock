@@ -730,15 +730,19 @@ KBUILD_CFLAGS += $(call cc-option, -mno-global-merge,)
 KBUILD_CFLAGS += $(call cc-option, -fcatch-undefined-behavior)
 endif
 
-# MEYS V9.0 Clang/LLVM code-generation profile.
-# Keep the AArch64 ISA baseline; tune code generation without enabling SIMD auto-vectorization.
+# MEYS V9.0 compiler profiles. This block is after the generic -O2 default
+# so the selected MEYS optimization level is the effective final C optimization.
+MEYS_OPT_LEVEL ?= 3
+ifeq ($(filter 2 3,$(MEYS_OPT_LEVEL)),)
+$(error MEYS_OPT_LEVEL must be 2 or 3)
+endif
+KBUILD_CFLAGS += $(call cc-option,-O$(MEYS_OPT_LEVEL),-O2)
+
 ifdef CONFIG_CC_IS_CLANG
-KBUILD_CFLAGS += $(call cc-option,-O3,)
+# LLVM/Clang AArch64 code generation. Keep the common ARM64 ISA baseline.
 KBUILD_CFLAGS += $(call cc-option,-mtune=generic,)
 KBUILD_CFLAGS += $(call cc-option,-fno-vectorize,)
 KBUILD_CFLAGS += $(call cc-option,-fno-slp-vectorize,)
-KBUILD_CFLAGS += $(call cc-option,-fglobal-isel,)
-KBUILD_CFLAGS += $(call cc-option,-Wno-error=global-isel,)
 KBUILD_CFLAGS += $(call cc-option,-fbasic-block-address-map,)
 KBUILD_CFLAGS += $(call cc-option,-mllvm -enable-misched,)
 KBUILD_CFLAGS += $(call cc-option,-mllvm -misched-regpressure=true,)
@@ -749,9 +753,24 @@ KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-ccmp=true,)
 KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-early-ifcvt=true,)
 KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-condopt=true,)
 KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-cond-br-tune=true,)
+ifeq ($(MEYS_ENABLE_GLOBAL_ISEL),1)
+# Opt-in only: LLVM reports incomplete AArch64 GlobalISel support at optimized levels.
+KBUILD_CFLAGS += $(call cc-option,-fglobal-isel,)
+KBUILD_CFLAGS += $(call cc-option,-Wno-error=global-isel,)
 KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-gisel-ldst-postlegal=true,)
+endif
 ifeq ($(CONFIG_LTO_CLANG),y)
 LDFLAGS_vmlinux += $(call ld-option,--lto-basic-block-address-map,)
+endif
+else
+# GCC native optimizer/codegen path; all optional switches are compiler-probed.
+KBUILD_CFLAGS += $(call cc-option,-mtune=generic,)
+KBUILD_CFLAGS += $(call cc-option,-fno-tree-vectorize,)
+KBUILD_CFLAGS += $(call cc-option,-fno-tree-slp-vectorize,)
+KBUILD_CFLAGS += $(call cc-option,-fschedule-insns,)
+KBUILD_CFLAGS += $(call cc-option,-fschedule-insns2,)
+ifeq ($(MEYS_ENABLE_GLOBAL_ISEL),1)
+$(warning MEYS_ENABLE_GLOBAL_ISEL is LLVM-only and is ignored for GCC)
 endif
 endif
 
