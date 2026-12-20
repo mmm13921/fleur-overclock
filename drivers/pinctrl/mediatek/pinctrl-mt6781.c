@@ -1203,33 +1203,9 @@ static const struct mtk_pin_reg_calc mt6781_reg_cals[PINCTRL_PIN_REG_MAX] = {
 	[PINCTRL_PIN_REG_PUPD] = MTK_RANGE(mt6781_pin_pupd_range),
 	[PINCTRL_PIN_REG_R0] = MTK_RANGE(mt6781_pin_r0_range),
 	[PINCTRL_PIN_REG_R1] = MTK_RANGE(mt6781_pin_r1_range),
-	[PINCTRL_PIN_REG_DRV_EH] = MTK_RANGE(mt6781_pin_eh_range),
 };
 
-static const struct mtk_eh_pin_pinmux mt6781_eh_pin_pinmux_list[] = {
-	/* pin number, pinmux number */
-	{144, 1},
-	{145, 1},
-	{146, 1},
-	{147, 1},
-	{148, 1},
-	{149, 1},
-	{150, 1},
-	{151, 1},
-	{152, 1},
-	{153, 1},
-	{154, 1},
-	{155, 1},
-	{156, 1},
-	{157, 1},
-	{158, 1},
-	{159, 1},
-	{160, 1},
-	{161, 1},
-	{162, 1},
-	{163, 1},
-	{0xffff, 0}, /* indicate end of array */
-};
+
 
 static const struct mtk_eint_hw mt6781_eint_hw = {
 	.port_mask = 5,
@@ -1247,11 +1223,8 @@ static const struct mtk_pin_soc mt6781_data = {
 	.nfuncs = 8,
 	.gpio_m = 0,
 	.race_free_access = true,
-	.eh_pin_pinmux = mt6781_eh_pin_pinmux_list,
 	.bias_set_combo = mtk_pinconf_bias_set_combo,
 	.bias_get_combo = mtk_pinconf_bias_get_combo,
-	.drive_set = mtk_pinconf_drive_set_direct_val,
-	.drive_get = mtk_pinconf_drive_get_direct_val,
 	.adv_pull_get = mtk_pinconf_adv_pull_get,
 	.adv_pull_set = mtk_pinconf_adv_pull_set,
 	.adv_drive_get = mtk_pinconf_adv_drive_get,
@@ -1259,20 +1232,19 @@ static const struct mtk_pin_soc mt6781_data = {
 };
 
 static const struct of_device_id mt6781_pinctrl_of_match[] = {
-	{ .compatible = "mediatek,mt6781-pinctrl", },
+	{ .compatible = "mediatek,mt6781-pinctrl", .data = &mt6781_data, },
 	{ }
 };
 
 static int mt6781_pinctrl_probe(struct platform_device *pdev)
 {
-	return mtk_paris_pinctrl_probe(pdev, &mt6781_data);
+	return mtk_paris_pinctrl_probe(pdev);
 }
 
 static struct platform_driver mt6781_pinctrl_driver = {
 	.driver = {
 		.name = "mt6781-pinctrl",
 		.of_match_table = mt6781_pinctrl_of_match,
-		.pm = &mtk_eint_pm_ops_v2,
 	},
 	.probe = mt6781_pinctrl_probe,
 };
