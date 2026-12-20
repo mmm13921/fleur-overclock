@@ -1,0 +1,38 @@
+name: MEYS 6.18 Stage 1 DT Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - MEYS-6.18
+    paths:
+      - 'arch/arm64/boot/dts/mediatek/mt6781-cpus-ack.dtsi'
+      - 'scripts/validate-mt6781-cpu-dtsi.py'
+      - '.github/workflows/meys-6.18-stage1-dt-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-dts-static-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout MEYS-6.18
+        uses: actions/checkout@v4
+        with:
+          ref: MEYS-6.18
+
+      - name: Install Device Tree Compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y device-tree-compiler
+
+      - name: Check CPU topology and unit-address consistency
+        run: python3 scripts/validate-mt6781-cpu-dtsi.py
+
+      - name: Compile provisional DTS include
+        working-directory: arch/arm64/boot/dts/mediatek
+        run: |
+          printf '/dts-v1/;\n/include/ "mt6781-cpus-ack.dtsi"\n' > /tmp/mt6781-cpus-test.dts
+          dtc -I dts -O dtb -o /tmp/mt6781-cpus-test.dtb /tmp/mt6781-cpus-test.dts -i "$PWD"
+          test -s /tmp/mt6781-cpus-test.dtb
