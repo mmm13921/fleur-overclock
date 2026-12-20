@@ -150,6 +150,20 @@ jobs:
           ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
           git diff --check
 
+      - name: Commit applied source changes before build
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+          else
+            git commit -m "MEYS V9.0: apply V8.9 source patches directly"
+            git push origin HEAD:refs/heads/meys-v9
+          fi
+
       - name: Build Image.gz-dtb with Clang 24 and ThinLTO
         shell: bash
         run: |
@@ -161,20 +175,6 @@ jobs:
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
           test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
-
-      - name: Commit verified source changes
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No source changes to commit."
-          else
-            git commit -m "MEYS V9.0: port V8.9 scheduler, GPU, cpuidle, BPF and governor features"
-            git push origin HEAD:refs/heads/meys-v9
-          fi
 
       - name: Upload source-port audits and kernel image
         if: always()

@@ -13,8 +13,8 @@
   * 4. Extern global variables
   * 5. Extern global APIs
   **********************************************/
-#ifndef MTK_UNIFIED_POWER_MT6785_H
-#define MTK_UNIFIED_POWER_MT6785_H
+#ifndef MTK_UNIFIED_POWER_MT6781_H
+#define MTK_UNIFIED_POWER_MT6781_H
 
 #ifdef __cplusplus
 extern "C" {

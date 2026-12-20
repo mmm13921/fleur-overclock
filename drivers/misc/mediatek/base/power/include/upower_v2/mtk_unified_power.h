@@ -55,9 +55,6 @@ extern "C" {
 #if defined(CONFIG_MACH_MT6768)
 #include "mtk_unified_power_mt6768.h"
 #endif
-#if defined(CONFIG_MACH_MT6781)
-#include "mtk_unified_power_mt6781.h"
-#endif
 
 #if defined(CONFIG_MACH_MT6785)
 #include "mtk_unified_power_mt6785.h"
