@@ -113,6 +113,15 @@ jobs:
           python3 "$T/apply_cpu_core_optimization.py" "$GITHUB_WORKSPACE" "$R/cpu-core.txt"
           python3 "$T/apply_memory_optimization.py" "$GITHUB_WORKSPACE" "$R/memory-audit.txt"
 
+      - name: Apply MEYS V8.9 compiler profile directly to ARM64 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/meys-v8.9/apply_compiler_profile.py
+          python3 tools/meys-v8.9/apply_compiler_profile.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/meys-v89-compiler-profile-audit.txt"
+          grep -qx "result=PASS" "$RUNNER_TEMP/meys-v89-compiler-profile-audit.txt"
+          cat "$RUNNER_TEMP/meys-v89-compiler-profile-audit.txt"
+
       - name: Generate the updated Fleur configuration
         shell: bash
         run: |

@@ -7,6 +7,8 @@
 #ifndef MTK_UNIFIED_POWER_H
 #define MTK_UNIFIED_POWER_H
 
+#include <linux/kconfig.h>
+
 #include <linux/sched/topology.h>
 #ifdef __cplusplus
 extern "C" {
