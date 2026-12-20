@@ -207,3 +207,24 @@ The following 171 branch refs were visible during the inventory. This is a name/
 3. Do not delete `main`, tags, releases, Actions artifacts or repository files as part of branch cleanup.
 4. This document does not claim that every branch's unique source contents or commit history have been archived.
 5. The connected GitHub operations available in this session support branch search and ref creation/update, but do not expose a branch-ref deletion operation. Therefore no branch deletion is performed by this archive commit.
+
+
+## Additional content preserved on main (2026-12-20)
+
+The following branch-specific artifacts were copied byte-for-byte into `branch-archive/2026-12-20/` on `main`. These are archival snapshots, not approved production patches; they require review and build/runtime validation before use.
+
+- `E6.18/eevdf/patches/0002-delayed-dequeue-618.py` — Linux 6.18 EEVDF delayed-dequeue patch layer.
+- `E6.18/eevdf/delayed-dequeue-port-map.md` — EEVDF delayed-dequeue port map.
+- `test/fs-sea-419191-full/scripts/apply_full_sea_fs.py` — SEA 4.19.191 filesystem port script.
+- `fs-4.14-port/scripts/apply_fs_414_port.py` — Fleur 4.14 filesystem port script.
+- `test/fs-sea-419191-full/scripts/apply_cpuidle_tuning.py` — cpuidle runtime tuning patch.
+- `modem-4.14-full-port/scripts/apply_governor_independent_eas.py` — governor-independent EAS changes.
+- `modem-4.14-full-port/scripts/apply_hmp_governor_isolation.py` — HMP/governor isolation patch.
+- `meys-vx-v18-build30-eevdf-fs419191-test/scripts/audit_modem_stack.py` — modem stack audit script.
+- `meys-vx-v18-build30-eevdf-fs419191-test/docs/modem-pm-port.md` — modem PM port notes.
+- `test/fs-sea-419191-full/docs/cpuidle-runtime-controls.md` — cpuidle control documentation.
+- `test/fs-sea-419191-full/docs/cpu-capacity-margin-sysctl.md` — capacity-margin sysctl documentation.
+
+The initial mainline paths for the EEVDF core, boot patch map, F2FS Project ID, filesystem mount compatibility, modem PM compatibility, WALT controls, and project-ID cross-version comparison were checked and already existed on `main`. The delayed-dequeue patch was missing and has now been added at `eevdf/patches/0002-delayed-dequeue-618.py`.
+
+This is a partial preservation pass only. Branch comparisons show substantial divergence (including branches hundreds of commits ahead of and behind `main`); the 170 non-main branches have not all been exhaustively audited, and this archive does not yet contain every unique file, workflow, commit, or source state. Do not delete the remaining branches until the audit and preservation pass is complete. Branch deletion has not been performed.
