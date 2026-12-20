@@ -266,3 +266,8 @@ The branch now also contains:
 - `.github/workflows/meys-6.18-stage1-dt-check.yml`: runs the static check and compiles the provisional include with `dtc` on GitHub Actions.
 
 The workflow has been committed but its Actions execution has not yet been observed in this session. Even a passing result validates DTS syntax and internal consistency only; it cannot validate live MPIDR affinity, bootloader memory reservations, firmware carveouts or bootability.
+
+
+### CI first-run diagnosis
+
+The first Actions attempt (`50577462539`) failed before job steps began because repository policy requires every action to be pinned to a full commit SHA. The workflow was corrected to pin `actions/checkout` to `11bd71901bbe5b1630ceea73d27597364c9af683` (v4.2.2). A successful rerun has not been observed; therefore the DTS static check and `dtc` compile remain pending CI confirmation.
