@@ -40,14 +40,14 @@ Verified from the current `MEYS-6.18` branch:
 - Top-level `Makefile` reports Linux `4.19.325`; the branch name does not indicate that its source is already 6.18.
 - `arch/arm64/configs/fleur_defconfig` is a vendor configuration with `CONFIG_ARCH_MEDIATEK=y`, `CONFIG_MACH_MT6781=y`, `CONFIG_NR_CPUS=8`, and numerous MTK-specific options for PMIC, SSPM, thermal, camera, audio, connectivity, and modem.
 - `arch/arm64/boot/dts/mediatek/mt6781.dts` is a vendor MT6781 device tree containing CPU OPP tables, idle-state descriptions, and MediaTek low-power/firmware nodes.
-- The current DTS labels CPUs 0–5 as Cortex-A55 and CPUs 6–7 as Cortex-A75. This conflicts with the reported device CPU identification of Cortex-A76 for the big cluster. Do not carry either value into the new DTS until verified against the device MIDR/CPU implementer and the correct SoC documentation.
+- The current DTS labels CPUs 0–5 as Cortex-A55 and CPUs 6–7 as Cortex-A75. The device owner has explicitly confirmed that CPUs 6–7 are Cortex-A76; therefore the existing A75 compatible is treated as incorrect for the target device. Before finalizing the new 6.18 CPU nodes, capture MIDR from the device and cross-check the implementer/part number.
 - The current defconfig and DTS are inventory inputs only. Their vendor-specific settings and nodes require individual mapping to 6.18 drivers/bindings.
 
 ## Stage 1 — unresolved evidence
 
 - Capture the complete current branch tree and identify all vendor driver directories, firmware dependencies, module lists, boot image scripts, and DT overlays.
 - Record the exact current boot image layout (boot/vendor_boot/dtbo/vendor_dlkm/system_dlkm) from the target device.
-- Verify CPU MIDR for CPUs 6–7 and confirm the actual MT6781 CPU implementation.
+- Capture CPU MIDR for CPUs 6–7 as an independent hardware cross-check; the user has confirmed these cores are Cortex-A76.
 - Identify which currently loaded vendor modules are required by the existing Android userspace and whether their source is available for porting.
 - Identify the actual device firmware interfaces for SSPM/SCP/MCUPM and modem.
 
@@ -85,7 +85,7 @@ Stage 1 is complete only when the full source inventory and preservation plan ar
 - The DTS Makefile builds appended `mediatek/mt6781` DTB and `mediatek/fleur` DTBO as configured in defconfig.
 - The SoC DTS includes MT6781 clock, pinctrl, memory/LARB, GCE, MMC, PMIC, Type-C, regulator and Trusty-related binding/DTSI files. The fleur overlay includes touchscreen and fingerprint DTSI files.
 - CPU topology in the source DTS: CPUs 0–5 are `arm,cortex-a55`, CPUs 6–7 are `arm,cortex-a75`; capacities are 427 and 1024 respectively. Big-cluster OPP ceiling in the DTS is 2.055 GHz.
-- **Critical discrepancy:** the source DTS identifies the big cores as Cortex-A75, while the device identification previously reported for this target is Cortex-A76. This must be verified against the device MIDR/CPU implementer before any new 6.18 CPU nodes are authored. Do not blindly copy the current compatible strings.
+- **CPU identity correction (user-confirmed):** the device's big cores (CPUs 6–7) are Cortex-A76, not the Cortex-A75 compatible currently present in the 4.19 DTS. The 6.18 port must model CPUs 0–5 as Cortex-A55 and CPUs 6–7 as Cortex-A76. Keep MIDR capture as a final hardware cross-check before committing the new CPU nodes.
 - The SoC DTS includes `<generated/autoconf.h>`; this legacy generated-config dependency must be reviewed and removed/replaced with valid DTS bindings or build-time handling during the port.
 - The SoC config uses `CONFIG_MTK_PLATFORM="mt6785"` alongside `CONFIG_MACH_MT6781=y`. ECCCI Makefile contains an explicit MT6781-to-mt6785 co-platform mapping; GPU Makefile selects the Mali Valhall r32p1 path directly for MT6781. These platform aliases need a deliberate mapping to the 6.18 driver model, not global text replacement.
 - Potential power-tree selection issue: the inspected base/power Makefile selects its `spm/` directory for `CONFIG_MACH_MT6785` (and several other SoCs), but not explicitly for `CONFIG_MACH_MT6781`. Because the device config sets MT6781 while the platform string is mt6785, confirm the actual SPM object path and runtime dependency before porting.
@@ -120,7 +120,7 @@ This list records source/config presence, not successful compilation or working 
 
 1. **Confirmed source baseline:** vendor Linux 4.19.325, Fleux V15-derived, MT6781/fleur configuration.
 2. **Build pipeline mismatch:** checked workflows still checkout `meys-v9`; a dedicated 6.18 workflow must be created or the current ones must be safely refactored after Stage 1.
-3. **CPU identity conflict:** A75 in DTS versus A76 device identification; MIDR evidence is required.
+3. **CPU identity corrected by user confirmation:** big cores are Cortex-A76; the legacy DTS incorrectly labels them Cortex-A75. MIDR capture remains a validation item, not an unresolved architecture choice.
 4. **Legacy platform aliasing:** MT6781 plus `MTK_PLATFORM=mt6785` affects ECCCI, connectivity, include paths and power drivers.
 5. **Potential SPM selection gap:** verify the actual MT6781 SPM implementation and object selection.
 6. **No vendor-module ABI inventory:** .ko files are ignored and device partition/module contents have not been supplied.
