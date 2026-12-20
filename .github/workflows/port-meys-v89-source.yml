@@ -1,30 +1,36 @@
-name: MEYS V9.0 - port V8.9 source features
+name: MEYS V9.0 - build committed source
 
 on:
   push:
     branches: [meys-v9]
     paths:
       - ".github/workflows/port-meys-v89-source.yml"
-      - "tools/meys-v8.9/**"
+      - "arch/**"
+      - "drivers/**"
+      - "include/**"
+      - "kernel/**"
+      - "mm/**"
+      - "net/**"
+      - "Makefile"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: meys-v9-v89-source-port
+  group: meys-v9-source-build
   cancel-in-progress: false
 
 jobs:
-  port-and-build:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
-      - name: Checkout MEYS V9.0
+      - name: Checkout MEYS V9.0 source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: meys-v9
-          fetch-depth: 0
+          fetch-depth: 1
           submodules: recursive
 
       - name: Install build dependencies and LLVM 24
@@ -39,116 +45,20 @@ jobs:
           sudo apt-get install -y clang-24 lld-24 llvm-24 llvm-24-tools
           echo "/usr/lib/llvm-24/bin" >> "$GITHUB_PATH"
 
-      - name: Prepare reports directory
-        run: mkdir -p "$RUNNER_TEMP/meys-reports"
-
-      - name: Apply V8.9 device configuration profile
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          path = Path("arch/arm64/configs/fleur_defconfig")
-          text = path.read_text()
-          values = {
-              "CPU_FREQ_GOV_SUGOV_EXT": "y",
-              "CPU_FREQ_GOV_SCHEDUTIL": "y",
-              "CPU_FREQ_DEFAULT_GOV_SCHEDUTIL": "y",
-              "ENERGY_MODEL": "y",
-              "SCHED_DEBUG": "y",
-              "CPU_IDLE": "y",
-              "BPF_SYSCALL": "y",
-              "CGROUP_BPF": "y",
-              "BPF_JIT": "y",
-              "BPF_JIT_ALWAYS_ON": "y",
-              "BPF_JIT_DEFAULT_ON": "y",
-              "BPF_UNPRIV_DEFAULT_OFF": "y",
-              "BPF_EVENTS": "y",
-              "BPF_STREAM_PARSER": "y",
-              "PERF_EVENTS": "y",
-              "KPROBE_EVENTS": "y",
-              "NET_SCHED": "y",
-              "NET_CLS": "y",
-              "NET_CLS_ACT": "y",
-              "NET_CLS_BPF": "y",
-              "NETFILTER_XT_MATCH_BPF": "y",
-              "INET_DIAG": "y",
-              "INET_UDP_DIAG": "y",
-              "MODULES": "y",
-              "SCHED_WALT": "n",
-              "SCHED_HMP": "n",
-              "SCHED_HMP_PLUS": "n",
-              "SCHED_VSMT": "n",
-              "MTK_SCHED_VSMT": "n",
-              "CPU_FREQ_GOV_WALT": "n",
-              "BPFILTER": "n",
-              "LTO_CLANG": "y",
-              "THINLTO": "y",
-          }
-          for symbol, value in values.items():
-              pattern = re.compile(rf"^(?:CONFIG_{re.escape(symbol)}=.*|# CONFIG_{re.escape(symbol)} is not set)$", re.M)
-              line = f"CONFIG_{symbol}=y" if value == "y" else f"# CONFIG_{symbol} is not set"
-              if pattern.search(text):
-                  text = pattern.sub(line, text)
-              else:
-                  text = text.rstrip() + "\n" + line + "\n"
-          path.write_text(text)
-          PY
-
-      - name: Apply source-level V8.9 patches
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          T="tools/meys-v8.9"
-          R="$RUNNER_TEMP/meys-reports"
-          find "$T" -type d -name __pycache__ -prune -exec rm -rf {} +
-          if [[ -f "$T/source-patches.applied" ]]; then
-            echo "MEYS V8.9 source patch set is already committed; refusing duplicate non-idempotent patch application."
-          else
-            python3 -m py_compile "$T"/*.py "$T"/eevdf/*.py
-            python3 "$T/apply_sugov_ext.py" "$GITHUB_WORKSPACE" "$R/sugov-ext-patch.txt"
-            python3 "$T/apply_gpu_governors.py" "$GITHUB_WORKSPACE" "$R/gpu-governors.txt"
-            python3 "$T/apply_cpuidle_tuning.py" "$GITHUB_WORKSPACE" "$R/cpuidle-tuning.txt"
-            python3 "$T/eevdf/0001-eevdf-core-618.py" "$GITHUB_WORKSPACE" "$R/eevdf-layer1.txt"
-            python3 "$T/apply_eevdf_legacy_cleanup.py" "$GITHUB_WORKSPACE" "$R/eevdf-legacy-cleanup.txt"
-            python3 "$T/apply_fleux_v13_capacity_margin.py" "$GITHUB_WORKSPACE" "$R/capacity-margin.txt"
-            python3 "$T/apply_cpu_core_optimization.py" "$GITHUB_WORKSPACE" "$R/cpu-core.txt"
-            python3 "$T/apply_memory_optimization.py" "$GITHUB_WORKSPACE" "$R/memory-audit.txt"
-            printf '%s\n' 'MEYS V8.9 source patch set applied and committed by CI.' > "$T/source-patches.applied"
-          fi
-
-      - name: Apply MEYS V8.9 compiler profile directly to ARM64 source
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m py_compile tools/meys-v8.9/apply_compiler_profile.py
-          python3 tools/meys-v8.9/apply_compiler_profile.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/meys-v89-compiler-profile-audit.txt"
-          grep -qx "result=PASS" "$RUNNER_TEMP/meys-v89-compiler-profile-audit.txt"
-          cat "$RUNNER_TEMP/meys-v89-compiler-profile-audit.txt"
-
-      - name: Generate the updated Fleur configuration
+      - name: Generate configuration from committed fleur_defconfig
         shell: bash
         run: |
           set -Eeuo pipefail
           export PATH="/usr/lib/llvm-24/bin:$PATH"
           make O="$RUNNER_TEMP/out" ARCH=arm64 fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
 
-      - name: Apply Android eBPF compatibility and configuration
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          export PATH="/usr/lib/llvm-24/bin:$PATH"
-          python3 tools/meys-v8.9/apply_android_bpf.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/out" "$RUNNER_TEMP/meys-reports/android-bpf.txt"
-          make O="$RUNNER_TEMP/out" ARCH=arm64 olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
-
-      - name: Audit scheduler, governor, capacity and config
+      - name: Audit committed source and configuration (read-only)
         shell: bash
         run: |
           set -Eeuo pipefail
           T="tools/meys-v8.9"
           R="$RUNNER_TEMP/meys-reports"
+          mkdir -p "$R"
           python3 "$T/eevdf/audit_eevdf_618.py" "$GITHUB_WORKSPACE" > "$R/eevdf-audit.txt"
           python3 "$T/audit_sugov_ext.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/out/.config" "$R/sugov-ext-audit.txt"
           python3 "$T/audit_fleux_v13_stock_eas.py" "$GITHUB_WORKSPACE" "$R/eas-audit.txt"
@@ -171,21 +81,6 @@ jobs:
           grep -q 'capacity_margin' kernel/sched/fair.c
           git diff --check
 
-      - name: Commit applied source changes before build
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          find "$GITHUB_WORKSPACE/tools/meys-v8.9" -type d -name __pycache__ -prune -exec rm -rf {} +
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No source changes to commit."
-          else
-            git commit -m "MEYS V9.0: apply V8.9 source patches directly"
-            git push origin HEAD:refs/heads/meys-v9
-          fi
-
       - name: Build Image.gz-dtb with Clang 24 and ThinLTO
         shell: bash
         run: |
@@ -198,11 +93,11 @@ jobs:
             KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
           test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
 
-      - name: Upload source-port audits and kernel image
+      - name: Upload read-only audit and kernel image
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: meys-v9-v89-source-port-audit
+          name: meys-v9-committed-source-build
           path: |
             ${{ runner.temp }}/meys-reports/*
             ${{ runner.temp }}/out/.config
