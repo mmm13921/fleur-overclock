@@ -2,7 +2,7 @@
 
 ## Target
 
-Migrate the existing Redmi Note 11S (fleur, MT6781) kernel from the current vendor Linux 4.19.325 tree to the Android Common Kernel GKI release `android17-6.18-2026-12_r2` (kernel 6.18.39), pinned to an immutable release tag. This is a source migration, not a scheduler-only backport.
+Migrate the existing Redmi Note 11S (fleur, MT6781) kernel from the current vendor Linux 4.19.325 tree to the Android Common Kernel GKI release `android17-6.18-2026-12_r1`, pinned to the verified immutable release tag. The official release page currently confirms r1; no r2 or 6.18.39 claim is made. This is a source migration, not a scheduler-only backport.
 
 The Android 17 / 6.18 GKI target is intentional. A 6.18 GKI kernel is not an Android 13-supported GKI pairing according to the AOSP compatibility matrix; a device image intended to use this GKI target must be brought onto a compatible Android platform release as part of the eventual ROM integration.
 
@@ -19,7 +19,7 @@ The Android 17 / 6.18 GKI target is intentional. A 6.18 GKI kernel is not an And
 ## Stage plan
 
 1. Baseline inventory and preservation.
-2. Import and pin the Android Common Kernel tag `android17-6.18-2026-12_r2` and its matching toolchain manifest.
+2. Import and pin the Android Common Kernel tag `android17-6.18-2026-12_r1` and its matching toolchain manifest.
 3. Establish ARM64 GKI build configuration and a clean baseline build.
 4. Port fleur device tree, bindings, boot integration, and storage/early-boot dependencies.
 5. Port MT6781 platform foundations: clocks, resets, pinctrl, interconnect, IOMMU, DMA, regulators, PMIC, and power domains.
@@ -53,4 +53,80 @@ Verified from the current `MEYS-6.18` branch:
 
 ## Completion gates
 
-Stage 1 is complete only when the full source inventory and preservation plan are recorded. Stage 2 begins by importing the pinned `android17-6.18-2026-12_r2` ACK source; no 4.19 driver is considered ported merely because its configuration symbol exists in the new tree.
+Stage 1 is complete only when the full source inventory and preservation plan are recorded. Stage 2 begins by importing the pinned `android17-6.18-2026-12_r1` ACK source; no 4.19 driver is considered ported merely because its configuration symbol exists in the new tree.
+
+
+## Stage 1 — detailed source audit (2026-12-20)
+
+### Repository and branch
+
+- Repository: `mmm13921/fleur-overclock` (public; linked GitHub permissions report push/admin access).
+- Working branch: `MEYS-6.18`.
+- Comparison against `main`: branch is 75 commits ahead and 0 behind. The compare endpoint returned a capped 300-file listing, so that listing is not treated as a complete file inventory.
+- Branch name is a project label only: the source Makefile still identifies Linux 4.19.325.
+- Source provenance in README/changelog identifies Fleux V15 as the imported base, with MEYS changes integrated afterward.
+
+### Kernel build and configuration
+
+- Root Makefile: Linux 4.19.325; kernel NAME is `MEYS V9.0`.
+- `fleur_defconfig`: 566 lines; 518 enabled CONFIG assignments, 37 disabled CONFIG assignments; 139 enabled symbols containing MTK/MT6781 identifiers.
+- Confirmed: `CONFIG_ARCH_MEDIATEK=y`, `CONFIG_MACH_MT6781=y`, `CONFIG_NR_CPUS=8`, `CONFIG_MODULES=y`, `CONFIG_CPU_FREQ=y`, `CONFIG_THERMAL=y`, `CONFIG_MTK_TINYSYS_SSPM_SUPPORT=y`, `CONFIG_MTK_TINYSYS_SCP_SUPPORT=y`, `CONFIG_LTO_CLANG=y`, and `CONFIG_THINLTO=y`.
+- The config does not show explicit `CONFIG_MODULE_UNLOAD` or `CONFIG_MODVERSIONS` assignments. Their effective values must be checked from the generated .config before planning module ABI and unload behavior.
+- Device build configuration is vendor `fleur_defconfig`, not GKI `gki_defconfig`; it cannot be reused as a GKI configuration unchanged.
+- `kenv.mk` selects MTK build config suffixes and Android kernel build arguments. Android.mk builds the legacy `Image.gz-dtb` and DTB/DTBO using Android build variables.
+- Two checked-in workflow files are `.github/workflows/port-meys-v89-source.yml` (Clang 24 / ThinLTO build and source audits) and `.github/workflows/meys-v9-gcc.yml` (GCC 12 build).
+- Both workflows currently trigger on pushes to `meys-v9` and explicitly checkout `meys-v9`. They are not configured to build the `MEYS-6.18` branch. Do not use either unchanged as the 6.18 branch build workflow.
+- README and CHANGELOG report the latest MEYS V9 source audit passed, but kernel compilation failed in `kernel/power/energy_model.o` due to MTK unified-power constants/include visibility. Boot/runtime validation is explicitly not complete.
+
+### Device tree and platform configuration
+
+- Main SoC DTS: `arch/arm64/boot/dts/mediatek/mt6781.dts` (5,347 lines).
+- Fleur overlay: `arch/arm64/boot/dts/mediatek/fleur.dts` (514 lines).
+- The DTS Makefile builds appended `mediatek/mt6781` DTB and `mediatek/fleur` DTBO as configured in defconfig.
+- The SoC DTS includes MT6781 clock, pinctrl, memory/LARB, GCE, MMC, PMIC, Type-C, regulator and Trusty-related binding/DTSI files. The fleur overlay includes touchscreen and fingerprint DTSI files.
+- CPU topology in the source DTS: CPUs 0–5 are `arm,cortex-a55`, CPUs 6–7 are `arm,cortex-a75`; capacities are 427 and 1024 respectively. Big-cluster OPP ceiling in the DTS is 2.055 GHz.
+- **Critical discrepancy:** the source DTS identifies the big cores as Cortex-A75, while the device identification previously reported for this target is Cortex-A76. This must be verified against the device MIDR/CPU implementer before any new 6.18 CPU nodes are authored. Do not blindly copy the current compatible strings.
+- The SoC DTS includes `<generated/autoconf.h>`; this legacy generated-config dependency must be reviewed and removed/replaced with valid DTS bindings or build-time handling during the port.
+- The SoC config uses `CONFIG_MTK_PLATFORM="mt6785"` alongside `CONFIG_MACH_MT6781=y`. ECCCI Makefile contains an explicit MT6781-to-mt6785 co-platform mapping; GPU Makefile selects the Mali Valhall r32p1 path directly for MT6781. These platform aliases need a deliberate mapping to the 6.18 driver model, not global text replacement.
+- Potential power-tree selection issue: the inspected base/power Makefile selects its `spm/` directory for `CONFIG_MACH_MT6785` (and several other SoCs), but not explicitly for `CONFIG_MACH_MT6781`. Because the device config sets MT6781 while the platform string is mt6785, confirm the actual SPM object path and runtime dependency before porting.
+
+### Hardware subsystem inventory confirmed from config/build rules
+
+The source has explicit configuration/build integration for:
+- CPU topology, OPP, CPUFreq, idle states, energy model and MTK PPM/thermal/power throttling.
+- PMIC: MT6358, MT6370, RT5133, PMIC wrapper, Type-C controller.
+- SSPM and SCP firmware interfaces; DRAM controller/logging, EMI-related components and frequency hopping.
+- Connectivity combo: Bluetooth, Wi-Fi, GPS, FM and MediaTek connectivity framework.
+- Modem: CCCI/ECCCI, MD1 support and C2K-related config.
+- GPU: MediaTek Mali Valhall r32p1, GPU DVFS/GED paths.
+- Display: DRM/MediaTek display, panel-specific options, AAL, round corners, backlight and command queue.
+- Camera/media: image sensor, camera calibration, ISP, VDEC/JPEG and MDP/SMI/command queue.
+- Audio: MT6781/MT6366 ASoC, audio DSP and Bluetooth voice path.
+- Input/sensors: FocalTech touchscreen, fingerprint drivers, accelerometer, ALS/PS, gyro, magnetometer, barometer and sensor hub.
+- Storage/transport: UFS MediaTek, MMC/SD, USB/OTG and inline encryption.
+- Android filesystem and security integration: F2FS, EROFS, FUSE, ZRAM, KernelSU/SUSFS and Android eBPF-related source integration.
+
+This list records source/config presence, not successful compilation or working device support on Linux 6.18.
+
+### Submodules, external dependencies and modules
+
+- `.gitmodules` declares `Baseband-guard` from `vc-teahouse/Baseband-guard` and `KernelSU` from `daliboss/FleuxSU.git`.
+- The exact gitlink commit IDs and whether these submodules are initialized/available in the checked branch were not established by the file-level audit.
+- `.gitignore` excludes `*.ko`, `Module.symvers`, `modules.builtin`, and generated build output. No reliable vendor module inventory or binary module ABI baseline can be derived from the tracked source listing alone.
+- Required vendor modules, firmware blobs, module load order, partition placement, and symbols used by the running Android vendor image remain unverified. These require the device's actual boot/vendor_boot/vendor_dlkm/system_dlkm images and/or runtime module lists.
+- The current repo's AnyKernel/packaging path was not confirmed during this audit. No flashable 6.18 package can be planned safely until the device's boot image layout is recorded.
+
+### Stage 1 findings and blockers
+
+1. **Confirmed source baseline:** vendor Linux 4.19.325, Fleux V15-derived, MT6781/fleur configuration.
+2. **Build pipeline mismatch:** checked workflows still checkout `meys-v9`; a dedicated 6.18 workflow must be created or the current ones must be safely refactored after Stage 1.
+3. **CPU identity conflict:** A75 in DTS versus A76 device identification; MIDR evidence is required.
+4. **Legacy platform aliasing:** MT6781 plus `MTK_PLATFORM=mt6785` affects ECCCI, connectivity, include paths and power drivers.
+5. **Potential SPM selection gap:** verify the actual MT6781 SPM implementation and object selection.
+6. **No vendor-module ABI inventory:** .ko files are ignored and device partition/module contents have not been supplied.
+7. **No verified boot layout:** boot/vendor_boot/dtbo/vendor_dlkm/system_dlkm structure and current image header/version remain unknown.
+8. **Known baseline build failure:** MTK unified-power/energy-model compile failure is documented and must be preserved as a baseline issue, not mistaken for a 6.18 regression.
+
+### Stage 1 completion status
+
+**Partially complete.** Repository, build configuration, core DTS files, major MTK Makefiles, workflow routing, and documented baseline build status have been inspected. Full recursive source-tree inventory, submodule gitlink verification, exact module/firmware inventory, device boot partition layout, and CPU MIDR confirmation remain open. No kernel source files or device behavior were changed in Stage 1; only this audit document is updated.
