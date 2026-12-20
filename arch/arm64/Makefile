@@ -85,6 +85,10 @@ else
 KBUILD_CFLAGS += $(call cc-option,-mtune=generic)
 KBUILD_CFLAGS += $(call cc-option,-fno-tree-vectorize)
 KBUILD_CFLAGS += $(call cc-option,-fno-tree-slp-vectorize)
+# Explicit GCC instruction scheduling; the remaining DCE/IPA/RTL passes are
+# supplied by the compiler's normal -O3 optimization pipeline.
+KBUILD_CFLAGS += $(call cc-option,-fschedule-insns)
+KBUILD_CFLAGS += $(call cc-option,-fschedule-insns2)
 ifeq ($(MEYS_ENABLE_GLOBAL_ISEL),1)
 $(warning MEYS_ENABLE_GLOBAL_ISEL is LLVM-only and is ignored for GCC)
 endif
