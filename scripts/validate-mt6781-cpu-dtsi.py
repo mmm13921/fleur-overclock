@@ -10,6 +10,7 @@ path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
 )
 source = path.read_text(encoding="utf-8")
 errors = []
+\nif not re.search(r"(?m)^\\s*#address-cells\\s*=\\s*<\\s*1\\s*>;", source):\n    errors.append("cpus: expected #address-cells = <1> for the provisional single-cell MPIDR format")\nif not re.search(r"(?m)^\\s*#size-cells\\s*=\\s*<\\s*0\\s*>;", source):\n    errors.append("cpus: expected #size-cells = <0>")
 
 def block_after(text, marker):
     pos = text.find(marker)
@@ -92,4 +93,4 @@ if errors:
 
 print("MT6781 CPU DTS static validation: PASS")
 print("8 nodes, 6x Cortex-A55, 2x Cortex-A76, unique reg/unit-address, PSCI, 6+2 cpu-map.")
-print("MPIDR values remain provisional and are NOT validated by this script.")
+print("MPIDR values remain provisional and are NOT validated by this script.")\nprint("The validator checks DTS internal consistency only; it cannot certify hardware affinity values.")
