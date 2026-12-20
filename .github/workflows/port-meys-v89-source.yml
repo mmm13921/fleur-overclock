@@ -103,15 +103,21 @@ jobs:
           set -Eeuo pipefail
           T="tools/meys-v8.9"
           R="$RUNNER_TEMP/meys-reports"
-          python3 -m py_compile "$T"/*.py "$T"/eevdf/*.py
-          python3 "$T/apply_sugov_ext.py" "$GITHUB_WORKSPACE" "$R/sugov-ext-patch.txt"
-          python3 "$T/apply_gpu_governors.py" "$GITHUB_WORKSPACE" "$R/gpu-governors.txt"
-          python3 "$T/apply_cpuidle_tuning.py" "$GITHUB_WORKSPACE" "$R/cpuidle-tuning.txt"
-          python3 "$T/eevdf/0001-eevdf-core-618.py" "$GITHUB_WORKSPACE" "$R/eevdf-layer1.txt"
-          python3 "$T/apply_eevdf_legacy_cleanup.py" "$GITHUB_WORKSPACE" "$R/eevdf-legacy-cleanup.txt"
-          python3 "$T/apply_fleux_v13_capacity_margin.py" "$GITHUB_WORKSPACE" "$R/capacity-margin.txt"
-          python3 "$T/apply_cpu_core_optimization.py" "$GITHUB_WORKSPACE" "$R/cpu-core.txt"
-          python3 "$T/apply_memory_optimization.py" "$GITHUB_WORKSPACE" "$R/memory-audit.txt"
+          find "$T" -type d -name __pycache__ -prune -exec rm -rf {} +
+          if [[ -f "$T/source-patches.applied" ]]; then
+            echo "MEYS V8.9 source patch set is already committed; refusing duplicate non-idempotent patch application."
+          else
+            python3 -m py_compile "$T"/*.py "$T"/eevdf/*.py
+            python3 "$T/apply_sugov_ext.py" "$GITHUB_WORKSPACE" "$R/sugov-ext-patch.txt"
+            python3 "$T/apply_gpu_governors.py" "$GITHUB_WORKSPACE" "$R/gpu-governors.txt"
+            python3 "$T/apply_cpuidle_tuning.py" "$GITHUB_WORKSPACE" "$R/cpuidle-tuning.txt"
+            python3 "$T/eevdf/0001-eevdf-core-618.py" "$GITHUB_WORKSPACE" "$R/eevdf-layer1.txt"
+            python3 "$T/apply_eevdf_legacy_cleanup.py" "$GITHUB_WORKSPACE" "$R/eevdf-legacy-cleanup.txt"
+            python3 "$T/apply_fleux_v13_capacity_margin.py" "$GITHUB_WORKSPACE" "$R/capacity-margin.txt"
+            python3 "$T/apply_cpu_core_optimization.py" "$GITHUB_WORKSPACE" "$R/cpu-core.txt"
+            python3 "$T/apply_memory_optimization.py" "$GITHUB_WORKSPACE" "$R/memory-audit.txt"
+            printf '%s\\n' 'MEYS V8.9 source patch set applied and committed by CI.' > "$T/source-patches.applied"
+          fi
 
       - name: Apply MEYS V8.9 compiler profile directly to ARM64 source
         shell: bash
@@ -157,6 +163,12 @@ jobs:
           ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+          grep -q 'MEYS_GPU_GOVERNOR_LAYER' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'cpuidle_apply_runtime_policy' drivers/cpuidle/cpuidle.c
+          grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
+          grep -q 'b __memcpy' arch/arm64/lib/memmove.S
+          grep -q 'sched_base_slice' kernel/sysctl.c
+          grep -q 'sched_capacity_margin' kernel/sched/fair.c
           git diff --check
 
       - name: Commit applied source changes before build

@@ -1,0 +1,7 @@
+schema=1
+project=MEYS V9.0
+upstream=Fleux V15
+profile=MEYS V8.9 clean-EAS source patch set
+patchers=apply_sugov_ext.py,apply_gpu_governors.py,apply_cpuidle_tuning.py,0001-eevdf-core-618.py,apply_eevdf_legacy_cleanup.py,apply_fleux_v13_capacity_margin.py,apply_cpu_core_optimization.py,apply_memory_optimization.py
+applied_by=GitHub Actions run 50566901854
+source_commit=db39d94a8dc8adb63b0b444109d2529bcd544632
