@@ -45,9 +45,9 @@ jobs:
           grep -q '^CONFIG_CC_IS_GCC=y$' "$OUT/.config"
           ! grep -q '^CONFIG_LTO_CLANG=y$' "$OUT/.config"
           ! grep -q '^CONFIG_THINLTO=y$' "$OUT/.config"
-          grep -q 'MEYS_OPT_LEVEL' arch/arm64/Makefile
-          grep -q -- '-fschedule-insns' arch/arm64/Makefile
-          grep -q -- '-fschedule-insns2' arch/arm64/Makefile
+          grep -q 'MEYS_OPT_LEVEL' Makefile
+          grep -q -- '-fschedule-insns' Makefile
+          grep -q -- '-fschedule-insns2' Makefile
           git diff --check
           echo "GCC configuration and compiler profile: PASS"
 
