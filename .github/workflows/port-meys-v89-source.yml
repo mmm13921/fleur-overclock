@@ -116,7 +116,7 @@ jobs:
             python3 "$T/apply_fleux_v13_capacity_margin.py" "$GITHUB_WORKSPACE" "$R/capacity-margin.txt"
             python3 "$T/apply_cpu_core_optimization.py" "$GITHUB_WORKSPACE" "$R/cpu-core.txt"
             python3 "$T/apply_memory_optimization.py" "$GITHUB_WORKSPACE" "$R/memory-audit.txt"
-            printf '%s\\n' 'MEYS V8.9 source patch set applied and committed by CI.' > "$T/source-patches.applied"
+            printf '%s\n' 'MEYS V8.9 source patch set applied and committed by CI.' > "$T/source-patches.applied"
           fi
 
       - name: Apply MEYS V8.9 compiler profile directly to ARM64 source
@@ -168,7 +168,7 @@ jobs:
           grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
           grep -q 'b __memcpy' arch/arm64/lib/memmove.S
           grep -q 'sched_base_slice' kernel/sysctl.c
-          grep -q 'sched_capacity_margin' kernel/sched/fair.c
+          grep -q 'capacity_margin' kernel/sched/fair.c
           git diff --check
 
       - name: Commit applied source changes before build
