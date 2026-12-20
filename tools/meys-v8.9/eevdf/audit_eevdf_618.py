@@ -29,7 +29,7 @@ checks = [
     ("base.virtual_deadline", "se->deadline" in src["fair"]),
     ("core.min_vruntime_min_slice_tree", "min_vruntime_propagate" in src["fair"] and "min_slice" in src["entity"]),
     ("core.protected_slice", "vprot" in src["entity"] and "protect_slice(" in src["fair"]),
-    ("core.preempt_short", "SCHED_FEAT(PREEMPT_SHORT, true)" in src["features"] and "__pick_eevdf(cfs_rq, !do_preempt_short)" in src["fair"]),
+    ("core.preempt_short", "SCHED_FEAT(PREEMPT_SHORT, true)" in src["features"] and "do_preempt_short(cfs_rq, pse, se)" in src["fair"] and "did_preempt_short(cfs_rq, curr)" in src["fair"]),
     ("core.relative_deadline", "SCHED_FEAT(PLACE_REL_DEADLINE, true)" in src["features"] and "se->rel_deadline = 1" in src["fair"]),
     ("core.base_slice_sysctl", "sched_base_slice" in src["sysctl"] and "sysctl_sched_base_slice" in src["fair"]),
     ("core.base_slice_unsigned_range", "min_sched_base_slice_ns = 0" in src["sysctl"] and "max_sched_base_slice_ns = 4000000000U" in src["sysctl"] and "&min_sched_base_slice_ns" in src["sysctl"] and "&max_sched_base_slice_ns" in src["sysctl"]),

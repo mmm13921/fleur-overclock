@@ -432,6 +432,124 @@ if fair.count(switch_anchor) != 1:
     raise SystemExit("Missing unique switched_from_fair reset anchor")
 fair = fair.replace(switch_anchor, switch_new, 1)
 
+# Complete the short-slice preemption hooks on Fleux V15's 4.19 EEVDF base.
+if fair.count("static void update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)") != 1:
+    raise SystemExit("Missing unique update_deadline declaration")
+fair = fair.replace("static void update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)",
+                    "static bool update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)", 1)
+fair = fair.replace(
+    "if ((s64)(se->vruntime - se->deadline) < 0)\n\t\treturn;",
+    "if ((s64)(se->vruntime - se->deadline) < 0)\n\t\treturn false;", 1)
+deadline_tail = (
+    "\tif (cfs_rq->nr_running > 1) {\n"
+    "\t\tresched_curr(rq_of(cfs_rq));\n"
+    "\t\tclear_buddies(cfs_rq, se);\n"
+    "\t}\n"
+    "}"
+)
+deadline_tail_new = (
+    "\tif (cfs_rq->nr_running > 1)\n"
+    "\t\treturn true;\n"
+    "\treturn false;\n"
+    "}"
+)
+if fair.count(deadline_tail) != 1:
+    raise SystemExit("Missing unique update_deadline reschedule tail")
+fair = fair.replace(deadline_tail, deadline_tail_new, 1)
+
+short_helpers = """static inline bool did_preempt_short(struct cfs_rq *cfs_rq,
+\t\t\t\t     struct sched_entity *curr)
+{
+\tif (!sched_feat(PREEMPT_SHORT))
+\t\treturn false;
+
+\tif (curr->vlag == curr->deadline)
+\t\treturn false;
+
+\treturn !entity_eligible(cfs_rq, curr);
+}
+
+static inline bool do_preempt_short(struct cfs_rq *cfs_rq,
+\t\t\t\t    struct sched_entity *pse,
+\t\t\t\t    struct sched_entity *se)
+{
+\tif (!sched_feat(PREEMPT_SHORT))
+\t\treturn false;
+
+\tif (pse->slice >= se->slice)
+\t\treturn false;
+
+\tif (!entity_eligible(cfs_rq, pse))
+\t\treturn false;
+
+\tif (entity_before(pse, se))
+\t\treturn true;
+
+\tif (!entity_eligible(cfs_rq, se))
+\t\treturn true;
+
+\treturn false;
+}
+
+"""
+update_anchor = "static void update_curr(struct cfs_rq *cfs_rq)\n{\n"
+if fair.count(update_anchor) != 1:
+    raise SystemExit("Missing unique update_curr declaration")
+fair = fair.replace(update_anchor, short_helpers + update_anchor, 1)
+
+decl_old = (
+    "\tstruct sched_entity *curr = cfs_rq->curr;\n"
+    "\tu64 now = rq_clock_task(rq_of(cfs_rq));\n"
+    "\tu64 delta_exec;"
+)
+decl_new = (
+    "\tstruct sched_entity *curr = cfs_rq->curr;\n"
+    "\tstruct rq *rq = rq_of(cfs_rq);\n"
+    "\tu64 now = rq_clock_task(rq);\n"
+    "\tu64 delta_exec;\n"
+    "\tbool resched;"
+)
+if fair.count(decl_old) != 1:
+    raise SystemExit("Missing unique update_curr declarations")
+fair = fair.replace(decl_old, decl_new, 1)
+fair = fair.replace("\tupdate_deadline(cfs_rq, curr);", "\tresched = update_deadline(cfs_rq, curr);", 1)
+account_anchor = "\taccount_cfs_rq_runtime(cfs_rq, delta_exec);\n}"
+account_new = (
+    "\taccount_cfs_rq_runtime(cfs_rq, delta_exec);\n"
+    "\n"
+    "\tif (rq->nr_running == 1)\n"
+    "\t\treturn;\n"
+    "\n"
+    "\tif (resched || did_preempt_short(cfs_rq, curr)) {\n"
+    "\t\tresched_curr(rq);\n"
+    "\t\tclear_buddies(cfs_rq, curr);\n"
+    "\t}\n"
+    "}"
+)
+if fair.count(account_anchor) != 1:
+    raise SystemExit("Missing unique update_curr accounting tail")
+fair = fair.replace(account_anchor, account_new, 1)
+
+wakeup_anchor = (
+    "\tcfs_rq = cfs_rq_of(se);\n"
+    "\tupdate_curr(cfs_rq);\n\n"
+    "\t/*\n"
+    "\t * XXX pick_eevdf(cfs_rq) != se ?\n"
+    "\t */"
+)
+wakeup_new = (
+    "\tcfs_rq = cfs_rq_of(se);\n"
+    "\tupdate_curr(cfs_rq);\n\n"
+    "\tif (do_preempt_short(cfs_rq, pse, se) && se->vlag == se->deadline)\n"
+    "\t\tse->vlag = se->deadline + 1;\n\n"
+    "\t/*\n"
+    "\t * XXX pick_eevdf(cfs_rq) != se ?\n"
+    "\t */"
+)
+if fair.count(wakeup_anchor) != 1:
+    raise SystemExit("Missing unique check_preempt_wakeup insertion point")
+fair = fair.replace(wakeup_anchor, wakeup_new, 1)
+
 for old, new in (
     ("sched_feat(PLACE_LAG)", "READ_ONCE(sysctl_sched_eevdf_place_lag)"),
     ("sched_feat(PLACE_DEADLINE_INITIAL)", "READ_ONCE(sysctl_sched_eevdf_place_deadline_initial)"),
@@ -466,7 +584,7 @@ sysctl = read("kernel/sysctl.c")
 checks = {
     "min_vruntime_augmented_tree": "min_vruntime_propagate" in fair and "min_slice" in entity,
     "protected_slice": "set_protect_slice" in fair and "protect_slice" in fair and "vprot" in entity,
-    "preempt_short": "SCHED_FEAT(PREEMPT_SHORT, true)" in features and "__pick_eevdf(cfs_rq, !do_preempt_short)" in fair,
+    "preempt_short": "SCHED_FEAT(PREEMPT_SHORT, true)" in features and "do_preempt_short(cfs_rq, pse, se)" in fair and "did_preempt_short(cfs_rq, curr)" in fair,
     "relative_deadline_feature": "PLACE_REL_DEADLINE" in features,
     "relative_deadline_store": "se->rel_deadline = 1" in fair,
     "relative_deadline_restore": "se->deadline += se->vruntime" in fair and "se->rel_deadline = 0" in fair,
