@@ -271,3 +271,46 @@ The workflow has been committed but its Actions execution has not yet been obser
 ### CI first-run diagnosis
 
 The first Actions attempt (`50577462539`) failed before job steps began because repository policy requires every action to be pinned to a full commit SHA. The workflow was corrected to pin `actions/checkout` to `11bd71901bbe5b1630ceea73d27597364c9af683` (v4.2.2). A successful rerun has not been observed; therefore the DTS static check and `dtc` compile remain pending CI confirmation.
+
+
+## Formal substage review and handoff (2026-12-20)
+
+The user requested approval of the Stage 1 substages so work can proceed to Stage 2. Approval is scoped carefully:
+
+| Stage 1 substage | Decision | Scope |
+|---|---|---|
+| 1. Source inventory and baseline identification | APPROVED | Existing 4.19.325/Fleux-derived tree and relevant architecture/DT files inventoried. |
+| 2. Immutable Android 17 ACK 6.18 baseline selection | APPROVED | Use tag `android17-6.18-2026-12_r3`, commit `e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d`. |
+| 3. ARM64 Kbuild/Kconfig comparison | APPROVED | Legacy vendor build logic identified as non-portable; ACK architecture files are authoritative. |
+| 4. Legacy Image.gz-dtb / DTB build-flow audit | APPROVED | New pipeline must use ACK/Kleaf and the correct separated kernel/DTB/DTBO artifacts. |
+| 5. MT6781 support-gap identification | APPROVED | No MT6781/fleur DTS exists in the pinned ACK r3 MediaTek DTS subtree; new platform DTS work is required. |
+| 6. Provisional 6+2 CPU topology fragment | APPROVED WITH LIMITATION | Static source shape is present: 6x A55, 2x A76, PSCI and cpu-map. This does not certify MPIDR affinity. |
+| 7. CPU MPIDR mapping and live CPU bring-up | DEFERRED | Must be resolved during device-specific platform integration; no guessed affinity accepted. |
+| 8. DRAM and reserved-memory reconstruction | DEFERRED | Requires trustworthy bootloader/live FDT or vendor boot artifacts; not inferred from installed RAM size. |
+| 9. Board DTS, dt-schema and boot-chain validation | DEFERRED | Requires SoC/board bindings and the actual boot partition/DTBO arrangement. |
+| 10. Actions execution of the new static DTS workflow | PENDING | First attempt failed before job steps due to unpinned action policy; checkout is now SHA-pinned, but a successful run is not yet verified. |
+
+### Stage 1 approval decision
+
+**APPROVED FOR HANDOFF TO STAGE 2 — source-baseline preparation only.**
+
+This approval closes the architecture/source audit substage and authorizes importing/preparing the clean ACK base. It does NOT certify a complete MT6781 Device Tree, successful device boot, working vendor hardware, or a flashable kernel. Deferred device-specific items remain mandatory acceptance criteria before any boot image or kernel release.
+
+### Stage 2 definition
+
+Stage 2 is the clean base-tree import and build-system preparation:
+
+1. Import the complete pinned ACK source tree from `android17-6.18-2026-12_r3` (not r1/r2 and not a loose mixture of upstream Linux files).
+2. Preserve the existing Fleux/MEYS 4.19 source as an immutable reference; do not overwrite or delete it.
+3. Establish the matching Kleaf/Bazel build definitions and pinned build environment from the same ACK release manifest.
+4. Record source commit, tag object, toolchain/manifest revisions and checksums.
+5. Produce a clean baseline GKI build without MT6781 vendor patches first; record all outputs and failures.
+6. Only after the clean baseline is reproducible, begin adding the MT6781 platform and driver port in later stages.
+
+Stage 2 acceptance:
+- Complete ACK tree present at a clearly isolated path or clean base branch.
+- Original 4.19 source preserved and independently addressable.
+- Build tools and manifest revisions pinned.
+- Baseline build attempted and results recorded; no claim of success without a completed Actions run and verified artifacts.
+
+The prior draft plan mentioned r2; this handoff supersedes it and pins r3 consistently.
