@@ -71,7 +71,7 @@ lines += ["","## Hardware facts requiring verification",
 "- Live FDT memory bank: base 0x40000000, size 0x200000000 (8 GiB).",
 "- Fixed and dynamic reserved-memory entries exist; consumers and final dynamic addresses remain unresolved.",
 "- SSPM/SCP/ADSP/modem firmware ownership and ABI remain unresolved.","",
-"## DTS inventory",[f"- Reference DTS/DTSI files: {len(dts)}",f"- MEYS MT6781/Fleur DTS/DTSI files: {len(mdts)}"],"",
+"## DTS inventory",f"- Reference DTS/DTSI files: {len(dts)}",f"- MEYS MT6781/Fleur DTS/DTSI files: {len(mdts)}","",
 "## Compatible map"]
 for x in maps:lines.append(f"- {x['compatible']} — {x['status']}; origins={len(x['reference_files'])}; ACK matches: {', '.join(x['ack_matches'][:8]) or 'none'}")
 lines += ["","## Reserved-memory candidates (source properties only)"]
