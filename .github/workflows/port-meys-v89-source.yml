@@ -25,6 +25,7 @@ jobs:
         with:
           ref: meys-v9
           fetch-depth: 0
+          submodules: recursive
 
       - name: Install build dependencies and LLVM 24
         shell: bash
