@@ -361,3 +361,55 @@ The project may prepare the clean ACK base in Stage 2, but the CPU fragment must
 The SHA-pinned checkout and package-install steps completed successfully in run `50577715124`. The Python validator then failed with a SyntaxError caused by a literal escaped newline accidentally inserted into its final print statement. This was a real test failure and is not being hidden or counted as a pass.
 
 The validator output line has been corrected in commit `0dc1764f8f87b8d3a065d8a64f7edb23d10fc0af`. The workflow also now checks the read-only evidence collector with `sh -n`. A new push run was queued: `50577774066`. Its validator and dtc results remain pending until the run completes.
+
+
+---
+
+## Final consolidated Stage 1 approval register (2026-12-20)
+
+This register supersedes earlier interim status statements in this report, including the pending CI notes for runs `50577715124` and `50577774066`. The latest authoritative CPU static-check run is `50577795361`, on commit `48e63f2e2c0503fc7ca938ac87fa940d4dcfb0cb`; its job completed with conclusion `success`.
+
+### Approval tags
+
+| ID | Substage / acceptance item | Final tag | Evidence and boundary |
+|---|---|---|---|
+| S1-01 | Inventory of the Fleux/MEYS 4.19.325 ARM64, boot and DTS source files listed in this report | **[APPROVED]** | Files and legacy integration points were inspected and inventoried. This is an audit, not a port. |
+| S1-02 | Pin Android 17 ACK 6.18 release baseline | **[APPROVED]** | Exact tag `android17-6.18-2026-12_r3`, commit `e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d`. |
+| S1-03 | Compare ARM64 Makefile, Kconfig, boot Makefile and architecture build integration | **[APPROVED]** | Exact ACK r3 files were compared; ACK build logic is authoritative, old vendor logic is reference-only. |
+| S1-04 | Audit legacy `Image.gz-dtb` and appended-DTB/DTBO assumptions | **[APPROVED]** | Legacy vendor target is not accepted as the ACK/Kleaf build contract. |
+| S1-05 | Verify MT6781/fleur DTS absence from pinned ACK r3 MediaTek DTS subtree | **[APPROVED]** | Exact pinned subtree inspection confirms a device-DTS support gap. |
+| S1-06 | Record device CPU type split: six A55 and two A76 | **[APPROVED]** | Accepted as the device hardware topology; this does not verify MPIDR values. |
+| S1-07 | Add provisional CPU DTS fragment with 8 nodes, A55/A76 compatibles, PSCI and 6+2 cpu-map | **[APPROVED WITH LIMITATION]** | Source artifact exists and is not included by a board DTS. Its `reg` values remain hypotheses copied from the old DTS. |
+| S1-08 | Static CPU DTS consistency validator | **[APPROVED]** | Python validator passed in Actions run `50577795361`; checks internal structure, not live hardware affinity. |
+| S1-09 | Evidence collector shell syntax | **[APPROVED]** | `sh -n` passed in Actions run `50577795361`. Runtime collection on the phone has not yet been performed/reviewed. |
+| S1-10 | Provisional DTS syntax compilation with `dtc` | **[APPROVED]** | DTS include compiled successfully in Actions run `50577795361`; this is syntax validation only. |
+| S1-11 | Actual CPU MPIDR affinity and one-cell address validity | **[BLOCKED — DEVICE EVIDENCE REQUIRED]** | Must match live MPIDR affinity; node-name/reg agreement alone is insufficient. |
+| S1-12 | CPU bring-up and PSCI operation on the actual device | **[NOT TESTED]** | Requires a complete integrated device tree and controlled boot test. |
+| S1-13 | Complete DRAM bank map and memory node reconstruction | **[BLOCKED — DEVICE EVIDENCE REQUIRED]** | Existing source memory node is not sufficient proof of the complete live map. |
+| S1-14 | SSPM/SCP/ADSP/modem/secure-world reserved-memory and CMA ranges | **[BLOCKED — DEVICE EVIDENCE REQUIRED]** | Firmware ownership and exact carveouts must be established from live FDT/vendor evidence. |
+| S1-15 | Full MT6781 SoC DTS reconstruction | **[NOT COMPLETED]** | Only the provisional CPU fragment exists; clocks, GIC, timers, pinctrl, interconnect, regulators, PMIC and other hardware blocks remain to be ported and reviewed. |
+| S1-16 | Fleur board DTS and panel/touch/fingerprint/peripheral integration | **[NOT COMPLETED]** | The board overlay has not been ported into ACK r3. |
+| S1-17 | ACK 6.18 dt-schema / `dt_binding_check` / `dtbs_check` validation | **[NOT RUN]** | The standalone `dtc` check is not a substitute for schema validation. Linux documentation requires the schema checks for binding conformance. |
+| S1-18 | Boot/vendor_boot/DTBO partition mapping and boot header verification | **[BLOCKED — DEVICE EVIDENCE REQUIRED]** | Installed device boot layout and bootloader contract have not been captured. |
+| S1-19 | Vendor firmware, modules, KMI and hardware-driver compatibility | **[NOT COMPLETED]** | This requires a separate inventory and subsystem port; Stage 1 has not validated it. |
+| S1-20 | End-to-end boot, runtime peripheral validation and flashable image | **[NOT TESTED]** | No complete device image or successful device boot exists from this Stage 1 work. |
+
+### Final decision
+
+**[APPROVED FOR STAGE 2 — CLEAN ACK BASE PREPARATION ONLY]**
+
+The source inventory, pinned ACK baseline, ARM64/legacy-build audit, MT6781 support-gap finding, provisional CPU fragment's static structure, and the three checks in Actions run `50577795361` are approved within the boundaries above.
+
+**Stage 1 is not approved as a complete MT6781 device port.** The device-specific items tagged BLOCKED, NOT COMPLETED, NOT RUN or NOT TESTED remain open and must not be relabelled approved without their required evidence. In particular, the provisional CPU fragment must not be integrated into a bootable fleur DTS or flashed until MPIDR, memory/reserved-memory and boot-chain facts are verified.
+
+### Latest automated evidence
+
+- Workflow run: https://github.com/mmm13921/fleur-overclock/actions/runs/50577795361
+- Commit tested: `48e63f2e2c0503fc7ca938ac87fa940d4dcfb0cb`
+- Job: `cpu-dts-static-check`
+- Conclusion: `success`
+- Successful steps: checkout, install dtc, CPU topology validator, evidence collector `sh -n`, provisional DTS compilation.
+
+### Required next evidence
+
+Run `scripts/capture-mt6781-stage1-evidence.sh` on the actual phone and review the redacted output. The collector is read-only. Its output is required to close the MPIDR, memory/reserved-memory and partition-inventory gates; schema and boot validation still require the completed ACK-side DTS integration.
