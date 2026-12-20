@@ -71,7 +71,7 @@ jobs:
           mtext = makefile.read_text()
           line = "obj-$(CONFIG_PINCTRL_MT6781) += pinctrl-mt6781.o"
           if line not in mtext:
-              mtext += "\\n" + line + "\\n"
+              mtext += "\n" + line + "\n"
               makefile.write_text(mtext)
           assert "config PINCTRL_MT6781" in kconfig.read_text()
           assert line in makefile.read_text()
