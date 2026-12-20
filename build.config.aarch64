@@ -1,14 +1,10 @@
-ARCH=arm64
+echo 'ERROR: Do not source build.config.aarch64.
+    Instead, set kernel_build.make_goals (e.g. ["modules"])
 
-LLVM_IAS=1
-CROSS_COMPILE=aarch64-linux-gnu-
-CROSS_COMPILE_COMPAT=arm-linux-gnueabi-
-LINUX_GCC_CROSS_COMPILE_PREBUILTS_BIN=prebuilts/gas/linux-x86
-LINUX_GCC_CROSS_COMPILE_COMPAT_PREBUILTS_BIN=prebuilts/gas/linux-x86
-
-FILES="
-arch/arm64/boot/Image
-arch/arm64/boot/Image.gz
-vmlinux
-System.map
-"
+    After you clean up the aforementioned build configs:
+    - If you still have build configs, use:
+        . ${ROOT_DIR}/${KERNEL_DIR}/build.config.constants
+      at the top of your build config, and file a bug with your existing build config.
+    - If you do not have any build configs, delete kernel_build.build_config entirely.
+' >&2
+exit 1

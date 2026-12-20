@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0
+/* SPDX-License-Identifier: GPL-2.0 */
 /*
  * mtu3_hw_regs.h - MediaTek USB3 DRD register and field definitions
  *
@@ -26,9 +26,6 @@
 #define U3D_LV1IER		(SSUSB_DEV_BASE + 0x0004)
 #define U3D_LV1IESR		(SSUSB_DEV_BASE + 0x0008)
 #define U3D_LV1IECR		(SSUSB_DEV_BASE + 0x000C)
-
-#define U3D_MAC_U1_EN_CTRL	(SSUSB_DEV_BASE + 0x0030)
-#define U3D_MAC_U2_EN_CTRL	(SSUSB_DEV_BASE + 0x0034)
 
 #define U3D_EPISR		(SSUSB_DEV_BASE + 0x0080)
 #define U3D_EPIER		(SSUSB_DEV_BASE + 0x0084)
@@ -105,10 +102,6 @@
 
 /* U3D_LV1IECR */
 #define LV1IECR_MSK		GENMASK(31, 0)
-
-/* U3D_MAC_U1_EN_CTRL */
-/* U3D_MAC_U2_EN_CTRL */
-#define ACCEPT_BMU_RX_EMPTY_HCK	BIT(20)
 
 /* U3D_EPISR */
 #define EPRISR(x)		(BIT(16) << (x))
@@ -269,10 +262,8 @@
 #define U3D_DEVICE_CONF			(SSUSB_EPCTL_CSR_BASE + 0x0000)
 #define U3D_EP_RST			(SSUSB_EPCTL_CSR_BASE + 0x0004)
 
-#define U3D_USB2_EPCTL_LPM		(SSUSB_EPCTL_CSR_BASE + 0x0028)
 #define U3D_DEV_LINK_INTR_ENABLE	(SSUSB_EPCTL_CSR_BASE + 0x0050)
 #define U3D_DEV_LINK_INTR		(SSUSB_EPCTL_CSR_BASE + 0x0054)
-#define U3D_USB2_EPCTL_LPM_FC_CHK	(SSUSB_EPCTL_CSR_BASE + 0x0060)
 
 /*---------------- SSUSB_EPCTL_CSR FIELD DEFINITION ----------------*/
 
@@ -289,15 +280,6 @@
 #define EP1_OUT_RST		BIT(1)
 #define EP_RST(is_in, epnum)	(((is_in) ? BIT(16) : BIT(0)) << (epnum))
 #define EP0_RST			BIT(0)
-
-/* U3D_USB2_EPCTL_LPM */
-#define L1_EXIT_EP0_CHK BIT(0)
-#define L1_EXIT_EP_CHK(is_in, epnum) \
-	(((is_in) ? BIT(0) : BIT(16)) << (epnum))
-
-/* U3D_USB2_EPCTL_LPM_FC_CHK */
-#define L1_EXIT_EP_FC_CHK(is_in, epnum) \
-	(((is_in) ? BIT(0) : BIT(16)) << (epnum))
 
 /* U3D_DEV_LINK_INTR_ENABLE */
 /* U3D_DEV_LINK_INTR */
@@ -407,7 +389,6 @@
 #define U3D_USB2_TEST_MODE		(SSUSB_USB2_CSR_BASE + 0x0014)
 #define U3D_COMMON_USB_INTR_ENABLE	(SSUSB_USB2_CSR_BASE + 0x0018)
 #define U3D_COMMON_USB_INTR		(SSUSB_USB2_CSR_BASE + 0x001C)
-#define U3D_USB_BUS_PERFORMANCE		(SSUSB_USB2_CSR_BASE + 0x0020)
 #define U3D_LINK_RESET_INFO		(SSUSB_USB2_CSR_BASE + 0x0024)
 #define U3D_USB20_FRAME_NUM		(SSUSB_USB2_CSR_BASE + 0x003C)
 #define U3D_USB20_LPM_PARAMETER		(SSUSB_USB2_CSR_BASE + 0x0044)
@@ -453,9 +434,6 @@
 #define RESET_INTR		BIT(2)
 #define RESUME_INTR		BIT(1)
 #define SUSPEND_INTR		BIT(0)
-
-/* U3D_USB_UBS_PERFORMANCE */
-#define NOISE_STILL_TRANSFER	BIT(21)
 
 /* U3D_LINK_RESET_INFO */
 #define WTCHRP_MSK		GENMASK(19, 16)

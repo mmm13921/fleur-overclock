@@ -1,12 +1,36 @@
-/* SPDX-License-Identifier: GPL-2.0 */
+/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
 #ifndef _LINUX_SECRETMEM_H
 #define _LINUX_SECRETMEM_H
 
-#include <linux/types.h>
+#ifdef CONFIG_SECRETMEM
 
-struct vm_area_struct;
+extern const struct address_space_operations secretmem_aops;
+
+static inline bool secretmem_mapping(struct address_space *mapping)
+{
+	return mapping->a_ops == &secretmem_aops;
+}
 
 bool vma_is_secretmem(struct vm_area_struct *vma);
 bool secretmem_active(void);
+
+#else
+
+static inline bool vma_is_secretmem(struct vm_area_struct *vma)
+{
+	return false;
+}
+
+static inline bool secretmem_mapping(struct address_space *mapping)
+{
+	return false;
+}
+
+static inline bool secretmem_active(void)
+{
+	return false;
+}
+
+#endif /* CONFIG_SECRETMEM */
 
 #endif /* _LINUX_SECRETMEM_H */

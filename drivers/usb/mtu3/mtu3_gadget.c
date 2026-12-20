@@ -6,6 +6,8 @@
  *
  * Author: Chunfeng Yun <chunfeng.yun@mediatek.com>
  */
+
+#include <linux/string_choices.h>
 #include "mtu3.h"
 #include "mtu3_trace.h"
 
@@ -31,8 +33,6 @@ __acquires(mep->mtu->lock)
 		mep->name, req, req->status, req->actual, req->length);
 
 	spin_unlock(&mtu->lock);
-	if (mep->ep.address == 0)
-		usb_gadget_control_complete(&mtu->g, req);
 	usb_gadget_giveback_request(&mep->ep, req);
 	spin_lock(&mtu->lock);
 }
@@ -54,17 +54,6 @@ static void nuke(struct mtu3_ep *mep, const int status)
 		mreq = list_first_entry(&mep->req_list,
 					struct mtu3_request, list);
 		mtu3_req_complete(mep, &mreq->request, status);
-	}
-}
-
-void mtu3_nuke_all_ep(struct mtu3 *mtu)
-{
-	int i;
-
-	nuke(mtu->ep0, -ESHUTDOWN);
-	for (i = 1; i < mtu->num_eps; i++) {
-		nuke(mtu->in_eps + i, -ESHUTDOWN);
-		nuke(mtu->out_eps + i, -ESHUTDOWN);
 	}
 }
 
@@ -116,29 +105,15 @@ static int mtu3_ep_enable(struct mtu3_ep *mep)
 		break; /*others are ignored */
 	}
 
+	dev_dbg(mtu->dev, "%s maxp:%d, interval:%d, burst:%d, mult:%d\n",
+		__func__, mep->maxp, interval, burst, mult);
+
 	mep->ep.maxpacket = mep->maxp;
 	mep->ep.desc = desc;
 	mep->ep.comp_desc = comp_desc;
 
 	/* slot mainly affects bulk/isoc transfer, so ignore int */
 	mep->slot = usb_endpoint_xfer_int(desc) ? 0 : mtu->slot;
-
-	/* reserve ep slot for super speed */
-	if (mep->slot && mtu->g.speed >= MTU3_SPEED_SUPER) {
-		switch (mtu->ep_slot_mode) {
-		case MTU3_EP_SLOT_MAX:
-			mep->slot = MTU3_U3_IP_SLOT_MAX;
-			break;
-		case MTU3_EP_SLOT_MIN:
-			mep->slot = 0;
-			break;
-		default:
-			break;
-		}
-	}
-
-	dev_info(mtu->dev, "%s %s maxp:%d interval:%d burst:%d slot:%d\n",
-		__func__, mep->name, mep->maxp,	interval, burst, mep->slot);
 
 	ret = mtu3_config_ep(mtu, mep, interval, burst, mult);
 	if (ret < 0)
@@ -276,21 +251,9 @@ struct usb_request *mtu3_alloc_request(struct usb_ep *ep, gfp_t gfp_flags)
 void mtu3_free_request(struct usb_ep *ep, struct usb_request *req)
 {
 	struct mtu3_request *mreq = to_mtu3_request(req);
-	struct mtu3_request *r;
-	struct mtu3_ep *mep = to_mtu3_ep(ep);
-	struct mtu3 *mtu = mep->mtu;
-	unsigned long flags;
 
 	trace_mtu3_free_request(mreq);
-	spin_lock_irqsave(&mtu->lock, flags);
-	list_for_each_entry(r, &mep->req_list, list) {
-		if (r == mreq) {
-			list_del(&mreq->list);
-			break;
-		}
-	}
 	kfree(mreq);
-	spin_unlock_irqrestore(&mtu->lock, flags);
 }
 
 static int mtu3_gadget_queue(struct usb_ep *ep,
@@ -342,6 +305,7 @@ static int mtu3_gadget_queue(struct usb_ep *ep,
 
 	if (mtu3_prepare_transfer(mep)) {
 		ret = -EAGAIN;
+		usb_gadget_unmap_request(&mtu->g, req, mep->is_in);
 		goto error;
 	}
 
@@ -522,45 +486,15 @@ static int mtu3_gadget_set_self_powered(struct usb_gadget *gadget,
 	return 0;
 }
 
-static void mtu3_gadget_set_ready(struct usb_gadget *gadget)
-{
-	struct mtu3 *mtu = gadget_to_mtu3(gadget);
-	struct device_node *np = mtu->dev->of_node;
-	struct property *prop = NULL;
-	int ret = 0;
-
-	dev_info(mtu->dev, "update gadget-ready property\n");
-
-	prop = of_find_property(np, "gadget-ready", NULL);
-	if (!prop) {
-		dev_info(mtu->dev, "no gadget-ready node\n");
-
-		prop = kzalloc(sizeof(*prop), GFP_KERNEL);
-		if (!prop) {
-			pr_err("kzalloc failed\n");
-			return;
-		}
-
-		prop->name = "gadget-ready";
-		ret = of_add_property(np, prop);
-		if (ret) {
-			pr_err("add prop failed\n");
-			return;
-		}
-	}
-
-	mtu->is_gadget_ready = 1;
-}
-
 static int mtu3_gadget_pullup(struct usb_gadget *gadget, int is_on)
 {
 	struct mtu3 *mtu = gadget_to_mtu3(gadget);
 	unsigned long flags;
 
 	dev_dbg(mtu->dev, "%s (%s) for %sactive device\n", __func__,
-		is_on ? "on" : "off", mtu->is_active ? "" : "in");
+		str_on_off(is_on), mtu->is_active ? "" : "in");
 
-	disable_irq(mtu->irq);
+	pm_runtime_get_sync(mtu->dev);
 
 	/* we'd rather not pullup unless the device is active. */
 	spin_lock_irqsave(&mtu->lock, flags);
@@ -571,19 +505,11 @@ static int mtu3_gadget_pullup(struct usb_gadget *gadget, int is_on)
 		mtu->softconnect = is_on;
 	} else if (is_on != mtu->softconnect) {
 		mtu->softconnect = is_on;
-
-		if (!is_on)
-			mtu3_nuke_all_ep(mtu);
-
 		mtu3_dev_on_off(mtu, is_on);
 	}
 
 	spin_unlock_irqrestore(&mtu->lock, flags);
-
-	enable_irq(mtu->irq);
-
-	if (!mtu->is_gadget_ready && is_on)
-		mtu3_gadget_set_ready(gadget);
+	pm_runtime_put(mtu->dev);
 
 	return 0;
 }
@@ -601,6 +527,7 @@ static int mtu3_gadget_start(struct usb_gadget *gadget,
 	}
 
 	dev_dbg(mtu->dev, "bind driver %s\n", driver->function);
+	pm_runtime_get_sync(mtu->dev);
 
 	spin_lock_irqsave(&mtu->lock, flags);
 
@@ -611,6 +538,7 @@ static int mtu3_gadget_start(struct usb_gadget *gadget,
 		mtu3_start(mtu);
 
 	spin_unlock_irqrestore(&mtu->lock, flags);
+	pm_runtime_put(mtu->dev);
 
 	return 0;
 }
@@ -618,6 +546,7 @@ static int mtu3_gadget_start(struct usb_gadget *gadget,
 static void stop_activity(struct mtu3 *mtu)
 {
 	struct usb_gadget_driver *driver = mtu->gadget_driver;
+	int i;
 
 	/* don't disconnect if it's not connected */
 	if (mtu->g.speed == USB_SPEED_UNKNOWN)
@@ -635,7 +564,11 @@ static void stop_activity(struct mtu3 *mtu)
 	 * killing any outstanding requests will quiesce the driver;
 	 * then report disconnect
 	 */
-	mtu3_nuke_all_ep(mtu);
+	nuke(mtu->ep0, -ESHUTDOWN);
+	for (i = 1; i < mtu->num_eps; i++) {
+		nuke(mtu->in_eps + i, -ESHUTDOWN);
+		nuke(mtu->out_eps + i, -ESHUTDOWN);
+	}
 
 	if (driver) {
 		spin_unlock(&mtu->lock);
@@ -661,10 +594,6 @@ static int mtu3_gadget_stop(struct usb_gadget *g)
 
 	spin_unlock_irqrestore(&mtu->lock, flags);
 
-	/*
-	 * avoid kernel panic because mtu3_gadget_stop() assigned NULL
-	 * to mtu->gadget_driver.
-	 */
 	synchronize_irq(mtu->irq);
 	return 0;
 }
@@ -712,6 +641,7 @@ static void mtu3_state_reset(struct mtu3 *mtu)
 	mtu->may_wakeup = 0;
 	mtu->u1_enable = 0;
 	mtu->u2_enable = 0;
+	mtu->delayed_status = false;
 	mtu->test_mode = false;
 }
 
@@ -782,7 +712,9 @@ int mtu3_gadget_setup(struct mtu3 *mtu)
 	mtu->g.speed = USB_SPEED_UNKNOWN;
 	mtu->g.sg_supported = 0;
 	mtu->g.name = MTU3_DRIVER_NAME;
+	mtu->g.irq = mtu->irq;
 	mtu->is_active = 0;
+	mtu->delayed_status = false;
 
 	mtu3_gadget_init_eps(mtu);
 

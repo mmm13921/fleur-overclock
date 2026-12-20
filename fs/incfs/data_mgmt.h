@@ -14,7 +14,6 @@
 #include <linux/completion.h>
 #include <linux/wait.h>
 #include <linux/zstd.h>
-#include <crypto/hash.h>
 #include <linux/rwsem.h>
 
 #include <uapi/linux/incrementalfs.h>
@@ -278,18 +277,6 @@ struct data_file_segment {
 	struct list_head reads_list_head;
 };
 
-/*
- * Extra info associated with a file. Just a few bytes set by a user.
- */
-struct file_attr {
-	loff_t fa_value_offset;
-
-	size_t fa_value_size;
-
-	u32 fa_crc;
-};
-
-
 struct data_file {
 	struct backing_file_context *df_backing_file_context;
 
@@ -431,6 +418,9 @@ ssize_t incfs_read_data_file_block(struct mem_range dst, struct file *f,
 			int index, struct mem_range tmp,
 			struct incfs_read_data_file_timeouts *timeouts,
 			unsigned int *delayed_min_us);
+
+ssize_t incfs_read_merkle_tree_blocks(struct mem_range dst,
+				      struct data_file *df, size_t offset);
 
 int incfs_get_filled_blocks(struct data_file *df,
 			    struct incfs_file_data *fd,

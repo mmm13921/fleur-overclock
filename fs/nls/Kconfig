@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
 #
 # Native language support configuration
 #
@@ -615,5 +616,8 @@ config NLS_UTF8
 	  correctly on the screen, you need to include the appropriate
 	  input/output character sets. Say Y here for the UTF-8 encoding of
 	  the Unicode/ISO9646 universal character set.
+
+config NLS_UCS2_UTILS
+	tristate
 
 endif # NLS
