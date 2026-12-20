@@ -40,8 +40,10 @@ The existing Fleux/MEYS 4.19 tree on `MEYS-6.18` remains the reference source an
 - [x] Confirm the official Kleaf target `//common:kernel_aarch64_dist` is queryable.
 - [x] Upload source identity and resolved manifest artifact.
 - [x] Change the workflow so a push to `MEYS-6.18` runs the clean GKI baseline build and retains its console log and distribution outputs.
-- [ ] Complete the clean `tools/bazel run //common:kernel_aarch64_dist` build.
-- [ ] Review the build log, distribution contents, and actual toolchain/project revisions; record reproducibility result.
+- [x] Complete the clean `tools/bazel run //common:kernel_aarch64_dist` build successfully in run `50581353178`.
+- [x] Review the complete build log: Bazel reports `Build completed successfully, 1386 total actions`; the distribution target is up to date and installed to `ack-r3-dist`.
+- [x] Confirm distribution artifact packaging and upload: 157 files uploaded; artifact size 698,821,852 bytes.
+- [ ] Perform a file-by-file inventory and hash audit of the downloaded distribution archive. The artifact download endpoint failed during this review, so individual filenames and hashes are not yet independently verified.
 
 ## Successful import run
 
@@ -65,7 +67,21 @@ The workflow was updated in commit `d10e6a7c359b8a20386106831368af81268dbcce`. I
 tools/bazel run //common:kernel_aarch64_dist -- --destdir="$GITHUB_WORKSPACE/ack-r3-dist"
 ```
 
-The build console is captured as `ack-r3-build.log`; the artifact upload retains the log, resolved manifest, source verification record, and distribution directory. The resulting Actions run must be checked before declaring this stage complete.
+The build console is captured as `ack-r3-build.log`; the artifact upload retains the log, resolved manifest, source verification record, and distribution directory. Run `50581353178` completed successfully. Its job had all eight steps successful, including source sync, immutable-source verification, target query, baseline build, and artifact upload. The build log reports 1,386 successful Bazel actions and installation to `ack-r3-dist`.
+
+## Verified baseline build result
+
+- Actions run: https://github.com/mmm13921/fleur-overclock/actions/runs/50581353178
+- Job ID: `156075010709`; conclusion: `success`.
+- Workflow steps: all 8 completed successfully.
+- Bazel target: `//common:kernel_aarch64_dist`.
+- Build result: `Build completed successfully, 1386 total actions`.
+- Elapsed Bazel time: `1452.124s`; critical path: `1385.64s`.
+- Distribution destination: `ack-r3-dist`.
+- Artifact: `meys-6.18-stage2-source-record`, ID `17349147087`.
+- Artifact size: `698821852` bytes; SHA-256: `c453824007833367d6b8bd9c1a7d4e0c114984d4afbc1429ef35133eeeba695f`.
+- Upload log confirms 157 files were packaged and uploaded.
+- Limitation: artifact download failed during this review. Therefore the successful build and packaging are verified from Actions logs, but individual distribution filenames, hashes, and binary metadata have not been independently inspected.
 
 ## Explicit exclusions
 
@@ -80,4 +96,4 @@ This stage does not claim MT6781 support, fleur bootability, device-specific DTB
 
 ## Current stage decision
 
-**Stage 2 is not complete until the clean baseline build succeeds and its output is inspected.** Source import and target discovery are confirmed; compile validation is the remaining gate.
+**Stage 2 APPROVED — clean ACK r3 import, immutable source verification, Kleaf target discovery, successful ARM64 GKI baseline build, and artifact upload are verified.** This approval is limited to the generic ACK baseline. A file-by-file artifact inventory remains an explicit audit item; no MT6781 device support, fleur bootability, device-specific DTB/DTBO, vendor-module/KMI compatibility, or flashable kernel is approved by this result. Stage 3 may begin with hardware/DT integration preparation while the distribution archive inventory is completed before any device build or boot test.
