@@ -41,7 +41,6 @@ replace_once(
     "\n"
     "\tstruct list_head\t\tgroup_node;\n"
     "\tunsigned int\t\t\ton_rq;\n"
-    "\tunsigned char\t\t\tsched_delayed;\n"
     "\tunsigned char\t\t\trel_deadline;\n"
     "\tunsigned char\t\t\tcustom_slice;\n"
     "\n"
@@ -399,6 +398,40 @@ sysctl = sysctl.replace(capacity_entry, capacity_entry + eevdf_entries, 1)
 write("kernel/sysctl.c", sysctl)
 
 fair = read("kernel/sched/fair.c")
+place_anchor = "\tse->vruntime = vruntime - lag;\n"
+place_restore = (
+    "\tif (sched_feat(PLACE_REL_DEADLINE) && se->rel_deadline) {\n"
+    "\t\tse->deadline += se->vruntime;\n"
+    "\t\tse->rel_deadline = 0;\n"
+    "\t\treturn;\n"
+    "\t}\n\n"
+)
+if fair.count(place_anchor) != 1:
+    raise SystemExit("Missing unique place_entity virtual-runtime anchor")
+fair = fair.replace(place_anchor, place_anchor + place_restore, 1)
+
+dequeue_anchor = "dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)\n{\n"
+if fair.count(dequeue_anchor) != 1:
+    raise SystemExit("Missing unique dequeue_entity declaration")
+fair = fair.replace(dequeue_anchor, dequeue_anchor + "\tbool sleep = flags & DEQUEUE_SLEEP;\n", 1)
+
+dequeue_lag_anchor = "\tupdate_entity_lag(cfs_rq, se);\n"
+dequeue_relative = (
+    "\tif (sched_feat(PLACE_REL_DEADLINE) && !sleep) {\n"
+    "\t\tse->deadline -= se->vruntime;\n"
+    "\t\tse->rel_deadline = 1;\n"
+    "\t}\n"
+)
+if fair.count(dequeue_lag_anchor) != 1:
+    raise SystemExit("Missing unique update_entity_lag dequeue anchor")
+fair = fair.replace(dequeue_lag_anchor, dequeue_lag_anchor + dequeue_relative, 1)
+
+switch_anchor = "static void switched_from_fair(struct rq *rq, struct task_struct *p)\n{\n\tdetach_task_cfs_rq(p);\n}"
+switch_new = "static void switched_from_fair(struct rq *rq, struct task_struct *p)\n{\n\tdetach_task_cfs_rq(p);\n\tp->se.rel_deadline = 0;\n}"
+if fair.count(switch_anchor) != 1:
+    raise SystemExit("Missing unique switched_from_fair reset anchor")
+fair = fair.replace(switch_anchor, switch_new, 1)
+
 for old, new in (
     ("sched_feat(PLACE_LAG)", "READ_ONCE(sysctl_sched_eevdf_place_lag)"),
     ("sched_feat(PLACE_DEADLINE_INITIAL)", "READ_ONCE(sysctl_sched_eevdf_place_deadline_initial)"),
@@ -420,7 +453,6 @@ replace_once(
     "\tp->se.vprot\t\t\t= 0;\n"
     "\tp->se.rel_deadline\t\t= 0;\n"
     "\tp->se.custom_slice\t\t= 0;\n"
-    "\tp->se.sched_delayed\t\t= 0;\n"
     "\tp->se.slice\t\t\t= max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));",
     "EEVDF task initialization",
 )
@@ -437,7 +469,7 @@ checks = {
     "preempt_short": "SCHED_FEAT(PREEMPT_SHORT, true)" in features and "__pick_eevdf(cfs_rq, !do_preempt_short)" in fair,
     "relative_deadline_feature": "PLACE_REL_DEADLINE" in features,
     "relative_deadline_store": "se->rel_deadline = 1" in fair,
-    "relative_deadline_restore": "if (se->rel_deadline)" in fair,
+    "relative_deadline_restore": "se->deadline += se->vruntime" in fair and "se->rel_deadline = 0" in fair,
     "base_slice_sysctl": "sched_base_slice" in sysctl and "sysctl_sched_base_slice" in fair,
     "base_slice_unsigned_range": "min_sched_base_slice_ns = 0" in sysctl and "max_sched_base_slice_ns = 4000000000U" in sysctl and "&min_sched_base_slice_ns" in sysctl and "&max_sched_base_slice_ns" in sysctl,
     "base_slice_live_reads": fair.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 3 and core.count("max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice))") >= 2,
