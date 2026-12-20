@@ -1,0 +1,70 @@
+name: MEYS V9.0 - GCC compatibility build
+
+on:
+  push:
+    branches: [meys-v9]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meys-v9-gcc-build
+  cancel-in-progress: true
+
+jobs:
+  gcc-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout MEYS V9.0 source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: meys-v9
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Install GCC cross toolchains and build dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential flex gcc-12-aarch64-linux-gnu gcc-12-arm-linux-gnueabi binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi libelf-dev libssl-dev libncurses-dev python3 zip unzip dwarves
+          aarch64-linux-gnu-gcc-12 --version
+
+      - name: Configure GCC profile
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          OUT="$RUNNER_TEMP/gcc-out"
+          export KCONFIG_CONFIG="$OUT/.config"
+          mkdir -p "$OUT"
+          make O="$OUT" ARCH=arm64 fleur_defconfig CC=aarch64-linux-gnu-gcc-12 LD=aarch64-linux-gnu-ld CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          scripts/config --file "$OUT/.config" --disable LTO_CLANG --disable THINLTO
+          make O="$OUT" ARCH=arm64 olddefconfig CC=aarch64-linux-gnu-gcc-12 LD=aarch64-linux-gnu-ld CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          grep -q '^CONFIG_CC_IS_GCC=y$' "$OUT/.config"
+          ! grep -q '^CONFIG_LTO_CLANG=y$' "$OUT/.config"
+          ! grep -q '^CONFIG_THINLTO=y$' "$OUT/.config"
+          grep -q 'MEYS_OPT_LEVEL' arch/arm64/Makefile
+          grep -q -- '-fschedule-insns' arch/arm64/Makefile
+          grep -q -- '-fschedule-insns2' arch/arm64/Makefile
+          git diff --check
+          echo "GCC configuration and compiler profile: PASS"
+
+      - name: Build Image.gz-dtb with GCC 12
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          OUT="$RUNNER_TEMP/gcc-out"
+          make O="$OUT" ARCH=arm64 -j2 Image.gz-dtb CC=aarch64-linux-gnu-gcc-12 LD=aarch64-linux-gnu-ld CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions-GCC
+          test -s "$OUT/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Upload GCC build output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-gcc12-compatibility
+          path: |
+            ${{ runner.temp }}/gcc-out/.config
+            ${{ runner.temp }}/gcc-out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
