@@ -62,6 +62,9 @@ properties:
               - mediatek,mt6779-evb
           - const: mediatek,mt6779
       - items:
+          - const: xiaomi,fleur
+          - const: mediatek,mt6781
+      - items:
           - enum:
               - mediatek,mt6795-evb
               - sony,xperia-m5
