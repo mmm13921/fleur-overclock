@@ -36,6 +36,16 @@ ccflags-y += -Wno-unused-function
 
 obj-y += mtk_gpufreq_plat.o
 
+# Keep the MT6781 GPU PLL/DDS translation unit on Fleux's baseline codegen.
+CFLAGS_REMOVE_mtk_gpufreq_plat.o += -O3 -mtune=generic -fno-vectorize -fno-slp-vectorize
+CFLAGS_REMOVE_mtk_gpufreq_plat.o += -fglobal-isel -Wno-error=global-isel -fbasic-block-address-map
+CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mllvm -enable-misched -mllvm -misched-regpressure=true -mllvm -misched-cluster=true
+CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mllvm -regalloc=greedy -mllvm -split-spill-mode=speed
+CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mllvm -aarch64-enable-ccmp=true -mllvm -aarch64-enable-early-ifcvt=true
+CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mllvm -aarch64-enable-condopt=true -mllvm -aarch64-enable-cond-br-tune=true
+CFLAGS_REMOVE_mtk_gpufreq_plat.o += -mllvm -aarch64-enable-gisel-ldst-postlegal=true
+CFLAGS_REMOVE_mtk_gpufreq_plat.o += -flto=thin -fvisibility=default -fsplit-lto-unit
+
 ifeq ($(findstring aging,$(PROJECT_DTB_NAMES)),aging)
 	subdir-ccflags-y += -DAGING_LOAD
 endif

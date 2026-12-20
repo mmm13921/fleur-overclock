@@ -350,10 +350,10 @@ unsigned int g_ptpod_opp_idx_table_segment[] = {
  * GPU OPP table definition
  **************************************************/
 struct opp_table_info g_opp_table_segment_1[] = {
-	GPUOP(1000000, 90000, 100000, POSDIV_POWER_2, 625), /* 0 sign off */
-	GPUOP(940000, 89375, 99375,  POSDIV_POWER_4, 625), /* 1 */
-	GPUOP(930000, 88750, 98750,  POSDIV_POWER_4, 625), /* 2 */
-	GPUOP(920000, 88125, 98125,  POSDIV_POWER_4, 625), /* 3 */
+	GPUOP(1003000, 93125, 103125, POSDIV_POWER_2, 625), /* 0 MEYS top */
+	GPUOP(1002000, 93125, 103125, POSDIV_POWER_2, 625), /* 1 */
+	GPUOP(1001000, 93125, 103125, POSDIV_POWER_2, 625), /* 2 */
+	GPUOP(1000000, 93125, 103125, POSDIV_POWER_2, 625), /* 3 */
 	GPUOP(910000, 87500, 97500,  POSDIV_POWER_4, 625), /* 4 */
 	GPUOP(900000, 86875, 96875,  POSDIV_POWER_4, 625), /* 5 */
 	GPUOP(890000, 86250, 96250,  POSDIV_POWER_4, 625), /* 6 */

@@ -169,7 +169,7 @@
 			opp-microvolt = <1093750>;
 		};
 		opp15 {
-			opp-hz = /bits/ 64 <2050000000>;
+			opp-hz = /bits/ 64 <2055000000>;
 			opp-microvolt = <1118750>;
 		};
 	};
@@ -261,7 +261,7 @@
 			compatible = "arm,cortex-a75";
 			reg = <0x0600>;
 			enable-method = "psci";
-			clock-frequency = <2050000000>;
+			clock-frequency = <2055000000>;
 			operating-points-v2 = <&cluster1_opp>;
 			dynamic-power-coefficient = <275>;
 			capacity-dmips-mhz = <1024>;
@@ -274,7 +274,7 @@
 			compatible = "arm,cortex-a75";
 			reg = <0x0700>;
 			enable-method = "psci";
-			clock-frequency = <2050000000>;
+			clock-frequency = <2055000000>;
 			operating-points-v2 = <&cluster1_opp>;
 			dynamic-power-coefficient = <275>;
 			capacity-dmips-mhz = <1024>;
@@ -1580,7 +1580,7 @@
 		      <0 0x0011bc00 0 0x1400>;
 		state = <1>;
 		imax_state = <2>;
-		change_flag = <0>;
+		change_flag = <1>;
 		little-rise-time = <1000>;
 		little-down-time = <750>;
 		big-rise-time = <1000>;
@@ -1602,7 +1602,7 @@
 			   774 28 4 1
 			   500 16 4 1 >;
 
-		B-table = <2050 99 1 1
+		B-table = <2055 99 1 1
 			   1986 95 1 1
 			   1923 90 1 1
 			   1860 86 1 1

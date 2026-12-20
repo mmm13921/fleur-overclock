@@ -730,6 +730,31 @@ KBUILD_CFLAGS += $(call cc-option, -mno-global-merge,)
 KBUILD_CFLAGS += $(call cc-option, -fcatch-undefined-behavior)
 endif
 
+# MEYS V9.0 Clang/LLVM code-generation profile.
+# Keep the AArch64 ISA baseline; tune code generation without enabling SIMD auto-vectorization.
+ifdef CONFIG_CC_IS_CLANG
+KBUILD_CFLAGS += $(call cc-option,-O3,)
+KBUILD_CFLAGS += $(call cc-option,-mtune=generic,)
+KBUILD_CFLAGS += $(call cc-option,-fno-vectorize,)
+KBUILD_CFLAGS += $(call cc-option,-fno-slp-vectorize,)
+KBUILD_CFLAGS += $(call cc-option,-fglobal-isel,)
+KBUILD_CFLAGS += $(call cc-option,-Wno-error=global-isel,)
+KBUILD_CFLAGS += $(call cc-option,-fbasic-block-address-map,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -enable-misched,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -misched-regpressure=true,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -misched-cluster=true,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -regalloc=greedy,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -split-spill-mode=speed,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-ccmp=true,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-early-ifcvt=true,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-condopt=true,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-cond-br-tune=true,)
+KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-gisel-ldst-postlegal=true,)
+ifeq ($(CONFIG_LTO_CLANG),y)
+LDFLAGS_vmlinux += $(call ld-option,--lto-basic-block-address-map,)
+endif
+endif
+
 # These warnings generated too much noise in a regular build.
 # Use make W=1 to enable them (see scripts/Makefile.extrawarn)
 KBUILD_CFLAGS += $(call cc-disable-warning, unused-but-set-variable)
