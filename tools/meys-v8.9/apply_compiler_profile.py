@@ -31,14 +31,14 @@ KBUILD_CFLAGS += -mllvm -aarch64-enable-gisel-ldst-postlegal=true
 LDFLAGS_vmlinux += --lto-basic-block-address-map
 """
 if marker not in source:
-    anchor = "KBUILD_CFLAGS\\t+= -fno-asynchronous-unwind-tables\\n"
+    anchor = "KBUILD_CFLAGS\t+= -fno-asynchronous-unwind-tables\n"
     if source.count(anchor) != 1:
         raise SystemExit("could not find unique ARM64 Kbuild compiler-flags insertion point")
-    source = source.replace(anchor, anchor + "\\n" + block, 1)
+    source = source.replace(anchor, anchor + "\n" + block, 1)
     arch_make.write_text(source)
 else:
     start = source.index(marker)
-    end = source.find("\\n\\n", start)
+    end = source.find("\n\n", start)
     if end < 0:
         end = len(source)
     current = source[start:end]
@@ -82,20 +82,20 @@ for flag in (
 
 audit.parent.mkdir(parents=True, exist_ok=True)
 audit.write_text(
-    "result=PASS\\n"
-    "compiler_profile=MEYS_V8.9_AARCH64\\n"
-    "optimization=-O3\\n"
-    "cpu_tune=generic_for_mixed_A55_A76\\n"
-    "global_isel=enabled_with_llvm_fallback\\n"
-    "instruction_scheduling=enabled\\n"
-    "register_allocation=greedy_with_speed_spill_splitting\\n"
-    "branch_optimization=ccmp_early_ifcvt_condopt_cond_br_tune\\n"
-    "globalisel_postlegalizer_load_store=enabled\\n"
-    "propeller_metadata=basic_block_address_map_only_no_profile_guided_relayout\\n"
-    "thinlto=CONFIG_LTO_CLANG_and_CONFIG_THINLTO\\n"
-    "vectorization=disabled\\n"
-    "isa=common_ARM64_baseline_unchanged\\n"
-    "gpu_pll=mtk_gpufreq_plat.o_excluded_from_all_MEYS_compiler_flags_and_ThinLTO\\n"
-    "runtime_performance=requires_device_benchmark\\n"
+    "result=PASS\n"
+    "compiler_profile=MEYS_V8.9_AARCH64\n"
+    "optimization=-O3\n"
+    "cpu_tune=generic_for_mixed_A55_A76\n"
+    "global_isel=enabled_with_llvm_fallback\n"
+    "instruction_scheduling=enabled\n"
+    "register_allocation=greedy_with_speed_spill_splitting\n"
+    "branch_optimization=ccmp_early_ifcvt_condopt_cond_br_tune\n"
+    "globalisel_postlegalizer_load_store=enabled\n"
+    "propeller_metadata=basic_block_address_map_only_no_profile_guided_relayout\n"
+    "thinlto=CONFIG_LTO_CLANG_and_CONFIG_THINLTO\n"
+    "vectorization=disabled\n"
+    "isa=common_ARM64_baseline_unchanged\n"
+    "gpu_pll=mtk_gpufreq_plat.o_excluded_from_all_MEYS_compiler_flags_and_ThinLTO\n"
+    "runtime_performance=requires_device_benchmark\n"
 )
 print(audit.read_text(), end="")

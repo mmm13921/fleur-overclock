@@ -165,6 +165,7 @@ jobs:
           set -Eeuo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          find "$GITHUB_WORKSPACE/tools/meys-v8.9" -type d -name __pycache__ -prune -exec rm -rf {} +
           git add -A
           if git diff --cached --quiet; then
             echo "No source changes to commit."
