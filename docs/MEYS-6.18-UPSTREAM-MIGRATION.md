@@ -2,7 +2,7 @@
 
 ## Target
 
-Migrate the existing Redmi Note 11S (fleur, MT6781) kernel from the current vendor Linux 4.19.325 tree to the Android Common Kernel GKI branch `android17-6.18`. This is a source migration, not a scheduler-only backport.
+Migrate the existing Redmi Note 11S (fleur, MT6781) kernel from the current vendor Linux 4.19.325 tree to the Android Common Kernel GKI release `android17-6.18-2026-12_r2` (kernel 6.18.39), pinned to an immutable release tag. This is a source migration, not a scheduler-only backport.
 
 The Android 17 / 6.18 GKI target is intentional. A 6.18 GKI kernel is not an Android 13-supported GKI pairing according to the AOSP compatibility matrix; a device image intended to use this GKI target must be brought onto a compatible Android platform release as part of the eventual ROM integration.
 
@@ -19,7 +19,7 @@ The Android 17 / 6.18 GKI target is intentional. A 6.18 GKI kernel is not an And
 ## Stage plan
 
 1. Baseline inventory and preservation.
-2. Import and pin the Android Common Kernel `android17-6.18` source and toolchain manifest.
+2. Import and pin the Android Common Kernel tag `android17-6.18-2026-12_r2` and its matching toolchain manifest.
 3. Establish ARM64 GKI build configuration and a clean baseline build.
 4. Port fleur device tree, bindings, boot integration, and storage/early-boot dependencies.
 5. Port MT6781 platform foundations: clocks, resets, pinctrl, interconnect, IOMMU, DMA, regulators, PMIC, and power domains.
@@ -53,4 +53,4 @@ Verified from the current `MEYS-6.18` branch:
 
 ## Completion gates
 
-Stage 1 is complete only when the full source inventory and preservation plan are recorded. Stage 2 begins by importing the pinned `android17-6.18` ACK source; no 4.19 driver is considered ported merely because its configuration symbol exists in the new tree.
+Stage 1 is complete only when the full source inventory and preservation plan are recorded. Stage 2 begins by importing the pinned `android17-6.18-2026-12_r2` ACK source; no 4.19 driver is considered ported merely because its configuration symbol exists in the new tree.
