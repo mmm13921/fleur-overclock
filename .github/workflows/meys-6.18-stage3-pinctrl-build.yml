@@ -48,8 +48,34 @@ jobs:
           install -D meys/drivers/pinctrl/mediatek/pinctrl-mt6781.c ack/drivers/pinctrl/mediatek/pinctrl-mt6781.c
           install -D meys/drivers/pinctrl/mediatek/pinctrl-mtk-mt6781.h ack/drivers/pinctrl/mediatek/pinctrl-mtk-mt6781.h
           install -D meys/include/dt-bindings/pinctrl/mt6781-pinfunc.h ack/include/dt-bindings/pinctrl/mt6781-pinfunc.h
-          grep -q '^config PINCTRL_MT6781$' ack/drivers/pinctrl/mediatek/Kconfig
-          grep -q 'CONFIG_PINCTRL_MT6781.*pinctrl-mt6781.o' ack/drivers/pinctrl/mediatek/Makefile
+          python3 - <<'PY'
+          from pathlib import Path
+          kconfig = Path("ack/drivers/pinctrl/mediatek/Kconfig")
+          text = kconfig.read_text()
+          stanza = """config PINCTRL_MT6781
+          \ttristate "MediaTek MT6781 pin control"
+          \tdepends on OF
+          \tdepends on ARM64 || COMPILE_TEST
+          \tdefault ARM64 && ARCH_MEDIATEK
+          \tselect PINCTRL_MTK_PARIS
+
+          """
+          if "config PINCTRL_MT6781" not in text:
+              anchor = "config PINCTRL_MT6779"
+              if anchor in text:
+                  text = text.replace(anchor, stanza + anchor, 1)
+              else:
+                  text = text.replace("endmenu", stanza + "endmenu", 1)
+              kconfig.write_text(text)
+          makefile = Path("ack/drivers/pinctrl/mediatek/Makefile")
+          mtext = makefile.read_text()
+          line = "obj-$(CONFIG_PINCTRL_MT6781) += pinctrl-mt6781.o"
+          if line not in mtext:
+              mtext += "\\n" + line + "\\n"
+              makefile.write_text(mtext)
+          assert "config PINCTRL_MT6781" in kconfig.read_text()
+          assert line in makefile.read_text()
+          PY
 
       - name: Configure ARM64 with MT6781 pinctrl
         working-directory: ack
