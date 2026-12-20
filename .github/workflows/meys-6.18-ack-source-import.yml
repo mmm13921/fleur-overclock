@@ -1,0 +1,75 @@
+name: MEYS 6.18
+on:
+  push:
+    branches:
+      - MEYS-6.18
+    paths:
+      - '.github/workflows/meys-6.18-ack-source-import.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: meys-6.18-ack-source-import
+  cancel-in-progress: false
+jobs:
+  import-ack-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout MEYS 6.18 branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: MEYS-6.18
+          fetch-depth: 0
+      - name: Install repo and rsync
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y repo rsync
+      - name: Sync pinned Android 17 ACK r3
+        run: |
+          mkdir -p "$RUNNER_TEMP/ack-r3"
+          cd "$RUNNER_TEMP/ack-r3"
+          repo init -u https://android.googlesource.com/kernel/manifest \
+            -b 46a1a5274ff0b40419952c861a8958bba5f28cfc --no-clone-bundle
+          repo sync -c -j4 -g default,ddk --no-clone-bundle
+          test "$(git -C common rev-parse HEAD)" = "e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d"
+      - name: Replace legacy kernel root with ACK common source
+        run: |
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.github/' \
+            --exclude='docs/' \
+            --exclude='ci/' \
+            --exclude='scripts/' \
+            --exclude='README.md' \
+            "$RUNNER_TEMP/ack-r3/common/" ./
+          cat > docs/MEYS-6.18-ACK-SOURCE-IMPORT.md <<'EOF'
+          # MEYS 6.18 — ACK source import
+
+          The tracked kernel source root is imported from Android 17 ACK r3.
+
+          - Manifest commit: 46a1a5274ff0b40419952c861a8958bba5f28cfc
+          - Common kernel commit: e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d
+          - Target: Linux 6.18 / Android 17+
+
+          This import replaces the legacy Linux 4.19 kernel source at the repository root.
+          MT6781 device-specific drivers and device tree are not claimed to be ported by this
+          operation. They must be reconciled and integrated directly into the ACK source tree
+          in subsequent commits. No build-time source patching is permitted.
+          EOF
+          grep -q '^VERSION = 6$' Makefile
+          grep -q '^PATCHLEVEL = 18$' Makefile
+          git status --short | head -200
+      - name: Commit and push imported ACK source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit"
+            exit 0
+          fi
+          git commit -m "Import Android 17 ACK Linux 6.18 source"
+          git push origin HEAD:MEYS-6.18
