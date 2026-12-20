@@ -41,9 +41,9 @@ def main() -> None:
         and not re.search(r"^\s*unsigned int capacity_margin\b", line)
         and not re.match(r"^\s*(/\*|\*|//)", line)
     ]
-    if len(consumers) != 6:
+    if len(consumers) not in (6, 7):
         raise SystemExit(
-            "capacity-margin V13: expected six native EAS/MTK consumer sites, "
+            "capacity-margin V13: expected six stock or seven EEVDF-era native EAS/MTK consumer sites, "
             f"found {len(consumers)}"
         )
     for index in consumers:
@@ -118,7 +118,7 @@ static int sched_capacity_margin_handler(struct ctl_table *table, int write,
                 "compiler header include",
             )
     else:
-        if sysctl.count('.procname\t= "sched_capacity_margin"') != 1:
+        if len(re.findall(r'\.procname\s*=\s*"sched_capacity_margin"', sysctl)) != 1:
             raise SystemExit("capacity-margin V13: duplicate or malformed sysctl entry")
 
     fair_path.write_text(fair)
@@ -137,7 +137,7 @@ static int sched_capacity_margin_handler(struct ctl_table *table, int write,
     ]
     if bare:
         raise SystemExit("capacity-margin V13: a runtime consumer bypasses READ_ONCE: " + "; ".join(bare))
-    if sysctl_after.count('.procname\t= "sched_capacity_margin"') != 1:
+    if len(re.findall(r'\.procname\s*=\s*"sched_capacity_margin"', sysctl_after)) != 1:
         raise SystemExit("capacity-margin V13: live sysctl entry missing or duplicated")
     for token in (
         "sched_capacity_margin_handler", "proc_douintvec_minmax",
@@ -155,7 +155,9 @@ static int sched_capacity_margin_handler(struct ctl_table *table, int write,
         "boot_default=1280",
         "range=0..4096",
         "scale=1024",
-        "read_semantics=READ_ONCE at six native EAS sites and MTK fits_capacity macro",
+        "consumer_count=" + str(len(consumers)),
+        "consumer_sites=" + "; ".join(f"{i + 1}:{fair_lines[i].strip()}" for i in consumers),
+        "read_semantics=READ_ONCE at all native EAS/MTK consumers including fits_capacity",
         "mtk_fits_capacity=shared live capacity_margin; no hardcoded 1280 copy",
         "write_semantics=bounded proc_douintvec_minmax plus WRITE_ONCE",
         "hmp_hybrid_vsmt=not added; stock Fleux V13 EAS topology retained",
