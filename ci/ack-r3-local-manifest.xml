@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Pin the ACK kernel itself to the immutable December 2026 r3 tag. -->
+  <extend-project path="common" revision="android17-6.18-2026-12_r3" />
+</manifest>
