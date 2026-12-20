@@ -19,7 +19,12 @@ A source audit passing does not mean that the kernel has compiled or booted. The
 - Use the Fleux EAS implementation as the scheduler baseline while removing HMP, Hybrid, VSMT, and WALT paths as requested.
 - Keep CPU capacity and scheduler tunables functional rather than exposing placeholder sysfs values.
 - Preserve the existing GPU, display, touch, storage, modem, and power-management integration unless a change is explicitly required and validated.
-- Keep compiler and code-generation optimizations tied to the actual Clang/LLVM toolchain and verify them through builds and runtime tests.
+- Support separate Clang/LLVM and GCC AArch64 build paths; LLVM-only flags are isolated from GCC.
+- Default optimization level is `-O3`; select `MEYS_OPT_LEVEL=2` or `3` at build time.
+- LLVM ThinLTO is the primary tested LTO path. GCC builds use the kernel's non-Clang LTO configuration; Clang ThinLTO and GCC compilation are separate build modes, not simultaneous compilers for one object.
+- LLVM GlobalISel is an opt-in experiment (`MEYS_ENABLE_GLOBAL_ISEL=1`), not enabled by default because this LLVM/AArch64 optimized-build combination reports incomplete support.
+- Instruction scheduling and code-generation tuning use each compiler's native passes. Dead-code elimination is provided by the normal `-O3` optimization pipeline rather than a fabricated standalone flag.
+- Validate both toolchains through dedicated GitHub Actions builds before treating either path as release-ready.
 
 ## Build
 
