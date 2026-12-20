@@ -3,15 +3,6 @@ name: MEYS V9.0 - build committed source
 on:
   push:
     branches: [meys-v9]
-    paths:
-      - ".github/workflows/port-meys-v89-source.yml"
-      - "arch/**"
-      - "drivers/**"
-      - "include/**"
-      - "kernel/**"
-      - "mm/**"
-      - "net/**"
-      - "Makefile"
   workflow_dispatch:
 
 permissions:
