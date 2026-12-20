@@ -2,35 +2,35 @@
 
 Target device: Redmi Note 11S 4G (`fleur`), MediaTek MT6781 / Helio G96.
 
-**Target kernel:** Android 17 Common Kernel (ACK), Linux 6.18.
+**Target kernel:** Android 17 Common Kernel (ACK), Linux 6.18.39.
 
-## Current source state — important
+## Current source state
 
-The current branch HEAD still contains the imported Fleux Linux 4.19.325 source tree. The top-level `Makefile` declares:
-
-```make
-VERSION = 4
-PATCHLEVEL = 19
-SUBLEVEL = 325
-```
-
-The Android 17 ACK r3 baseline has been synchronized and built in a temporary GitHub Actions workspace, but that does **not** mean the ACK source has already replaced this branch's tracked source tree. Do not describe this branch as a Linux 6.18 kernel source until the actual ACK source import is committed and the top-level version is verified.
+The repository root contains the imported Android 17 ACK common kernel source. The import is recorded in `docs/MEYS-6.18-ACK-SOURCE-IMPORT.md`. This is a generic ACK baseline, not a bootable MT6781 device kernel.
 
 ## Progress
 
-- Stage 1: live hardware/FDT evidence captured and documented. This is an audit completion, not a complete hardware port.
-- Stage 2: pinned Android 17 ACK r3 baseline build succeeded in CI. The baseline source is not yet the committed source tree on this branch.
-- Stage 3: hardware, device-tree, and driver reconciliation is in progress. The current Actions run is still executing; its inventory is not yet approved.
-- Driver porting, device-tree reconstruction, platform integration, and target-device validation remain outstanding.
+- Stage 1: live hardware/FDT evidence captured and documented. CPU MIDR evidence identifies six Cortex-A55 and two Cortex-A76 cores. MPIDR affinity and complete memory ownership are not yet verified.
+- Stage 2: pinned Android 17 ACK r3 baseline build succeeded in CI, and ACK source replacement was committed to this branch.
+- Stage 3: reference-source reconciliation and driver-gap inventory completed as an audit. **The actual MT6781/Fleur hardware port is not complete.** The current ACK tree does not yet contain a validated MT6781 SoC/board DTS or the required MT6781 platform drivers.
+
+## Stage 3 implementation blockers
+
+1. Reconstruct the SoC and Fleur board device tree from the live DTB and exact device-tree source, resolving CPU MPIDR, memory map, reserved-memory ownership, clocks, resets, interrupts, regulators, pinctrl and power domains.
+2. Port MT6781 clock/reset, pinctrl, regulator, power-domain, IOMMU/interconnect and other required platform support against ACK 6.18 APIs and current DT bindings.
+3. Reimplement or adapt MT6781 CPU DVFS/OPP and SSPM interfaces with verified firmware ABI; do not transplant legacy 4.19 internals or enable generic cpufreq-dt as a substitute.
+4. Integrate SCP, ADSP, connectivity and modem shared-memory/firmware interfaces with verified carveout ownership.
+5. Integrate Fleur board peripherals and required vendor modules, then validate Kconfig, module dependencies and GKI/KMI constraints.
+6. Build DTBs and the device kernel, run dt-schema/dtbs_check and platform-specific checks, then perform controlled device boot and runtime validation.
 
 ## Implementation policy
 
-- All kernel implementation changes must be committed directly to their real source files: C, headers, Kconfig, Makefiles, DTS/DTSI, and binding files as appropriate.
+- All kernel implementation changes must be committed directly to their real source files: C, headers, Kconfig, Makefiles, DTS/DTSI and binding files as appropriate.
 - Build-time patching of kernel source by scripts is prohibited.
-- Scripts may be used for read-only audits, evidence collection, and tests. They must not rewrite source files during a build.
-- Do not copy legacy MT6781 drivers into ACK 6.18 without API, ABI, firmware, binding, and dependency review.
-- Do not invent memory regions, MPIDR mappings, clock rates, interrupt mappings, or reserved-memory sizes.
-- A successful generic GKI build is not evidence that the MT6781 device port is complete or bootable.
+- Scripts may be used for read-only audits, evidence collection and tests. They must not rewrite source files during a build.
+- Do not copy legacy MT6781 drivers into ACK 6.18 without API, ABI, firmware, binding and dependency review.
+- Do not invent memory regions, MPIDR mappings, clock rates, interrupt mappings or reserved-memory sizes.
+- A successful generic GKI build or static audit is not evidence that the MT6781 device port is complete or bootable.
 
 ## Build and evidence
 
@@ -38,4 +38,4 @@ GitHub Actions is used for reproducible audits and builds. Each implementation b
 
 ## Source provenance and licensing
 
-Preserve upstream copyright notices, license texts, and required attribution from Android Common Kernel, MediaTek, Xiaomi, and device-tree sources. The kernel is distributed under `COPYING` and the licenses in individual source files.
+Preserve upstream copyright notices, license texts and required attribution from Android Common Kernel, MediaTek, Xiaomi and device-tree sources. The kernel is distributed under `COPYING` and the licenses in individual source files.
