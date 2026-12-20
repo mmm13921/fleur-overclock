@@ -130,3 +130,63 @@ This list records source/config presence, not successful compilation or working 
 ### Stage 1 completion status
 
 **Partially complete.** Repository, build configuration, core DTS files, major MTK Makefiles, workflow routing, and documented baseline build status have been inspected. Full recursive source-tree inventory, submodule gitlink verification, exact module/firmware inventory, device boot partition layout, and CPU MIDR confirmation remain open. No kernel source files or device behavior were changed in Stage 1; only this audit document is updated.
+
+
+## Stage 1 — expanded repository-wide audit (2026-12-20)
+
+### Recursive source-tree coverage
+
+The Git tree API's single recursive response is truncated at 67,241 entries, so it cannot be represented as a complete repository-wide file count. To avoid treating that truncated response as complete, the major kernel subtrees were queried independently. These subtree results were not truncated:
+
+| Subtree | Entries | Files | Directories |
+|---|---:|---:|---:|
+| `drivers/` | 49,994 | 44,971 | 5,023 |
+| `arch/` | 16,864 | 15,902 | 962 |
+| `kernel/` | 500 | 480 | 20 |
+| `fs/` | 2,066 | 1,974 | 92 |
+| `include/` | 5,411 | 5,155 | 256 |
+
+This gives complete recursive coverage of the five highest-value kernel source trees for the migration audit. It does not imply that every ancillary root-level directory, generated artifact, firmware binary, or external device partition has been inventoried. The repository is a full vendor kernel tree rather than a small device-only patch set.
+
+### Submodule pinning
+
+The committed tree contains two gitlinks, and both are pinned to explicit commit IDs:
+
+- `Baseband-guard`: `a54e0dc6cf0aff4dd87fec49644a02d2eb612905`, remote `https://github.com/vc-teahouse/Baseband-guard`. The pinned public commit resolves successfully; its commit message states that its CI target was changed to Android 17 / Linux 6.18 LTS.
+- `KernelSU`: `bbbe96bc45a71ae7a651ff32f4295178bc32fba4`, remote `https://gitlab.com/daliboss/FleuxSU.git`. The gitlink and remote are confirmed from the parent repository. The GitLab object itself was not independently fetched during this audit, so its availability and compatibility with the chosen ACK tag remain unverified.
+
+Submodules are therefore pinned in Git; that is not the same as proving their code builds against the selected 6.18 tree.
+
+### Build and packaging integration
+
+- The two checked-in GitHub Actions workflows are MEYS V9.0 legacy workflows. Both listen for pushes to `meys-v9` and explicitly checkout `meys-v9`; neither is a valid 6.18 branch build workflow.
+- The Clang workflow uses LLVM/Clang 24, performs 4.19-specific source assertions, expects the vendor `fleur_defconfig`, and builds legacy `Image.gz-dtb`. It must not be repurposed as a 6.18 build by changing only the branch name.
+- The GCC workflow uses GCC 12, the same vendor defconfig, and the same legacy output target. It is also not a valid ACK/GKI build definition.
+- The root `Android.mk` and `kenv.mk` are MediaTek Android tree integration. They expect Android build variables, vendor build configuration fragments, `Image.gz`, DTB/DTBO installation paths, and legacy kernel-size checking. They are not a standalone GKI build/packaging pipeline.
+- The repository contains the generic ARM64 `arch/arm64/boot/install.sh`, but no verified AnyKernel3 packaging workflow or device-specific boot-image repacking implementation was established in the inspected boot directory.
+- `.gitignore` excludes compiled `.ko`, `Module.symvers`, `modules.builtin`, and generated configuration/build outputs. Consequently, the Git tree cannot provide a reliable list of the modules currently loaded by the phone or their ABI/symbol dependencies.
+
+### Device-specific facts and access boundary
+
+The following cannot be established from the kernel Git repository alone and were not fabricated:
+
+1. Exact partition map and boot-chain image headers for the phone (`boot`, `vendor_boot`, `dtbo`, `vendor_dlkm`, `system_dlkm`, recovery/bootloader constraints).
+2. Actual loaded module list, module load order, module signing/enforcement state, and vendor KMI/symbol requirements from the installed Android image.
+3. Firmware files and runtime interfaces actually present on the device for SSPM/SCP, connectivity, GPU, camera, audio, and modem.
+4. Runtime CPU MIDR register values. The user has confirmed Cortex-A76 for CPUs 6–7; the source DTS's Cortex-A75 compatible is recorded as a legacy error. MIDR is retained as a hardware cross-check, not as a reason to continue modeling A75.
+5. On-device boot logs, ramoops/pstore state, and the precise boot image that is currently installed.
+
+These are not tasks that can safely be completed by editing source files or inferring from the SoC name. They require read-only evidence from the target phone or its exact factory/vendor images.
+
+### Stage 1 final status
+
+**Repository-side audit: complete to the maximum verifiable scope.** The five principal kernel source subtrees were independently enumerated without truncation; branch workflows and Android integration were inspected; both submodule gitlinks were identified and pinned; device-tree, configuration, platform alias, and known baseline build issues are recorded. The one-call whole-repository recursive tree response is explicitly marked truncated and is not misrepresented as a full-file count.
+
+**Device-evidence handoff: pending.** Boot/partition layout, live modules, firmware inventory, and runtime MIDR/log evidence cannot be retrieved from GitHub. No 6.18 kernel source migration has been started, no old vendor driver has been marked ported, and no bootable image or flashable ZIP is claimed.
+
+### Preservation and next-stage entry criteria
+
+- Preserve the current `MEYS-6.18` branch and its 4.19.325 Fleux V15-derived baseline unchanged as the source-of-truth reference.
+- Preserve the existing `fleur_defconfig`, MT6781 DTS/DTBO, MTK vendor drivers, build scripts, and both pinned submodules as migration inputs; do not copy the vendor defconfig wholesale into GKI.
+- Create a dedicated ACK build workflow from the selected official ACK tag and its matching Kleaf/build configuration. Do not trigger the MEYS V9.0 workflows for this branch.
+- Before any boot packaging or hardware-port completion claims, obtain the target device's partition/module/firmware evidence.
