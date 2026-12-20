@@ -8,6 +8,9 @@ on:
       - '.github/workflows/meys-6.18-stage3-full.yml'
       - 'ci/ack-r3-local-manifest.xml'
   workflow_dispatch:
+concurrency:
+  group: meys-6.18-stage3-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
