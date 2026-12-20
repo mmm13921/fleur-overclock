@@ -1,14 +1,6 @@
 name: MEYS 6.18
 # Stage 3.1: inventory the MT6781/fleur hardware sources against pinned ACK r3.
 on:
-  push:
-    branches:
-      - MEYS-6.18
-    paths:
-      - 'scripts/audit-mt6781-stage3.sh'
-      - 'docs/MEYS-6.18-STAGE3-HARDWARE-DT-PORT-PLAN.md'
-      - '.github/workflows/meys-6.18-stage3-hardware-audit.yml'
-      - 'ci/ack-r3-local-manifest.xml'
   workflow_dispatch:
 permissions:
   contents: read
