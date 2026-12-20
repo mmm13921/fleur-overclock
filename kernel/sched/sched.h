@@ -93,6 +93,13 @@ struct cpuidle_state;
 
 extern __read_mostly int scheduler_running;
 
+/* EEVDF controls exported by kernel/sched/fair.c. */
+extern unsigned int sysctl_sched_eevdf_place_lag;
+extern unsigned int sysctl_sched_eevdf_place_deadline_initial;
+extern unsigned int sysctl_sched_eevdf_place_rel_deadline;
+extern unsigned int sysctl_sched_eevdf_run_to_parity;
+extern unsigned int sysctl_sched_eevdf_preempt_short;
+
 extern unsigned long calc_load_update;
 extern atomic_long_t calc_load_tasks;
 
