@@ -1,37 +1,41 @@
-# MEYS V9.0 Kernel
+# MEYS 6.18 — MT6781 Android 17+ Kernel Port
 
-**MEYS V9.0** is an independent, device-focused Android kernel project for:
+Target device: Redmi Note 11S 4G (`fleur`), MediaTek MT6781 / Helio G96.
 
-- Redmi Note 11S 4G — `fleur`
-- POCO M4 Pro 4G — `fleur` family variants where device configuration is compatible
-- SoC: MediaTek MT6781 / Helio G96
-- Kernel base: Linux 4.19.325
+**Target kernel:** Android 17 Common Kernel (ACK), Linux 6.18.
 
-## Project status
+## Current source state — important
 
-The `meys-v9` branch contains the imported kernel source and the MEYS V9.0 integration work. The current integration includes scheduler, EEVDF, CPU capacity-margin, Android eBPF compatibility, and build-configuration work. These changes are still being validated against the target source tree.
+The current branch HEAD still contains the imported Fleux Linux 4.19.325 source tree. The top-level `Makefile` declares:
 
-A source audit passing does not mean that the kernel has compiled or booted. The latest build attempt stopped in the MediaTek unified-power/energy-model headers; the compile issue is being investigated.
+```make
+VERSION = 4
+PATCHLEVEL = 19
+SUBLEVEL = 325
+```
 
-## Design direction
+The Android 17 ACK r3 baseline has been synchronized and built in a temporary GitHub Actions workspace, but that does **not** mean the ACK source has already replaced this branch's tracked source tree. Do not describe this branch as a Linux 6.18 kernel source until the actual ACK source import is committed and the top-level version is verified.
 
-- Keep the kernel device-specific and preserve the MT6781 hardware stack.
-- Use the Fleux EAS implementation as the scheduler baseline while removing HMP, Hybrid, VSMT, and WALT paths as requested.
-- Keep CPU capacity and scheduler tunables functional rather than exposing placeholder sysfs values.
-- Preserve the existing GPU, display, touch, storage, modem, and power-management integration unless a change is explicitly required and validated.
-- Support separate Clang/LLVM and GCC AArch64 build paths; LLVM-only flags are isolated from GCC.
-- Default optimization level is `-O3`; select `MEYS_OPT_LEVEL=2` or `3` at build time.
-- LLVM ThinLTO is the primary tested LTO path. GCC builds use the kernel's non-Clang LTO configuration; Clang ThinLTO and GCC compilation are separate build modes, not simultaneous compilers for one object.
-- LLVM GlobalISel is an opt-in experiment (`MEYS_ENABLE_GLOBAL_ISEL=1`), not enabled by default because this LLVM/AArch64 optimized-build combination reports incomplete support.
-- Instruction scheduling and code-generation tuning use each compiler's native passes. Dead-code elimination is provided by the normal `-O3` optimization pipeline rather than a fabricated standalone flag.
-- Validate both toolchains through dedicated GitHub Actions builds before treating either path as release-ready.
+## Progress
 
-## Build
+- Stage 1: live hardware/FDT evidence captured and documented. This is an audit completion, not a complete hardware port.
+- Stage 2: pinned Android 17 ACK r3 baseline build succeeded in CI. The baseline source is not yet the committed source tree on this branch.
+- Stage 3: hardware, device-tree, and driver reconciliation is in progress. The current Actions run is still executing; its inventory is not yet approved.
+- Driver porting, device-tree reconstruction, platform integration, and target-device validation remain outstanding.
 
-The source is built through GitHub Actions using the `fleur_defconfig` configuration. Build results and validation reports are published with the corresponding workflow run.
+## Implementation policy
+
+- All kernel implementation changes must be committed directly to their real source files: C, headers, Kconfig, Makefiles, DTS/DTSI, and binding files as appropriate.
+- Build-time patching of kernel source by scripts is prohibited.
+- Scripts may be used for read-only audits, evidence collection, and tests. They must not rewrite source files during a build.
+- Do not copy legacy MT6781 drivers into ACK 6.18 without API, ABI, firmware, binding, and dependency review.
+- Do not invent memory regions, MPIDR mappings, clock rates, interrupt mappings, or reserved-memory sizes.
+- A successful generic GKI build is not evidence that the MT6781 device port is complete or bootable.
+
+## Build and evidence
+
+GitHub Actions is used for reproducible audits and builds. Each implementation batch must be committed before its corresponding build. Reports and artifacts must identify the exact source commit.
 
 ## Source provenance and licensing
 
-This branch imports the Fleux V15 kernel source as its upstream starting point. MEYS-specific changes are maintained as separate commits in this repository. Original copyright notices, license texts, and required source attribution remain part of the source tree.
-
-The kernel is distributed under the licenses stated in `COPYING` and the individual source files.
+Preserve upstream copyright notices, license texts, and required attribution from Android Common Kernel, MediaTek, Xiaomi, and device-tree sources. The kernel is distributed under `COPYING` and the licenses in individual source files.
