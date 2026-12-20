@@ -325,291 +325,78 @@ replace_once(
     "extern unsigned int sysctl_sched_base_slice;",
     "EEVDF base slice declaration",
 )
-replace_once(
-    "kernel/sysctl.c",
-    "#ifdef CONFIG_SCHED_DEBUG\n"
-    "static int min_sched_granularity_ns = 100000;\t\t/* 100 usecs */",
-    "static unsigned int min_sched_base_slice_ns = 0;\n"
-    "static unsigned int max_sched_base_slice_ns = 4000000000U;\n"
-    "#ifdef CONFIG_SCHED_DEBUG",
-    "EEVDF base slice unsigned range bounds",
-)
-# 6. Use base_slice for EEVDF request sizing; preserve custom_slice semantics
-# in the entity layout for the next ABI integration layer.
-replace_once(
-    "kernel/sched/fair.c",
-    "se->slice = sysctl_sched_min_granularity;\n\n\t/*\n\t * EEVDF: vd_i = ve_i + r_i / w_i",
-    "if (!se->custom_slice)\n\t\tse->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));\n\n\t/*\n\t * EEVDF: vd_i = ve_i + r_i / w_i",
-    "EEVDF deadline request sizing",
-)
-replace_once(
-    "kernel/sched/fair.c",
-    "se->slice = sysctl_sched_min_granularity;\n\tvslice = calc_delta_fair(se->slice, se);",
-    "if (!se->slice)\n\t\tse->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));\n\tvslice = calc_delta_fair(se->slice, se);",
-    "EEVDF placement request sizing",
-)
-
-# 7. Preserve relative virtual deadlines across non-sleep dequeue/migration.
-replace_once(
-    "kernel/sched/fair.c",
-    "\tse->vruntime = vruntime - lag;\n\n\t/*\n\t * When joining the competition;",
-    "\tse->vruntime = vruntime - lag;\n\n"
-    "\tif (se->rel_deadline) {\n"
-    "\t\tse->deadline += se->vruntime;\n"
-    "\t\tse->rel_deadline = 0;\n"
-    "\t\treturn;\n"
-    "\t}\n\n"
-    "\t/*\n\t * When joining the competition;",
-    "relative deadline restoration",
-)
-replace_once(
-    "kernel/sched/fair.c",
-    "\tupdate_entity_lag(cfs_rq, se);\n\tif (se != cfs_rq->curr)",
-    "\tupdate_entity_lag(cfs_rq, se);\n"
-    "\tif (sched_feat(PLACE_REL_DEADLINE) && !(flags & DEQUEUE_SLEEP)) {\n"
-    "\t\tse->deadline -= se->vruntime;\n"
-    "\t\tse->rel_deadline = 1;\n"
-    "\t}\n"
-    "\tif (se != cfs_rq->curr)",
-    "relative deadline dequeue preservation",
-)
-
-# 8. Arm protection when a task becomes current; remove the old vlag/deadline
-# HACK (vlag and vprot share storage only while the entity is in different states).
-replace_once(
-    "kernel/sched/fair.c",
-    "\t\tupdate_load_avg(cfs_rq, se, UPDATE_TG);\n"
-    "\t\t/*\n"
-    "\t\t * HACK, stash a copy of deadline at the point of pick in vlag,\n"
-    "\t\t * which isn't used until dequeue.\n"
-    "\t\t */\n"
-    "\t\tse->vlag = se->deadline;",
-    "\t\tupdate_load_avg(cfs_rq, se, UPDATE_TG);\n"
-    "\t\tset_protect_slice(cfs_rq, se);",
-    "EEVDF current slice protection",
-)
-
-# 9. Slice expiry requests reschedule only after protected service is consumed.
-replace_once(
-    "kernel/sched/fair.c",
-    "\t/*\n\t * The task has consumed its request, reschedule.\n"
-    "\t */\n"
-    "\tif (cfs_rq->nr_running > 1) {\n"
-    "\t\tresched_curr(rq_of(cfs_rq));\n"
-    "\t\tclear_buddies(cfs_rq, se);\n"
-    "\t}",
-    "\t/* update_curr() decides whether protected service has expired. */",
-    "EEVDF deadline reschedule handoff",
-)
-replace_once(
-    "kernel/sched/fair.c",
-    "\tcurr->vruntime += calc_delta_fair(delta_exec, curr);\n"
-    "\tupdate_deadline(cfs_rq, curr);\n"
-    "\tupdate_min_vruntime(cfs_rq);",
-    "\tcurr->vruntime += calc_delta_fair(delta_exec, curr);\n"
-    "\tupdate_deadline(cfs_rq, curr);\n"
-    "\tupdate_min_vruntime(cfs_rq);\n"
-    "\tif (cfs_rq->nr_running > 1 && !protect_slice(curr)) {\n"
-    "\t\tresched_curr(rq_of(cfs_rq));\n"
-    "\t\tclear_buddies(cfs_rq, curr);\n"
-    "\t}",
-    "EEVDF protected slice expiry",
-)
-
-# 10. PREEMPT_SHORT: a newly eligible task with a shorter request may cancel
-# the current task's protected slice. Refresh after the earlier on-disk
-# transformations so this final function replacement cannot discard them.
-fair = read("kernel/sched/fair.c")
-start = fair.index("static void check_preempt_wakeup(struct rq *rq, struct task_struct *p, int wake_flags)")
-end = fair.index("\nstatic struct task_struct *", start)
-old_wakeup = fair[start:end]
-new_wakeup = r'''static void check_preempt_wakeup(struct rq *rq, struct task_struct *p, int wake_flags)
-{
-	struct task_struct *curr = rq->curr;
-	struct sched_entity *se = &curr->se, *pse = &p->se;
-	struct cfs_rq *cfs_rq = task_cfs_rq(curr);
-	bool do_preempt_short = false;
-
-	if (unlikely(se == pse))
-		return;
-	if (unlikely(throttled_hierarchy(cfs_rq_of(pse))))
-		return;
-	if (sched_feat(NEXT_BUDDY) && !(wake_flags & WF_FORK))
-		set_next_buddy(pse);
-	if (test_tsk_need_resched(curr))
-		return;
-	if (unlikely(curr->policy == SCHED_IDLE) &&
-	    likely(p->policy != SCHED_IDLE)) {
-		do_preempt_short = true;
-		goto preempt;
-	}
-	if (unlikely(p->policy != SCHED_NORMAL) ||
-	    !sched_feat(WAKEUP_PREEMPTION))
-		return;
-
-	find_matching_se(&se, &pse);
-	cfs_rq = cfs_rq_of(se);
-	update_curr(cfs_rq);
-	do_preempt_short = sched_feat(PREEMPT_SHORT) && (pse->slice < se->slice);
-	if (__pick_eevdf(cfs_rq, !do_preempt_short) == pse)
-		goto preempt;
-	if (sched_feat(RUN_TO_PARITY) && do_preempt_short)
-		update_protect_slice(cfs_rq, se);
-	return;
-
-preempt:
-	if (do_preempt_short)
-		cancel_protect_slice(se);
-	resched_curr(rq);
-}
-'''
-fair = fair[:start] + new_wakeup + fair[end:]
-write("kernel/sched/fair.c", fair)
-
-# 11. Implement the Linux 6.18 custom fair-slice interface using the existing
-# sched_attr.sched_runtime field for SCHED_NORMAL/BATCH/IDLE (DL keeps its meaning).
-replace_once(
-    "kernel/sched/core.c",
-    "\telse if (fair_policy(policy))\n"
-    "\t\tp->static_prio = NICE_TO_PRIO(attr->sched_nice);",
-    "\telse if (fair_policy(policy)) {\n"
-    "\t\tp->static_prio = NICE_TO_PRIO(attr->sched_nice);\n"
-    "\t\tif (attr->sched_runtime) {\n"
-    "\t\t\tp->se.custom_slice = 1;\n"
-    "\t\t\tp->se.slice = clamp_t(u64, attr->sched_runtime,\n"
-    "\t\t\t\t\t      NSEC_PER_MSEC / 10,\n"
-    "\t\t\t\t\t      NSEC_PER_MSEC * 100);\n"
-    "\t\t} else {\n"
-    "\t\t\tp->se.custom_slice = 0;\n"
-    "\t\t\tp->se.slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));\n"
-    "\t\t}\n"
-    "\t}",
-    "custom fair slice sched_setattr handling",
-)
-replace_once(
-    "kernel/sched/core.c",
-    "\telse\n"
-    "\t\tkattr.sched_nice = task_nice(p);",
-    "\telse {\n"
-    "\t\tkattr.sched_nice = task_nice(p);\n"
-    "\t\tif (p->se.custom_slice)\n"
-    "\t\t\tkattr.sched_runtime = p->se.slice;\n"
-    "\t}",
-    "custom fair slice sched_getattr handling",
-)
-replace_once(
-    "kernel/sched/core.c",
-    "\t\t.sched_nice\t= PRIO_TO_NICE(p->static_prio),\n"
-    "\t};\n\n"
-    "\t/* Fixup the legacy SCHED_RESET_ON_FORK hack. */",
-    "\t\t.sched_nice\t= PRIO_TO_NICE(p->static_prio),\n"
-    "\t};\n\n"
-    "\tif (p->se.custom_slice)\n"
-    "\t\tattr.sched_runtime = p->se.slice;\n\n"
-    "\t/* Fixup the legacy SCHED_RESET_ON_FORK hack. */",
-    "preserve custom slice in legacy scheduler changes",
-)
-
-# The final type-correct minimum and -1 wrapper are installed by the
-# scheduler/VM limits layer after EEVDF table generation.
-
-# 11. Export the EEVDF feature switches as writable /proc/sys/kernel controls.
-replace_once(
-    "kernel/sched/fair.c",
-    "unsigned int sysctl_sched_base_slice\t\t\t= 700000ULL;",
-    "unsigned int sysctl_sched_base_slice\t\t\t= 700000ULL;\n"
-    "unsigned int sysctl_sched_eevdf_place_lag\t\t= 1;\n"
-    "unsigned int sysctl_sched_eevdf_place_deadline_initial\t= 1;\n"
-    "unsigned int sysctl_sched_eevdf_place_rel_deadline\t= 1;\n"
-    "unsigned int sysctl_sched_eevdf_run_to_parity\t\t= 1;\n"
-    "unsigned int sysctl_sched_eevdf_preempt_short\t\t= 1;",
-    "EEVDF runtime feature controls",
-)
-replace_once(
-    "include/linux/sched/sysctl.h",
-    "extern unsigned int sysctl_sched_base_slice;",
-    "extern unsigned int sysctl_sched_base_slice;\n"
-    "extern unsigned int sysctl_sched_eevdf_place_lag;\n"
-    "extern unsigned int sysctl_sched_eevdf_place_deadline_initial;\n"
-    "extern unsigned int sysctl_sched_eevdf_place_rel_deadline;\n"
-    "extern unsigned int sysctl_sched_eevdf_run_to_parity;\n"
-    "extern unsigned int sysctl_sched_eevdf_preempt_short;",
-    "EEVDF runtime feature declarations",
-)
-replace_once(
-    "kernel/sysctl.c",
-    "\t{\n"
-    "\t\t.procname\t= \"sched_child_runs_first\",\n"
-    "\t\t.data\t\t= &sysctl_sched_child_runs_first,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec,\n"
-    "\t},\n"
-    "#ifdef CONFIG_SCHED_DEBUG",
-    "\t{\n"
-    "\t\t.procname\t= \"sched_child_runs_first\",\n"
-    "\t\t.data\t\t= &sysctl_sched_child_runs_first,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec,\n"
-    "\t},\n"
-    "\t{\n"
-    "\t\t.procname\t= \"sched_base_slice\",\n"
-    "\t\t.data\t\t= &sysctl_sched_base_slice,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_douintvec_minmax,\n"
-    "\t\t.extra1\t\t= &min_sched_base_slice_ns,\n"
-    "\t\t.extra2\t\t= &max_sched_base_slice_ns,\n"
-    "\t},\n"
-    "\t{\n"
-    "\t\t.procname\t= \"sched_eevdf_place_lag\",\n"
-    "\t\t.data\t\t= &sysctl_sched_eevdf_place_lag,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
-    "\t},\n"
-    "\t{\n"
-    "\t\t.procname\t= \"sched_eevdf_place_deadline_initial\",\n"
-    "\t\t.data\t\t= &sysctl_sched_eevdf_place_deadline_initial,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
-    "\t},\n"
-    "\t{\n"
-    "\t\t.procname\t= \"sched_eevdf_place_rel_deadline\",\n"
-    "\t\t.data\t\t= &sysctl_sched_eevdf_place_rel_deadline,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
-    "\t},\n"
-    "\t{\n"
-    "\t\t.procname\t= \"sched_eevdf_run_to_parity\",\n"
-    "\t\t.data\t\t= &sysctl_sched_eevdf_run_to_parity,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
-    "\t},\n"
-    "\t{\n"
-    "\t\t.procname\t= \"sched_eevdf_preempt_short\",\n"
-    "\t\t.data\t\t= &sysctl_sched_eevdf_preempt_short,\n"
-    "\t\t.maxlen\t\t= sizeof(unsigned int),\n"
-    "\t\t.mode\t\t= 0644,\n"
-    "\t\t.proc_handler\t= proc_dointvec_minmax,\n"
-    "\t\t.extra1\t\t= &zero,\n"
-    "\t\t.extra2\t\t= &one,\n"
-    "\t},\n"
-    "#ifdef CONFIG_SCHED_DEBUG",
-    "EEVDF runtime sysctl table",
-)
+sysctl = read("kernel/sysctl.c")
+capacity_entry = """\t{
+\t\t.procname\t= "sched_capacity_margin",
+\t\t.data\t\t= &capacity_margin,
+\t\t.maxlen\t\t= sizeof(unsigned int),
+\t\t.mode\t\t= 0644,
+\t\t.proc_handler\t= sched_capacity_margin_handler,
+\t\t.extra1\t\t= &min_sched_capacity_margin,
+\t\t.extra2\t\t= &max_sched_capacity_margin,
+\t},
+"""
+eevdf_entries = """\t{
+\t\t.procname\t= "sched_base_slice",
+\t\t.data\t\t= &sysctl_sched_base_slice,
+\t\t.maxlen\t\t= sizeof(unsigned int),
+\t\t.mode\t\t= 0644,
+\t\t.proc_handler\t= proc_douintvec_minmax,
+\t\t.extra1\t\t= &min_sched_base_slice_ns,
+\t\t.extra2\t\t= &max_sched_base_slice_ns,
+\t},
+\t{
+\t\t.procname\t= "sched_eevdf_place_lag",
+\t\t.data\t\t= &sysctl_sched_eevdf_place_lag,
+\t\t.maxlen\t\t= sizeof(unsigned int),
+\t\t.mode\t\t= 0644,
+\t\t.proc_handler\t= proc_dointvec_minmax,
+\t\t.extra1\t\t= &zero,
+\t\t.extra2\t\t= &one,
+\t},
+\t{
+\t\t.procname\t= "sched_eevdf_place_deadline_initial",
+\t\t.data\t\t= &sysctl_sched_eevdf_place_deadline_initial,
+\t\t.maxlen\t\t= sizeof(unsigned int),
+\t\t.mode\t\t= 0644,
+\t\t.proc_handler\t= proc_dointvec_minmax,
+\t\t.extra1\t\t= &zero,
+\t\t.extra2\t\t= &one,
+\t},
+\t{
+\t\t.procname\t= "sched_eevdf_place_rel_deadline",
+\t\t.data\t\t= &sysctl_sched_eevdf_place_rel_deadline,
+\t\t.maxlen\t\t= sizeof(unsigned int),
+\t\t.mode\t\t= 0644,
+\t\t.proc_handler\t= proc_dointvec_minmax,
+\t\t.extra1\t\t= &zero,
+\t\t.extra2\t\t= &one,
+\t},
+\t{
+\t\t.procname\t= "sched_eevdf_run_to_parity",
+\t\t.data\t\t= &sysctl_sched_eevdf_run_to_parity,
+\t\t.maxlen\t\t= sizeof(unsigned int),
+\t\t.mode\t\t= 0644,
+\t\t.proc_handler\t= proc_dointvec_minmax,
+\t\t.extra1\t\t= &zero,
+\t\t.extra2\t\t= &one,
+\t},
+\t{
+\t\t.procname\t= "sched_eevdf_preempt_short",
+\t\t.data\t\t= &sysctl_sched_eevdf_preempt_short,
+\t\t.maxlen\t\t= sizeof(unsigned int),
+\t\t.mode\t\t= 0644,
+\t\t.proc_handler\t= proc_dointvec_minmax,
+\t\t.extra1\t\t= &zero,
+\t\t.extra2\t\t= &one,
+\t},
+"""
+if sysctl.count(capacity_entry) != 1:
+    raise SystemExit("Expected exactly one existing sched_capacity_margin entry in kernel/sysctl.c")
+if "sched_base_slice" in sysctl:
+    raise SystemExit("sched_base_slice already exists; refusing duplicate EEVDF sysctl insertion")
+sysctl = sysctl.replace(capacity_entry, capacity_entry + eevdf_entries, 1)
+write("kernel/sysctl.c", sysctl)
 
 fair = read("kernel/sched/fair.c")
 for old, new in (
