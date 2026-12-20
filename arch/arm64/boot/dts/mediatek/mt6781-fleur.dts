@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Minimal, evidence-based MT6781/Fleur platform description.
+ *
+ * CPU MPIDR values, CPU implementer/part IDs, RAM range and fixed reserved
+ * memory regions are taken from the live FDT and read-only Stage 1 capture
+ * for the Redmi Note 11S 4G (fleur / miel).
+ *
+ * This is a Stage 3 bring-up foundation, not a complete device tree. SoC
+ * peripheral blocks, clocks, resets, regulators, pinctrl, power domains,
+ * firmware interfaces and board peripherals are intentionally not enabled
+ * until their Linux 6.18 drivers and bindings are ported and validated.
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+/ {
+	model = "Xiaomi Redmi Note 11S 4G (Fleur)";
+	compatible = "xiaomi,fleur", "mediatek,mt6781";
+	interrupt-parent = <&gic>;
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu0: cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x0000>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <427>;
+		};
+
+		cpu1: cpu@100 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x0100>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <427>;
+		};
+
+		cpu2: cpu@200 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x0200>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <427>;
+		};
+
+		cpu3: cpu@300 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x0300>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <427>;
+		};
+
+		cpu4: cpu@400 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x0400>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <427>;
+		};
+
+		cpu5: cpu@500 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x0500>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <427>;
+		};
+
+		cpu6: cpu@600 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a76";
+			reg = <0x0600>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <1024>;
+		};
+
+		cpu7: cpu@700 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a76";
+			reg = <0x0700>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <1024>;
+		};
+
+		cpu-map {
+			cluster0 {
+				core0 { cpu = <&cpu0>; };
+				core1 { cpu = <&cpu1>; };
+				core2 { cpu = <&cpu2>; };
+				core3 { cpu = <&cpu3>; };
+				core4 { cpu = <&cpu4>; };
+				core5 { cpu = <&cpu5>; };
+			};
+
+			cluster1 {
+				core0 { cpu = <&cpu6>; };
+				core1 { cpu = <&cpu7>; };
+			};
+		};
+	};
+
+	gic: interrupt-controller@c000000 {
+		compatible = "arm,gic-v3";
+		#interrupt-cells = <3>;
+		#address-cells = <2>;
+		#size-cells = <2>;
+		#redistributor-regions = <1>;
+		interrupt-controller;
+		interrupt-parent = <&gic>;
+		reg = <0x0 0x0c000000 0x0 0x00040000>,
+		      <0x0 0x0c040000 0x0 0x00200000>;
+		interrupts = <GIC_PPI 9 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
+	timer {
+		compatible = "arm,armv8-timer";
+		interrupt-parent = <&gic>;
+		interrupts = <GIC_PPI 13 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_PPI 14 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_PPI 11 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_PPI 10 IRQ_TYPE_LEVEL_HIGH>;
+		clock-frequency = <13000000>;
+	};
+
+	pmu {
+		compatible = "arm,armv8-pmuv3";
+		interrupt-parent = <&gic>;
+		interrupts = <GIC_PPI 7 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
+	psci {
+		compatible = "arm,psci-1.0";
+		method = "smc";
+	};
+
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0x0 0x40000000 0x2 0x00000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		dramc-rk0@13ffff000 {
+			reg = <0x1 0x3ffff000 0x0 0x1000>;
+			no-map;
+		};
+		dramc-rk1@23ffff000 {
+			reg = <0x2 0x3ffff000 0x0 0x1000>;
+			no-map;
+		};
+		sspm-reserved@7eec0000 {
+			reg = <0x0 0x7eec0000 0x0 0x100000>;
+			no-map;
+		};
+		tee-reserved@70000000 {
+			reg = <0x0 0x70000000 0x0 0x5c00000>;
+			no-map;
+		};
+		tee-log-reserved@bfc00000 {
+			reg = <0x0 0xbfc00000 0x0 0x20000>;
+			no-map;
+		};
+		tee-ree-reserved@7de00000 {
+			reg = <0x0 0x7de00000 0x0 0xc00000>;
+			no-map;
+		};
+		picachu@5ff00000 {
+			reg = <0x0 0x5ff00000 0x0 0x80000>;
+			no-map;
+		};
+		aee-debug-kinfo@4d000000 {
+			reg = <0x0 0x4d000000 0x0 0x10000>;
+			no-map;
+		};
+		pstore@4d010000 {
+			reg = <0x0 0x4d010000 0x0 0xe0000>;
+			no-map;
+		};
+		minirdump@4d0f0000 {
+			reg = <0x0 0x4d0f0000 0x0 0x10000>;
+			no-map;
+		};
+		framebuffer@7c010000 {
+			reg = <0x0 0x7c010000 0x0 0x1df0000>;
+		};
+		spm-reserved@77ff0000 {
+			reg = <0x0 0x77ff0000 0x0 0x10000>;
+			no-map;
+		};
+		gz@7f000000 {
+			reg = <0x0 0x7f000000 0x0 0x1000000>;
+			no-map;
+		};
+		gz-log@7ee00000 {
+			reg = <0x0 0x7ee00000 0x0 0x41000>;
+		};
+		log-store@7efc0000 {
+			reg = <0x0 0x7efc0000 0x0 0x40000>;
+		};
+		atf-reserved@4ce00000 {
+			reg = <0x0 0x4ce00000 0x0 0x200000>;
+			no-map;
+		};
+		atf-ramdump-reserved@bff80000 {
+			reg = <0x0 0xbff80000 0x0 0x80000>;
+			no-map;
+		};
+		atf-log-reserved@bfe00000 {
+			reg = <0x0 0xbfe00000 0x0 0x40000>;
+			no-map;
+		};
+		tee-secmem@7ea00000 {
+			reg = <0x0 0x7ea00000 0x0 0x400000>;
+			no-map;
+		};
+		scp-reserved@9fc00000 {
+			reg = <0x0 0x9fc00000 0x0 0x300000>;
+			no-map;
+		};
+		ccci-tag-mem@bff70000 {
+			reg = <0x0 0xbff70000 0x0 0x10000>;
+			no-map;
+		};
+		md-mem-usage@ae000000 {
+			reg = <0x0 0xae000000 0x0 0x10000000>;
+		};
+		ap-md-nc-smem@8e000000 {
+			reg = <0x0 0x8e000000 0x0 0x700000>;
+			no-map;
+		};
+		ap-md-c-smem@8c000000 {
+			reg = <0x0 0x8c000000 0x0 0x16a0000>;
+			no-map;
+		};
+		adsp-reserved@56000000 {
+			reg = <0x0 0x56000000 0x0 0x720000>;
+			no-map;
+		};
+
+		ion-carveout-heap {
+			compatible = "mediatek,ion-carveout-heap";
+			size = <0x0 0xc000>;
+			alignment = <0x0 0x1000>;
+			no-map;
+		};
+		reserve-memory-adsp-share {
+			compatible = "mediatek,reserve-memory-adsp_share";
+			size = <0x0 0x420000>;
+			alignment = <0x0 0x1000>;
+			no-map;
+		};
+		consys-reserve-memory {
+			compatible = "mediatek,consys-reserve-memory";
+			size = <0x0 0x500000>;
+			alignment = <0x0 0x1000000>;
+			no-map;
+		};
+		reserve-memory-scp-share {
+			compatible = "mediatek,reserve-memory-scp_share";
+			size = <0x0 0x320000>;
+			alignment = <0x0 0x1000000>;
+			no-map;
+		};
+		reserve-memory-sspm-share {
+			compatible = "mediatek,reserve-memory-sspm_share";
+			size = <0x0 0x510000>;
+			alignment = <0x0 0x10000>;
+			no-map;
+			status = "okay";
+		};
+		wifi-reserve-memory {
+			compatible = "shared-dma-pool";
+			size = <0x0 0x600000>;
+			alignment = <0x0 0x1000000>;
+			no-map;
+		};
+		ssmr-reserved-cma-memory {
+			compatible = "shared-dma-pool";
+			size = <0x0 0x20000000>;
+			alignment = <0x0 0x1000000>;
+			reusable;
+		};
+	};
+};
