@@ -400,7 +400,7 @@ eevdf_entries = """\t{
 """
 if sysctl.count(capacity_entry) != 1:
     raise SystemExit("Expected exactly one existing sched_capacity_margin entry in kernel/sysctl.c")
-if "sched_base_slice" in sysctl:
+if '"sched_base_slice"' in sysctl:
     raise SystemExit("sched_base_slice already exists; refusing duplicate EEVDF sysctl insertion")
 sysctl = sysctl.replace(capacity_entry, capacity_entry + eevdf_entries, 1)
 write("kernel/sysctl.c", sysctl)
