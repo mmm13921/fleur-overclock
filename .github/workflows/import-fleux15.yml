@@ -53,3 +53,5 @@ jobs:
             -m "Upstream: daliboss/fleux" \
             -m "Upstream commit: ${FLEUX15}"
           git push origin HEAD:meys-v9
+
+# Import target: complete Fleux V15 kernel source snapshot.
