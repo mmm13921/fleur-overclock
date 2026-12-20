@@ -28,10 +28,8 @@ jobs:
 
           mkdir -p /tmp/meys-preserve
           if [ -d commits ]; then cp -a commits /tmp/meys-preserve/commits; fi
-          if [ -f .github/workflows/import-fleux15.yml ]; then
-            mkdir -p /tmp/meys-preserve/.github/workflows
-            cp .github/workflows/import-fleux15.yml /tmp/meys-preserve/.github/workflows/
-          fi
+          mkdir -p /tmp/meys-preserve/.github/workflows
+          cp .github/workflows/import-fleux15.yml /tmp/meys-preserve/.github/workflows/
 
           git fetch --no-tags https://gitlab.com/daliboss/fleux.git 02b1cd255a5820e08eb338cedbb631fca42fe060
           FLEUX15=02b1cd255a5820e08eb338cedbb631fca42fe060
@@ -50,4 +48,4 @@ jobs:
             -m "Import complete Fleux V15 kernel source as MEYS V9 base" \
             -m "Upstream: daliboss/fleux tag v15" \
             -m "Upstream commit: ${FLEUX15}"
-          git push origin HEAD:m​​eys-v9
+          git push origin HEAD:meys-v9
