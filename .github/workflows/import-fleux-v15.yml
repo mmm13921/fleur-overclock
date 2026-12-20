@@ -1,0 +1,51 @@
+name: Import Fleux V15 kernel source
+
+on:
+  push:
+    branches:
+      - meys-v9
+    paths:
+      - .github/workflows/import-fleux-v15.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fleux-v15-import-meys-v9
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: meys-v9
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Clone exact Fleux V15 source
+        env:
+          UPSTREAM_COMMIT: 02b1cd255a5820e08eb338cedbb631fca42fe060
+        run: |
+          set -euo pipefail
+          git clone https://gitlab.com/daliboss/fleux.git /tmp/fleux-upstream
+          cd /tmp/fleux-upstream
+          git checkout --detach "$UPSTREAM_COMMIT"
+          test "$(git rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+          echo "FLEUX_UPSTREAM_COMMIT=$UPSTREAM_COMMIT" >> "$GITHUB_ENV"
+
+      - name: Replace branch contents with complete upstream source
+        run: |
+          set -euo pipefail
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          rsync -a --exclude='.git/' /tmp/fleux-upstream/ ./
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Import complete Fleux V15 kernel source"
+          git push origin HEAD:meys-v9
