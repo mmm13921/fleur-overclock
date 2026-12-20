@@ -1,0 +1,53 @@
+name: Import Fleux V15 source into MEYS V9
+
+on:
+  push:
+    branches:
+      - meys-v9
+    paths:
+      - .github/workflows/import-fleux15.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch target branch and upstream Fleux V15
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init work
+          cd work
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin meys-v9
+          git checkout -B meys-v9 FETCH_HEAD
+
+          mkdir -p /tmp/meys-preserve
+          if [ -d commits ]; then cp -a commits /tmp/meys-preserve/commits; fi
+          if [ -f .github/workflows/import-fleux15.yml ]; then
+            mkdir -p /tmp/meys-preserve/.github/workflows
+            cp .github/workflows/import-fleux15.yml /tmp/meys-preserve/.github/workflows/
+          fi
+
+          git fetch --no-tags https://gitlab.com/daliboss/fleux.git 02b1cd255a5820e08eb338cedbb631fca42fe060
+          FLEUX15=02b1cd255a5820e08eb338cedbb631fca42fe060
+          git cat-file -e "${FLEUX15}^{commit}"
+          git read-tree --reset -u "$FLEUX15"
+
+          mkdir -p commits .github/workflows
+          if [ -d /tmp/meys-preserve/commits ]; then
+            rm -rf commits
+            cp -a /tmp/meys-preserve/commits commits
+          fi
+          cp /tmp/meys-preserve/.github/workflows/import-fleux15.yml .github/workflows/
+
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit \
+            -m "Import complete Fleux V15 kernel source as MEYS V9 base" \
+            -m "Upstream: daliboss/fleux tag v15" \
+            -m "Upstream commit: ${FLEUX15}"
+          git push origin HEAD:m​​eys-v9
