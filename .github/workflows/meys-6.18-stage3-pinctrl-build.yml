@@ -20,17 +20,39 @@ jobs:
   mt6781-pinctrl:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout MEYS 6.18
+      - name: Checkout MEYS 6.18 overlay
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: MEYS-6.18
+          path: meys
 
       - name: Install kernel build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential clang flex libelf-dev libssl-dev lld llvm python3
 
+      - name: Fetch pinned Android 17 common kernel 6.18
+        run: |
+          set -euxo pipefail
+          git init ack
+          git -C ack remote add origin https://android.googlesource.com/kernel/common
+          git -C ack fetch --depth=1 origin e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d
+          git -C ack checkout --detach FETCH_HEAD
+          test -f ack/Makefile
+          test -f ack/scripts/Makefile.defconf
+          test -f ack/arch/arm64/configs/defconfig
+
+      - name: Overlay MT6781 pinctrl sources
+        run: |
+          set -euxo pipefail
+          install -D meys/drivers/pinctrl/mediatek/pinctrl-mt6781.c ack/drivers/pinctrl/mediatek/pinctrl-mt6781.c
+          install -D meys/drivers/pinctrl/mediatek/pinctrl-mtk-mt6781.h ack/drivers/pinctrl/mediatek/pinctrl-mtk-mt6781.h
+          install -D meys/include/dt-bindings/pinctrl/mt6781-pinfunc.h ack/include/dt-bindings/pinctrl/mt6781-pinfunc.h
+          grep -q '^config PINCTRL_MT6781$' ack/drivers/pinctrl/mediatek/Kconfig
+          grep -q 'CONFIG_PINCTRL_MT6781.*pinctrl-mt6781.o' ack/drivers/pinctrl/mediatek/Makefile
+
       - name: Configure ARM64 with MT6781 pinctrl
+        working-directory: ack
         run: |
           set -euxo pipefail
           make O=out ARCH=arm64 LLVM=1 defconfig
@@ -41,8 +63,8 @@ jobs:
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           grep -E 'CONFIG_(ARCH_MEDIATEK|PINCTRL_MTK_PARIS|PINCTRL_MT6781)=' out/.config
 
-      # Build the SoC-specific pin controller against the checked-out Linux 6.18 headers.
       - name: Compile MT6781 pinctrl object
+        working-directory: ack
         run: |
           set -euxo pipefail
           make O=out ARCH=arm64 LLVM=1 -j2 drivers/pinctrl/mediatek/pinctrl-mt6781.o
@@ -52,5 +74,5 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: meys-6.18-mt6781-pinctrl-object
-          path: out/drivers/pinctrl/mediatek/pinctrl-mt6781.o
+          path: ack/out/drivers/pinctrl/mediatek/pinctrl-mt6781.o
           if-no-files-found: error
