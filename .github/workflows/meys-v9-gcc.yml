@@ -1,4 +1,4 @@
-name: MEYS V9.0 - GCC compatibility build
+name: MEYS V9.0
 
 on:
   push:
