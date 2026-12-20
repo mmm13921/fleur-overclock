@@ -41,6 +41,7 @@ jobs:
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           grep -E 'CONFIG_(ARCH_MEDIATEK|PINCTRL_MTK_PARIS|PINCTRL_MT6781)=' out/.config
 
+      # Build the SoC-specific pin controller against the checked-out Linux 6.18 headers.
       - name: Compile MT6781 pinctrl object
         run: |
           set -euxo pipefail
