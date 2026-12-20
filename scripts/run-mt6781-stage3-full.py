@@ -22,15 +22,21 @@ for p in set(dts+mdts):
  for m in re.finditer(r'compatible\s*=\s*((?:"[^"]+"\s*,?\s*)+)\s*;',txt(p),re.S):
   for c in re.findall(r'"([^"]+)"',m.group(1)):cm.setdefault(c,set()).add(str(p))
 ackfiles=getfiles(ack,["*.c","*.h","*.yaml","*.yml","Kconfig","Makefile"])
+# Scan each ACK source file once for all extracted compatibles to avoid N x M full-tree reads.
+maps_by_comp={c:[] for c in cm}
+if cm:
+ pattern=re.compile("|".join(re.escape(c) for c in sorted(cm,key=len,reverse=True)))
+ for p in ackfiles:
+  if not (str(p).startswith(str(ack/"drivers")) or str(p).startswith(str(ack/"Documentation/devicetree/bindings"))):continue
+  try:
+   data=p.read_text(errors="ignore")
+   rel=str(p.relative_to(ack))
+   for match in set(pattern.findall(data)):
+    if len(maps_by_comp[match])<40:maps_by_comp[match].append(rel)
+  except:pass
 maps=[]
 for c,origins in sorted(cm.items()):
- hits=[]
- for p in ackfiles:
-  try:
-   if c in p.read_text(errors="ignore"):
-    hits.append(str(p.relative_to(ack)))
-    if len(hits)>=40:break
-  except:pass
+ hits=maps_by_comp[c]
  drv=[x for x in hits if x.startswith("drivers/") and x.endswith((".c",".h"))]
  sch=[x for x in hits if x.startswith("Documentation/devicetree/bindings/") and x.endswith((".yaml",".yml"))]
  status=("DRIVER_AND_SCHEMA_LITERAL_HIT_REVIEW_REQUIRED" if drv and sch else "DRIVER_LITERAL_HIT_SCHEMA_NOT_FOUND" if drv else "SCHEMA_LITERAL_HIT_DRIVER_NOT_FOUND" if sch else "NO_LITERAL_ACK_HIT_MANUAL_REVIEW_REQUIRED")
