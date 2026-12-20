@@ -3,7 +3,7 @@
 Date: 2026-12-20  
 Working branch: `MEYS-6.18`  
 Source baseline: Fleux V15-derived vendor Linux 4.19.325  
-Target priority: official Android Common Kernel `android17-6.18-2026-12_r1`; 6.12 is a documented fallback only when a specific subsystem cannot be ported cleanly to 6.18.
+Target priority: official Android Common Kernel `android17-6.18-2026-12_r3`; 6.12 is a documented fallback only when a specific subsystem cannot be ported cleanly to 6.18.
 
 ## Scope and evidence
 
@@ -314,3 +314,43 @@ Stage 2 acceptance:
 - Baseline build attempted and results recorded; no claim of success without a completed Actions run and verified artifacts.
 
 The prior draft plan mentioned r2; this handoff supersedes it and pins r3 consistently.
+
+
+## Third-pass remediation review (2026-12-20)
+
+### Corrections completed in source
+
+1. Corrected the stale r1 reference in the opening baseline declaration. The project baseline is r3 only: `android17-6.18-2026-12_r3`, commit `e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d`.
+2. The provisional CPU fragment now uses consistent CPU node unit-addresses matching the literal `reg` cells. The old vendor DTS used inconsistent labels such as `cpu@001` with `reg = <0x0100>`; the new fragment corrects the textual mismatch.
+3. Strengthened `scripts/validate-mt6781-cpu-dtsi.py` to check `#address-cells = <1>` and `#size-cells = <0>` in addition to the 8 CPU nodes, 6+2 compatible split, unique reg values, unit-address consistency, PSCI declaration and cpu-map membership.
+4. Added `scripts/capture-mt6781-stage1-evidence.sh`, a read-only Android shell collector for live CPU topology/MIDR properties, live FDT CPU `reg` values, memory and reserved-memory nodes, bootconfig/cmdline, and boot-related partition names. It does not modify the device.
+5. The Stage 1 GitHub Actions workflow now has a SHA-pinned checkout action. A new run was observed after the validator correction: run ID `50577715124`. At report time, the job had started and checkout was in progress; the validator and dtc steps had not yet run. Therefore no CI pass is claimed.
+
+### Technical disposition of formerly unapproved items
+
+| Item | Updated result | Why |
+|---|---|---|
+| CPU node names vs reg formatting | SOURCE-CORRECTED | New fragment has matching hexadecimal unit-address and reg values. |
+| CPU node count and 6+2 core-type split | STATICALLY SPECIFIED | 6x A55 and 2x A76 are consistent with the device's published specifications. |
+| cpu-map cluster membership | STATICALLY SPECIFIED | The fragment maps cpu0..cpu5 to cluster0 and cpu6..cpu7 to cluster1. |
+| CPU MPIDR affinity values | NOT HARDWARE-APPROVED | ARM64 requires each reg to encode the CPU's actual MPIDR affinity. Matching the node name to reg is not proof. One-cell reg is valid only when the relevant upper MPIDR affinity bits are zero. |
+| DRAM and reserved-memory layout | NOT HARDWARE-APPROVED | The source's fixed memory node and carveout sizes are not authoritative proof of the live memory map. The Device Tree Specification requires the OS to exclude reserved regions; incorrect ranges can corrupt memory ownership. |
+| Boot chain and partition placement | NOT HARDWARE-APPROVED | Source Makefiles do not reveal the active boot/vendor_boot/dtbo layout, header version, signing or bootloader constraints on the user's installed device. |
+| DTS schema validation | PENDING | dtc syntax compilation is not equivalent to dt-schema validation against ACK 6.18 schemas. |
+| End-to-end boot validation | PENDING | Requires a complete device image and controlled test on the actual device; no such result exists. |
+
+### Why these items cannot be honestly marked approved yet
+
+The ARM CPU binding requires `reg` to match MPIDR_EL1 affinity bits; for a one-cell /cpus address format, the low 24 MPIDR bits are encoded and upper affinity bits must be zero. The public device specification confirms the A76/A55 core types but does not publish per-core MPIDR values. See the ARM CPU binding: https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/arm/cpus.yaml
+
+The Device Tree Specification defines `/reserved-memory` as memory excluded from normal OS use. The vendor DTS carveout declarations cannot be approved without confirming the live ranges and firmware ownership: https://github.com/devicetree-org/devicetree-specification/blob/main/source/chapter3-devicenodes.rst
+
+### Read-only evidence collection
+
+Run `scripts/capture-mt6781-stage1-evidence.sh` from the phone's Android shell. Review and redact identifying values before sharing the output. This supplies the missing runtime evidence; it does not flash or change anything.
+
+### Revised Stage 1 gate
+
+**Source-audit substage: APPROVED. Device-specific boot/DTS acceptance: OPEN.**
+
+The project may prepare the clean ACK base in Stage 2, but the CPU fragment must remain provisional and must not be included in a bootable fleur DTS until MPIDR, memory map, reserved-memory and boot-chain evidence have been reviewed. No flashable build is authorized by this report.
