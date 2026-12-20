@@ -164,3 +164,57 @@ No kernel source file or DTS was modified in this second pass. This is deliberat
 - Official AOSP kernel build guidance (Kleaf and modern build workflow): https://source.android.com/docs/setup/build/building-kernels
 - Official Kleaf implementation guidance: https://android.googlesource.com/kernel/build/+/refs/heads/master/kleaf/docs/impl.md
 - Official Android-mainline MediaTek DTS inventory: https://android.googlesource.com/kernel/common/+/android-mainline/arch/arm64/boot/dts/mediatek/
+
+
+## Third-pass: exact ACK 6.18 comparison (2026-12-20)
+
+### Pinned target correction
+
+The project target is Android 17 and later. The correct baseline should be the newest published release tag at the time of this pass, not the earlier r1 tag recorded above:
+
+- Tag: `android17-6.18-2026-12_r3`
+- Annotated tag object: `1ac894c7a48da71752dfdb26c0a9bc25a1d8fd5a`
+- Commit: `e017c5a74dea82b2d6bef285f27d4bc4cb5d0b3d`
+- Official source: https://android.googlesource.com/kernel/common/+/refs/tags/android17-6.18-2026-12_r3
+- Official release build information: https://source.android.com/docs/core/architecture/kernel/gki-android17-6_18-release-builds
+
+Use this exact immutable tag for all subsequent comparisons. Do not mix r1/r2/r3 source files.
+
+### Directly verified ACK architecture files
+
+The following files were opened in the exact r3 Gitiles tree:
+
+| ACK 6.18 path | Blob SHA | Result |
+|---|---|---|
+| `arch/arm64/Makefile` | `e6a49fa37340156936dde0045219e58716f338f8` | ACK architecture build logic differs materially from the 4.19 vendor file |
+| `arch/arm64/boot/Makefile` | `b5a08333bc57b5d25f768103573f09a5af73514e` | ACK builds Image/compressed Image and optional FIT; no legacy Image.gz-dtb target |
+| `arch/arm64/boot/dts/mediatek/` | tree `d3041b31d3320bcf24f96eceac26372b501bc63b` | MT6781 and fleur DTS are absent from this directory |
+| `arch/arm64/boot/dts/` | tree `f141349f821a33e1185b2e14346efb04b11f932e` | MediaTek DTS subtree is part of ACK, but does not contain MT6781 |
+
+ACK `arch/arm64/Makefile` defines `BOOT_TARGETS := Image vmlinuz.efi image.fit`, chooses `Image.gz` unless EFI zboot is enabled, and routes FIT generation through the boot Makefile. The vendor 4.19 Makefile instead adds MTK platform/project exports, legacy appended-DTB config handling, and explicit `Image-dtb` / `Image.gz-dtb` targets. These vendor mechanisms must not be copied into ACK 6.18.
+
+ACK `arch/arm64/boot/Makefile` has explicit targets for Image, Image.bz2, Image.gz, Image.lz4, Image.lzma, Image.lzo, Image.zst, Image.xz and image.fit. The device packaging workflow must consume the correct kernel Image and separately built DTB/DTBO outputs according to the actual boot-chain layout; it must not assume a vendor-combined Image.gz-dtb.
+
+### Critical MT6781 support gap
+
+The exact r3 ACK MediaTek DTS directory contains MT6755, MT6779, MT6795/6797, MT818x, MT819x and other platforms, but no `mt6781.dts`, `mt6781.dtsi`, or fleur board DTS. This is now a confirmed gap in this pinned ACK tree, not merely an unverified search result.
+
+Therefore:
+- Do not add the old 5,347-line vendor `mt6781.dts` unchanged.
+- Do not assume MT6779 or MT6797 DTS is binary- or register-compatible with MT6781.
+- Reuse only individually verified generic MediaTek infrastructure, binding schemas and drivers whose register layout, clocks, resets, interrupts, power domains and firmware interfaces match MT6781.
+- Build a new MT6781 SoC description and fleur board description in the target tree, with a binding-by-binding review and DT schema validation.
+- Vendor-only SSPM/SCP, modem, EMI/DRAM, GPU, camera, audio and power blocks remain separate porting work; the existence of a compatible node in the 4.19 tree is not evidence of a 6.18 driver.
+
+### Stage 1 implementation decisions
+
+1. The ACK r3 copies of architecture Kconfig/Makefiles are authoritative. Treat the current 4.19 ARM64 architecture files as reference-only; do not merge vendor architecture build logic into them.
+2. The new build entry point must be a dedicated ACK/Kleaf target based on the official r3 source. The existing MEYS V9.0 legacy workflows are not suitable.
+3. The first target-tree DT work is a new MT6781 DTS design, not a blind copy. Its dependencies include CPU topology/MPIDR, PSCI, GIC, timer, interrupt-controller, clocks, pinctrl, interconnect, regulators, PMIC, storage and reserved-memory.
+4. The board-specific fleur overlay must be layered on the new SoC DTS only after each binding and external firmware dependency is mapped.
+5. The A76 correction is accepted as a device-owner hardware fact, but the CPU node `reg` values and `cpu-map` remain unapproved until MPIDR evidence is supplied.
+6. Memory and reserved-memory values remain unapproved until the live FDT and bootloader carveouts are captured.
+
+### Current gate
+
+**Stage 1 is not yet approved.** The source-side ACK comparison now confirms the architecture build-flow differences and the absence of MT6781 DTS in ACK r3. The remaining blockers are the device-specific CPU/MPIDR and memory/reserved-memory evidence, plus the first clean target-tree DTS skeleton and schema validation. No experimental boot image should be flashed before those are resolved.
