@@ -126,3 +126,41 @@ Do not flash an experimental image to obtain these values; collect them from the
 ## Stage 1 result
 
 **ARM64/boot/DTS inventory pass: completed for the files listed above.** No source code was ported and no bootability claim is made. The next technical action is to import or inspect the exact pinned ACK 6.18 tree and compare its ARM64 Kbuild, DT Makefiles, binding schemas and MediaTek drivers against this inventory. Only after that comparison should the first device-tree source files be created or changed.
+
+
+## Second-pass validation (2026-12-20)
+
+### Architecture and Kbuild disposition
+
+The inspected 4.19 files are not suitable as a wholesale source for 6.18. The port plan is:
+
+- Replace `arch/arm64/Makefile`, `arch/arm64/Kconfig`, `arch/arm64/kernel/Makefile`, and `arch/arm64/boot/Makefile` with the exact pinned ACK 6.18 versions. Reapply only device-specific changes proven necessary by the new build and boot chain.
+- Do not carry the MEYS compiler-profile block embedded in the old `arch/arm64/Makefile` as architecture code. Keep any supported compiler selection centralized in the top-level build configuration and validate it against Kleaf/toolchain constraints.
+- Replace the old Mediatek DT Makefile logic only after the new DTB/DTBO build targets are defined. The current Mediatek Makefile is coupled to legacy `CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE*` and `CONFIG_BUILD_ARM64_DTB_OVERLAY_IMAGE*` options; the old defconfig selects `Image.gz-dtb` and appended DTB/DTBO names. This cannot simply be copied into a Kleaf 6.18 target.
+- Keep the MT6781 and fleur hardware description as a separate device-porting task, not as an architecture-core backport. The public Android-mainline MediaTek DTS inventory currently surfaced by the official tree does not list MT6781; therefore no upstream MT6781 DTS has been identified in this audit. This is not proof that no downstream or vendor source exists.
+
+### Confirmed DTS defects / unresolved correctness issues
+
+1. `mt6781.dts` includes `<generated/autoconf.h>` directly. This is a legacy config-coupling point and must be reconciled with the pinned 6.18 DTS preprocessing/build rules; do not retain it without proving that the new build intentionally supports it.
+2. CPU nodes 6 and 7 are declared as `arm,cortex-a75`, while the device's confirmed CPU topology is six Cortex-A55 plus two Cortex-A76. The compatible strings are therefore inconsistent with the hardware identity and must be corrected to Cortex-A76 in the device DTS port. The CPU node unit-addresses also do not match their `reg` values: for example `cpu@001` has `reg = <0x0100>`, and `cpu@100` has `reg = <0x0400>`. Resolve the unit-addresses and MPIDR affinity mapping against the live flattened device tree before changing the identifiers or values.
+3. The static `memory` node declares only `reg = <0 0x40000000 0 0x3e605000>`, ending at `0x7e605000`. This does not describe the reported 8-GiB device memory by itself. It may be a partial/bootloader-adjusted map or may rely on additional runtime memory nodes; inspect the live FDT and reserved-memory map before porting it.
+4. The SoC DTS contains many MediaTek-private compatibles, vendor power/idle states, firmware carveouts and driver-specific properties. These must be mapped individually to 6.18 drivers and YAML bindings; deleting unknown nodes or translating them mechanically would risk losing modem, SSPM/SCP, DRAM, display, GPU, camera, audio, storage and connectivity functionality.
+5. The fleur overlay contains legacy framebuffer/ATAG-style display properties and vendor touchscreen/fingerprint includes. Preserve their behavior until the receiving 6.18 display/input drivers and bootloader contract are identified; do not treat these properties as generic upstream bindings.
+
+### Gate result
+
+**Stage 1 is NOT APPROVED yet.** The source-side architecture/Kbuild disposition is now clear, but the device-tree correctness gate remains open. Required evidence before approval:
+
+- Live CPU compatible/reg and CPU-map values from `/proc/device-tree` (or `/sys/firmware/fdt`), plus per-CPU topology and MIDR evidence.
+- All live memory nodes and the full `reserved-memory` map, not only the source DTS fragment.
+- Current boot partition/boot-header layout and the actual DTB/DTBO selected by the bootloader.
+- Confirmation of the Android release and vendor module/KMI arrangement for the intended 6.18 target.
+
+No kernel source file or DTS was modified in this second pass. This is deliberate: the CPU affinity and memory map must not be rewritten from inference. The next safe action is to reconcile the live FDT and boot layout, then prepare a clean 6.18 device-DT/Kleaf integration. The 6.12 fallback remains a subsystem-specific exception, not a second mixed base.
+
+### References
+
+- Official ACK 6.18 pinned release tag: https://android.googlesource.com/kernel/common/+/refs/tags/android17-6.18-2026-12_r1
+- Official AOSP kernel build guidance (Kleaf and modern build workflow): https://source.android.com/docs/setup/build/building-kernels
+- Official Kleaf implementation guidance: https://android.googlesource.com/kernel/build/+/refs/heads/master/kleaf/docs/impl.md
+- Official Android-mainline MediaTek DTS inventory: https://android.googlesource.com/kernel/common/+/android-mainline/arch/arm64/boot/dts/mediatek/
