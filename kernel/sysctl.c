@@ -70,10 +70,6 @@
 #include <linux/pipe_fs_i.h>
 #include <linux/userfaultfd_k.h>
 
-/* Bounds for the scheduler wakeup granularity sysctl (nanoseconds). */
-static int min_wakeup_granularity_ns;
-static int max_wakeup_granularity_ns = INT_MAX;
-
 #include "../lib/kstrtox.h"
 
 #include <linux/uaccess.h>
@@ -490,15 +486,6 @@ static struct ctl_table kern_table[] = {
 		.maxlen		= sizeof(unsigned int),
 		.mode		= 0644,
 		.proc_handler	= proc_dointvec,
-	},
-	{
-		.procname	= "sched_wakeup_granularity_ns",
-		.data		= &sysctl_sched_wakeup_granularity,
-		.maxlen		= sizeof(unsigned int),
-		.mode		= 0644,
-		.proc_handler	= sched_proc_update_handler,
-		.extra1		= &min_wakeup_granularity_ns,
-		.extra2		= &max_wakeup_granularity_ns,
 	},
 #ifdef CONFIG_SMP
 	{
