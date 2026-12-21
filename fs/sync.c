@@ -362,46 +362,6 @@ out:
 	return ret;
 }
 
-int sync_file_range(struct file *file, loff_t offset, loff_t nbytes,
-		    unsigned int flags)
-{
-	int ret;	struct fd f;
-	struct address_space *mapping;
-	loff_t endbyte;			/* inclusive */
-	umode_t i_mode;
-
-	ret = -EINVAL;
-	if (flags & ~VALID_FLAGS)
-		goto out;
-	endbyte = offset + nbytes;
-	if ((s64)offset < 0)
-		goto out;
-	if ((s64)endbyte < 0)
-		goto out;
-	if (endbyte < offset)
-		goto out;
-	mapping = file->f_mapping;
-	if (!mapping)
-		goto out;
-	i_mode = file->f_inode->i_mode;
-	if (!S_ISREG(i_mode) && !S_ISBLK(i_mode) && !S_ISCHR(i_mode))
-		goto out;
-	if (offset >= i_size_read(file->f_inode))
-		goto out;
-	ret = 0;
-	if (flags & SYNC_FILE_RANGE_WRITE) {
-		ret = __filemap_fdatawrite_range(mapping, offset, endbyte,
-						 WB_SYNC_NONE);
-		if (ret < 0)
-			goto out;
-	}
-	if (flags & SYNC_FILE_RANGE_WAIT_AFTER)
-		ret = file_fdatawait_range(file, offset, endbyte);
-out:
-	return ret;
-}
-
-
 SYSCALL_DEFINE4(sync_file_range, int, fd, loff_t, offset, loff_t, nbytes,
 				unsigned int, flags)
 {
