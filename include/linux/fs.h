@@ -1825,7 +1825,6 @@ struct file_operations {
 	ssize_t (*write) (struct file *, const char __user *, size_t, loff_t *);
 	ssize_t (*read_iter) (struct kiocb *, struct iov_iter *);
 	ssize_t (*write_iter) (struct kiocb *, struct iov_iter *);
-	int (*iopoll)(struct kiocb *kiocb, bool spin);
 	int (*iterate) (struct file *, struct dir_context *);
 	int (*iterate_shared) (struct file *, struct dir_context *);
 	__poll_t (*poll) (struct file *, struct poll_table_struct *);
@@ -3631,14 +3630,4 @@ static inline int inode_drain_writes(struct inode *inode)
 	return filemap_write_and_wait(inode->i_mapping);
 }
 
-extern struct dentry *mount_pseudo_xattr(struct file_system_type *, char *,
-		const struct super_operations *ops, const struct xattr_handler **xattr,
-		const struct dentry_operations *dops, unsigned long);
-static inline struct dentry *
-mount_pseudo(struct file_system_type *fs_type, char *name,
-		const struct super_operations *ops,
-		const struct dentry_operations *dops, unsigned long magic) {
-	return mount_pseudo_xattr(fs_type, name, ops, NULL, dops, magic);
-}
 #endif /* _LINUX_FS_H */
-

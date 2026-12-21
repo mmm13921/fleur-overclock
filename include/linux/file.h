@@ -11,7 +11,6 @@
 #include <linux/posix_types.h>
 
 struct file;
-struct task_struct;
 
 extern void fput(struct file *);
 extern void fput_many(struct file *, unsigned int);
@@ -90,8 +89,6 @@ extern void put_unused_fd(unsigned int fd);
 extern void fd_install(unsigned int fd, struct file *file);
 
 extern void flush_delayed_fput(void);
-extern struct files_struct *get_files_struct(struct task_struct *task);
-extern void put_files_struct(struct files_struct *files);
 extern void __fput_sync(struct file *);
 
 #endif /* __LINUX_FILE_H */
