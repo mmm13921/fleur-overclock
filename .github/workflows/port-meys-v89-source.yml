@@ -80,6 +80,10 @@ jobs:
           grep -q 'MEYS_ENABLE_GLOBAL_ISEL' Makefile
           grep -q -- '-enable-misched' Makefile
           grep -q 'MEYS_OPT_LEVEL ?= 3' Makefile
+          grep -q 'cc-option,-moutline' Makefile
+          grep -q 'cc-option,-fvectorize' Makefile
+          grep -q 'cc-option,-fslp-vectorize' Makefile
+          grep -q 'MEYS_AUTOFDO_PROFILE' Makefile
 
           python3 - <<'PY'
           from pathlib import Path
