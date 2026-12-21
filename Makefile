@@ -741,9 +741,19 @@ KBUILD_CFLAGS += $(call cc-option,-O$(MEYS_OPT_LEVEL),-O2)
 ifdef CONFIG_CC_IS_CLANG
 # LLVM/Clang AArch64 code generation. Keep the common ARM64 ISA baseline.
 KBUILD_CFLAGS += $(call cc-option,-mtune=generic,)
-KBUILD_CFLAGS += $(call cc-option,-fno-vectorize,)
-KBUILD_CFLAGS += $(call cc-option,-fno-slp-vectorize,)
+# Restore the V8.7 loop/NEON auto-vectorization path.
+KBUILD_CFLAGS += $(call cc-option,-fvectorize,)
+KBUILD_CFLAGS += $(call cc-option,-fslp-vectorize,)
+# Explicitly enable the AArch64 Machine Outliner (V8.2).
+KBUILD_CFLAGS += $(call cc-option,-moutline,)
 KBUILD_CFLAGS += $(call cc-option,-fbasic-block-address-map,)
+
+# Optional LLVM AutoFDO sample profile. Supply a compatible profile at build time.
+# No profile is assumed or fabricated by the default build.
+MEYS_AUTOFDO_PROFILE ?=
+ifneq ($(strip $(MEYS_AUTOFDO_PROFILE)),)
+KBUILD_CFLAGS += $(call cc-option,-fprofile-sample-use=$(MEYS_AUTOFDO_PROFILE),)
+endif
 KBUILD_CFLAGS += $(call cc-option,-mllvm -enable-misched,)
 KBUILD_CFLAGS += $(call cc-option,-mllvm -misched-regpressure=true,)
 KBUILD_CFLAGS += $(call cc-option,-mllvm -misched-cluster=true,)
@@ -765,10 +775,18 @@ endif
 else
 # GCC native optimizer/codegen path; all optional switches are compiler-probed.
 KBUILD_CFLAGS += $(call cc-option,-mtune=generic,)
-KBUILD_CFLAGS += $(call cc-option,-fno-tree-vectorize,)
-KBUILD_CFLAGS += $(call cc-option,-fno-tree-slp-vectorize,)
+# Restore GCC loop and SLP vectorization for ARM64/NEON code generation.
+KBUILD_CFLAGS += $(call cc-option,-ftree-vectorize,)
+KBUILD_CFLAGS += $(call cc-option,-ftree-slp-vectorize,)
 KBUILD_CFLAGS += $(call cc-option,-fschedule-insns,)
 KBUILD_CFLAGS += $(call cc-option,-fschedule-insns2,)
+
+# Optional GCC profile-use path; requires matching, previously collected .gcda data.
+MEYS_GCC_PROFILE ?=
+ifneq ($(strip $(MEYS_GCC_PROFILE)),)
+KBUILD_CFLAGS += $(call cc-option,-fprofile-use=$(MEYS_GCC_PROFILE),)
+KBUILD_CFLAGS += $(call cc-option,-fprofile-correction,)
+endif
 ifeq ($(MEYS_ENABLE_GLOBAL_ISEL),1)
 $(warning MEYS_ENABLE_GLOBAL_ISEL is LLVM-only and is ignored for GCC)
 endif
