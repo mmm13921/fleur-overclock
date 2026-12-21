@@ -798,16 +798,8 @@ int f2fs_truncate(struct inode *inode)
 	/* we should check inline_data size */
 	if (!f2fs_may_inline_data(inode)) {
 		err = f2fs_convert_inline_inode(inode);
-		if (err) {
-			/*
-			 * Always truncate page #0 to avoid page cache
-			 * leak in evict() path.
-			 */
-			truncate_inode_pages_range(inode->i_mapping,
-					F2FS_BLK_TO_BYTES(0),
-					F2FS_BLK_END_BYTES(0));
+		if (err)
 			return err;
-		}
 	}
 
 	err = f2fs_truncate_blocks(inode, i_size_read(inode), true);
@@ -1280,8 +1272,6 @@ static int __clone_blkaddrs(struct inode *src_inode, struct inode *dst_inode,
 				f2fs_put_page(psrc, 1);
 				return PTR_ERR(pdst);
 			}
-			f2fs_wait_on_page_writeback(pdst, DATA, true, true);
-
 			f2fs_copy_page(psrc, pdst);
 			set_page_dirty(pdst);
 			f2fs_put_page(pdst, 1);
@@ -1830,8 +1820,7 @@ static int f2fs_file_flush(struct file *file, fl_owner_t id)
 	 * before dropping file lock, it needs to do in ->flush.
 	 */
 	if (f2fs_is_atomic_file(inode) &&
-			F2FS_I(inode)->inmem_task == current &&
-			(current->flags & PF_EXITING))
+			F2FS_I(inode)->inmem_task == current)
 		f2fs_drop_inmem_pages(inode);
 	return 0;
 }
@@ -2339,19 +2328,11 @@ static int f2fs_ioc_shutdown(struct file *filp, unsigned long arg)
 		goto out;
 	}
 
-	/*
-	 * grab sb->s_umount to avoid racing w/ remount() and other shutdown
-	 * paths.
-	 */
-	down_write(&sb->s_umount);
-
 	f2fs_stop_gc_thread(sbi);
 	f2fs_stop_discard_thread(sbi);
 
 	f2fs_drop_discard_cmd(sbi);
 	clear_opt(sbi, DISCARD);
-
-	up_write(&sb->s_umount);
 
 	f2fs_update_time(sbi, REQ_TIME);
 out:
@@ -2662,7 +2643,7 @@ static int f2fs_defragment_range(struct f2fs_sb_info *sbi,
 	 * block addresses are continuous.
 	 */
 	if (f2fs_lookup_extent_cache(inode, pg_start, &ei)) {
-		if ((pgoff_t)ei.fofs + ei.len >= pg_end)
+		if (ei.fofs + ei.len >= pg_end)
 			goto out;
 	}
 
