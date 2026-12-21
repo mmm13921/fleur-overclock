@@ -6,13 +6,10 @@
 #include <linux/fuse.h>
 #include <linux/idr.h>
 #include <linux/uio.h>
-#include <linux/pagemap.h>
 
-/* FUSE_PASSTHROUGH_CACHE_COHERENCY */
 struct fuse_aio_req {
 	struct kiocb iocb;
 	struct kiocb *iocb_fuse;
-	loff_t pos;
 };
 
 static void fuse_file_accessed(struct file *dst_file, struct file *src_file)
@@ -76,7 +73,7 @@ static inline void kiocb_clone(struct kiocb *kiocb, struct kiocb *kiocb_src,
 	};
 }
 
-static void fuse_aio_cleanup_handler(struct fuse_aio_req *aio_req, ssize_t res)
+static void fuse_aio_cleanup_handler(struct fuse_aio_req *aio_req)
 {
 	struct kiocb *iocb = &aio_req->iocb;
 	struct kiocb *iocb_fuse = aio_req->iocb_fuse;
@@ -86,11 +83,6 @@ static void fuse_aio_cleanup_handler(struct fuse_aio_req *aio_req, ssize_t res)
 				      SB_FREEZE_WRITE);
 		file_end_write(iocb->ki_filp);
 		fuse_copyattr(iocb_fuse->ki_filp, iocb->ki_filp);
-		if (res > 0)
-			invalidate_inode_pages2_range(
-				file_inode(iocb_fuse->ki_filp)->i_mapping,
-				aio_req->pos >> PAGE_SHIFT,
-				(aio_req->pos + res - 1) >> PAGE_SHIFT);
 	}
 
 	iocb_fuse->ki_pos = iocb->ki_pos;
@@ -103,7 +95,7 @@ static void fuse_aio_rw_complete(struct kiocb *iocb, long res, long res2)
 		container_of(iocb, struct fuse_aio_req, iocb);
 	struct kiocb *iocb_fuse = aio_req->iocb_fuse;
 
-	fuse_aio_cleanup_handler(aio_req, res);
+	fuse_aio_cleanup_handler(aio_req);
 	iocb_fuse->ki_complete(iocb_fuse, res, res2);
 }
 
@@ -118,11 +110,6 @@ ssize_t fuse_passthrough_read_iter(struct kiocb *iocb_fuse,
 
 	if (!iov_iter_count(iter))
 		return 0;
-
-	/* FUSE_PASSTHROUGH_CACHE_COHERENCY: flush FUSE writeback before reading the lower file. */
-	ret = write_inode_now(file_inode(fuse_filp), 1);
-	if (ret)
-		return ret;
 
 	old_cred = override_creds(ff->passthrough.cred);
 	if (is_sync_kiocb(iocb_fuse)) {
@@ -142,7 +129,7 @@ ssize_t fuse_passthrough_read_iter(struct kiocb *iocb_fuse,
 		aio_req->iocb.ki_complete = fuse_aio_rw_complete;
 		ret = call_read_iter(passthrough_filp, &aio_req->iocb, iter);
 		if (ret != -EIOCBQUEUED)
-			fuse_aio_cleanup_handler(aio_req, ret);
+			fuse_aio_cleanup_handler(aio_req);
 	}
 out:
 	revert_creds(old_cred);
@@ -162,7 +149,6 @@ ssize_t fuse_passthrough_write_iter(struct kiocb *iocb_fuse,
 	struct inode *fuse_inode = file_inode(fuse_filp);
 	struct file *passthrough_filp = ff->passthrough.filp;
 	struct inode *passthrough_inode = file_inode(passthrough_filp);
-	loff_t pos = iocb_fuse->ki_pos;
 
 	if (!iov_iter_count(iter))
 		return 0;
@@ -177,12 +163,8 @@ ssize_t fuse_passthrough_write_iter(struct kiocb *iocb_fuse,
 		ret = vfs_iter_write(passthrough_filp, iter, &iocb_fuse->ki_pos,
 				     iocb_to_rw_flags(iocb_fuse->ki_flags));
 		file_end_write(passthrough_filp);
-		if (ret > 0) {
+		if (ret > 0)
 			fuse_copyattr(fuse_filp, passthrough_filp);
-			invalidate_inode_pages2_range(fuse_inode->i_mapping,
-				pos >> PAGE_SHIFT,
-				(pos + ret - 1) >> PAGE_SHIFT);
-		}
 	} else {
 		struct fuse_aio_req *aio_req;
 
@@ -196,12 +178,11 @@ ssize_t fuse_passthrough_write_iter(struct kiocb *iocb_fuse,
 		__sb_writers_release(passthrough_inode->i_sb, SB_FREEZE_WRITE);
 
 		aio_req->iocb_fuse = iocb_fuse;
-		aio_req->pos = iocb_fuse->ki_pos;
 		kiocb_clone(&aio_req->iocb, iocb_fuse, passthrough_filp);
 		aio_req->iocb.ki_complete = fuse_aio_rw_complete;
 		ret = call_write_iter(passthrough_filp, &aio_req->iocb, iter);
 		if (ret != -EIOCBQUEUED)
-			fuse_aio_cleanup_handler(aio_req, ret);
+			fuse_aio_cleanup_handler(aio_req);
 	}
 out:
 	revert_creds(old_cred);
