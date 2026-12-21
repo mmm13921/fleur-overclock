@@ -958,22 +958,16 @@ static bool update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)
 		return false;
 
 	/*
-	 * For EEVDF the virtual time slope is determined by w_i (iow.
-	 * nice) while the request time r_i is determined by
-	 * sysctl_sched_min_granularity.
+	 * EEVDF derives the virtual deadline from the entity's request slice
+	 * and weight. Keep the live base-slice sysctl and custom task slices.
 	 */
-	se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
+	if (!se->custom_slice)
+		se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
 
-	for_each_sched_entity(se) {
-		struct load_weight *load;
-		struct load_weight lw;
+	se->deadline = se->vruntime + calc_delta_fair(se->slice, se);
 
-	/*
-	 * The task has consumed its request, reschedule.
-	 */
-	if (cfs_rq->nr_running > 1)
-		return true;
-	return false;
+	/* The task consumed its request and must yield. */
+	return true;
 }
 
 /*
