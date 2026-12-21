@@ -22,6 +22,8 @@
  */
 #include "sched.h"
 
+#include <linux/rbtree_augmented.h>
+#include <linux/math64.h>
 #include <trace/events/sched.h>
 
 /*
@@ -533,7 +535,86 @@ static inline u64 min_vruntime(u64 min_vruntime, u64 vruntime)
 static inline int entity_before(struct sched_entity *a,
 				struct sched_entity *b)
 {
-	return (s64)(a->vruntime - b->vruntime) < 0;
+	return (s64)(a->deadline - b->deadline) < 0;
+}
+
+static inline s64 entity_key(struct cfs_rq *cfs_rq,
+			     struct sched_entity *se)
+{
+	return (s64)(se->vruntime - cfs_rq->min_vruntime);
+}
+
+#define __node_2_se(node) rb_entry((node), struct sched_entity, run_node)
+
+static void avg_vruntime_add(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	unsigned long weight = scale_load_down(se->load.weight);
+
+	cfs_rq->avg_vruntime += entity_key(cfs_rq, se) * weight;
+	cfs_rq->avg_load += weight;
+}
+
+static void avg_vruntime_sub(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	unsigned long weight = scale_load_down(se->load.weight);
+
+	cfs_rq->avg_vruntime -= entity_key(cfs_rq, se) * weight;
+	cfs_rq->avg_load -= weight;
+}
+
+static inline void avg_vruntime_update(struct cfs_rq *cfs_rq, s64 delta)
+{
+	cfs_rq->avg_vruntime -= cfs_rq->avg_load * delta;
+}
+
+static u64 avg_vruntime(struct cfs_rq *cfs_rq)
+{
+	struct sched_entity *curr = cfs_rq->curr;
+	s64 avg = cfs_rq->avg_vruntime;
+	long load = cfs_rq->avg_load;
+
+	if (curr && curr->on_rq) {
+		unsigned long weight = scale_load_down(curr->load.weight);
+
+		avg += entity_key(cfs_rq, curr) * weight;
+		load += weight;
+	}
+
+	if (load) {
+		if (avg < 0)
+			avg -= load - 1;
+		avg = div_s64(avg, load);
+	}
+
+	return cfs_rq->min_vruntime + avg;
+}
+
+/* Linux 4.19 lacks the newer rb_add_augmented_cached() wrapper. */
+static __always_inline struct rb_node *
+rb_add_augmented_cached(struct rb_node *node, struct rb_root_cached *tree,
+			bool (*less)(struct rb_node *, const struct rb_node *),
+			const struct rb_augment_callbacks *augment)
+{
+	struct rb_node **link = &tree->rb_root.rb_node;
+	struct rb_node *parent = NULL;
+	bool leftmost = true;
+
+	while (*link) {
+		parent = *link;
+		if (less(node, parent)) {
+			link = &parent->rb_left;
+		} else {
+			link = &parent->rb_right;
+			leftmost = false;
+		}
+	}
+
+	rb_link_node(node, parent, link);
+	if (parent)
+		augment->propagate(parent, NULL);
+	rb_insert_augmented_cached(node, tree, leftmost, augment);
+
+	return leftmost ? node : NULL;
 }
 
 static void update_min_vruntime(struct cfs_rq *cfs_rq)
@@ -560,8 +641,14 @@ static void update_min_vruntime(struct cfs_rq *cfs_rq)
 			vruntime = min_vruntime(vruntime, se->vruntime);
 	}
 
-	/* ensure we never gain time by being placed backwards. */
-	cfs_rq->min_vruntime = max_vruntime(cfs_rq->min_vruntime, vruntime);
+	/* Keep the weighted virtual-runtime sum relative to min_vruntime. */
+	vruntime = max_vruntime(cfs_rq->min_vruntime, vruntime);
+	if (vruntime != cfs_rq->min_vruntime) {
+		s64 delta = (s64)(vruntime - cfs_rq->min_vruntime);
+
+		avg_vruntime_update(cfs_rq, delta);
+		cfs_rq->min_vruntime = vruntime;
+	}
 #ifndef CONFIG_64BIT
 	smp_wmb();
 	cfs_rq->min_vruntime_copy = cfs_rq->min_vruntime;
@@ -578,8 +665,6 @@ static inline bool __entity_less(struct rb_node *a, const struct rb_node *b)
  * requested slice in every subtree. This is the 4.19 callback-ABI equivalent
  * of the Linux 6.18 min_vruntime_cb.
  */
-#define vruntime_gt(field, lse, rse) ({ (s64)((lse)->field - (rse)->field) > 0; })
-
 static inline void min_vruntime_compute(struct sched_entity *se)
 {
 	u64 min_vruntime = se->vruntime;
@@ -589,14 +674,14 @@ static inline void min_vruntime_compute(struct sched_entity *se)
 	node = se->run_node.rb_left;
 	if (node) {
 		struct sched_entity *left = __node_2_se(node);
-		if (vruntime_gt(min_vruntime, left, se))
+		if ((s64)(left->min_vruntime - min_vruntime) < 0)
 			min_vruntime = left->min_vruntime;
 		min_slice = min(min_slice, left->min_slice);
 	}
 	node = se->run_node.rb_right;
 	if (node) {
 		struct sched_entity *right = __node_2_se(node);
-		if (vruntime_gt(min_vruntime, right, se))
+		if ((s64)(right->min_vruntime - min_vruntime) < 0)
 			min_vruntime = right->min_vruntime;
 		min_slice = min(min_slice, right->min_slice);
 	}
@@ -756,6 +841,12 @@ static int vruntime_eligible(struct cfs_rq *cfs_rq, u64 vruntime)
 		load += weight;
 	}
 	return avg >= (s64)(vruntime - cfs_rq->min_vruntime) * load;
+}
+
+static inline bool entity_eligible(struct cfs_rq *cfs_rq,
+				    struct sched_entity *se)
+{
+	return vruntime_eligible(cfs_rq, se->vruntime);
 }
 
 static struct sched_entity *__pick_eevdf(struct cfs_rq *cfs_rq, bool protect)
@@ -4559,50 +4650,18 @@ wakeup_preempt_entity(struct sched_entity *curr, struct sched_entity *se);
 static struct sched_entity *
 pick_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *curr)
 {
-	struct sched_entity *left = __pick_first_entity(cfs_rq);
 	struct sched_entity *se;
 
 	/*
-	 * If curr is set we have to see if its left of the leftmost entity
-	 * still in the tree, provided there was anything in the tree at all.
+	 * EEVDF chooses the earliest virtual deadline among eligible entities.
+	 * The augmented timeline skips subtrees that cannot be eligible.
 	 */
-	if (!left || (curr && entity_before(curr, left)))
-		left = curr;
+	se = pick_eevdf(cfs_rq);
+	if (unlikely(!se))
+		se = curr && curr->on_rq ? curr : __pick_first_entity(cfs_rq);
 
-	se = left; /* ideally we run the leftmost entity */
-
-	/*
-	 * Avoid running the skip buddy, if running something else can
-	 * be done without getting too unfair.
-	 */
-	if (cfs_rq->skip == se) {
-		struct sched_entity *second;
-
-		if (se == curr) {
-			second = __pick_first_entity(cfs_rq);
-		} else {
-			second = __pick_next_entity(se);
-			if (!second || (curr && entity_before(curr, second)))
-				second = curr;
-		}
-
-		if (second && wakeup_preempt_entity(second, left) < 1)
-			se = second;
-	}
-
-	/*
-	 * Prefer last buddy, try to return the CPU to a preempted task.
-	 */
-	if (cfs_rq->last && wakeup_preempt_entity(cfs_rq->last, left) < 1)
-		se = cfs_rq->last;
-
-	/*
-	 * Someone really wants this to run. If it's not unfair, run it.
-	 */
-	if (cfs_rq->next && wakeup_preempt_entity(cfs_rq->next, left) < 1)
-		se = cfs_rq->next;
-
-	clear_buddies(cfs_rq, se);
+	if (se)
+		clear_buddies(cfs_rq, se);
 
 	return se;
 }
@@ -12159,6 +12218,8 @@ void init_cfs_rq(struct cfs_rq *cfs_rq)
 {
 	cfs_rq->tasks_timeline = RB_ROOT_CACHED;
 	cfs_rq->min_vruntime = (u64)(-(1LL << 20));
+	cfs_rq->avg_vruntime = 0;
+	cfs_rq->avg_load = 0;
 #ifndef CONFIG_64BIT
 	cfs_rq->min_vruntime_copy = cfs_rq->min_vruntime;
 #endif

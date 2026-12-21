@@ -504,6 +504,8 @@ struct cfs_rq {
 
 	u64			exec_clock;
 	u64			min_vruntime;
+	s64			avg_vruntime;
+	unsigned long		avg_load;
 #ifndef CONFIG_64BIT
 	u64			min_vruntime_copy;
 #endif
