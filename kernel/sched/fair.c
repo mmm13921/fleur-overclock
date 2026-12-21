@@ -3205,14 +3205,26 @@ dequeue_load_avg(struct cfs_rq *cfs_rq, struct sched_entity *se) { }
 static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 			    unsigned long weight, unsigned long runnable)
 {
+	bool curr = cfs_rq->curr == se;
+
 	if (se->on_rq) {
-		/* commit outstanding execution time */
-		if (cfs_rq->curr == se)
+		/* Commit execution and preserve lag before changing the weight. */
+		if (curr)
 			update_curr(cfs_rq);
+		update_entity_lag(cfs_rq, se);
+		se->deadline -= se->vruntime;
+		se->rel_deadline = 1;
+		if (!curr)
+			__dequeue_entity(cfs_rq, se);
 		account_entity_dequeue(cfs_rq, se);
 		dequeue_runnable_load_avg(cfs_rq, se);
 	}
 	dequeue_load_avg(cfs_rq, se);
+
+	/* Keep virtual lag and relative deadline invariant across reweighting. */
+	se->vlag = div_s64(se->vlag * se->load.weight, weight);
+	if (se->rel_deadline)
+		se->deadline = div_s64(se->deadline * se->load.weight, weight);
 
 	se->runnable_weight = runnable;
 	update_load_set(&se->load, weight);
@@ -3229,8 +3241,12 @@ static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 
 	enqueue_load_avg(cfs_rq, se);
 	if (se->on_rq) {
+		place_entity(cfs_rq, se, 0);
 		account_entity_enqueue(cfs_rq, se);
 		enqueue_runnable_load_avg(cfs_rq, se);
+		if (!curr)
+			__enqueue_entity(cfs_rq, se);
+		update_min_vruntime(cfs_rq);
 	}
 }
 
@@ -4280,74 +4296,48 @@ static inline bool entity_is_long_sleeper(struct sched_entity *se)
 }
 
 static void
-place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int initial)
+place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 {
-	u64 vruntime = cfs_rq->min_vruntime;
+	u64 vslice;
+	u64 vruntime = avg_vruntime(cfs_rq);
+	s64 lag = 0;
 
-	/*
-	 * The 'current' period is already promised to the current tasks,
-	 * however the extra weight of the new task will slow them down a
-	 * little, place the new task so that it fits in the slot that
-	 * stays open at the end.
-	 */
-	se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
+	if (!se->custom_slice)
+		se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
 	vslice = calc_delta_fair(se->slice, se);
 
 	/*
-	 * Due to how V is constructed as the weighted average of entities,
-	 * adding tasks with positive lag, or removing tasks with negative lag
-	 * will move 'time' backwards, this can screw around with the lag of
-	 * other tasks.
-	 *
-	 * EEVDF: placement strategy #1 / #2
+	 * Preserve virtual lag when placing an entity.  Compensate for the
+	 * change in the weighted average caused by adding this entity.
 	 */
-	if (READ_ONCE(sysctl_sched_eevdf_place_lag) && cfs_rq->nr_running) {
+	if (READ_ONCE(sysctl_sched_eevdf_place_lag) &&
+	    cfs_rq->nr_running && se->vlag) {
 		struct sched_entity *curr = cfs_rq->curr;
-		unsigned long load;
+		unsigned long load = cfs_rq->avg_load;
 
-		/*
-		 * Halve their sleep time's effect, to allow
-		 * for a gentler effect of sleepers:
-		 */
-		if (sched_feat(GENTLE_FAIR_SLEEPERS))
-			thresh >>= 1;
+		lag = se->vlag;
+		if (curr && curr->on_rq)
+			load += scale_load_down(curr->load.weight);
 
-		vruntime -= thresh;
+		lag *= load + scale_load_down(se->load.weight);
+		if (WARN_ON_ONCE(!load))
+			load = 1;
+		lag = div_s64(lag, load);
 	}
 
 	se->vruntime = vruntime - lag;
-	if (READ_ONCE(sysctl_sched_eevdf_place_rel_deadline) && se->rel_deadline) {
+
+	if (READ_ONCE(sysctl_sched_eevdf_place_rel_deadline) &&
+	    se->rel_deadline) {
 		se->deadline += se->vruntime;
 		se->rel_deadline = 0;
 		return;
 	}
 
-
-	/*
-	 * Pull vruntime of the entity being placed to the base level of
-	 * cfs_rq, to prevent boosting it if placed backwards.
-	 * However, min_vruntime can advance much faster than real time, with
-	 * the extreme being when an entity with the minimal weight always runs
-	 * on the cfs_rq. If the waking entity slept for a long time, its
-	 * vruntime difference from min_vruntime may overflow s64 and their
-	 * comparison may get inversed, so ignore the entity's original
-	 * vruntime in that case.
-	 * The maximal vruntime speedup is given by the ratio of normal to
-	 * minimal weight: scale_load_down(NICE_0_LOAD) / MIN_SHARES.
-	 * When placing a migrated waking entity, its exec_start has been set
-	 * from a different rq. In order to take into account a possible
-	 * divergence between new and prev rq's clocks task because of irq and
-	 * stolen time, we take an additional margin.
-	 * So, cutting off on the sleep time of
-	 *     2^63 / scale_load_down(NICE_0_LOAD) ~ 104 days
-	 * should be safe.
-	 */
-	if (READ_ONCE(sysctl_sched_eevdf_place_deadline_initial) && (flags & ENQUEUE_INITIAL))
+	if (READ_ONCE(sysctl_sched_eevdf_place_deadline_initial) &&
+	    (flags & ENQUEUE_INITIAL))
 		vslice /= 2;
 
-	/*
-	 * EEVDF: vd_i = ve_i + r_i/w_i
-	 */
 	se->deadline = se->vruntime + vslice;
 }
 
