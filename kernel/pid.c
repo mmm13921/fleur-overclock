@@ -558,11 +558,12 @@ SYSCALL_DEFINE3(pidfd_getfd, int, pidfd, int, fd, unsigned int, flags)
 	if (!f.file)
 		return -EBADF;
 
-	pid = pidfd_pid(f.file);
-	if (IS_ERR(pid)) {
-		ret = PTR_ERR(pid);
+	if (f.file->f_op != &pidfd_fops) {
+		ret = -EBADF;
 		goto out_put;
 	}
+
+	pid = f.file->private_data;
 
 	task = get_pid_task(pid, PIDTYPE_PID);
 	if (!task) {
