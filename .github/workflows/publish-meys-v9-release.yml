@@ -1,0 +1,107 @@
+name: Publish MEYS V9.0 Release
+run-name: Publish MEYS V9.0 Release
+
+on:
+  workflow_run:
+    workflows: ["MEYS V9.0"]
+    types: [completed]
+    branches: [meys-v9]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Successful MEYS V9.0 build run ID"
+        required: true
+        default: "50858577157"
+        type: string
+      target_sha:
+        description: "Exact source commit to tag"
+        required: true
+        default: "6b95ff7e9067031bfd2268bd5e269e213fc4da67"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-meys-v9-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Select successful build
+        id: source
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+          INPUT_SHA: ${{ inputs.target_sha }}
+        run: |
+          set -Eeuo pipefail
+          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            echo "run_id=$EVENT_RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "sha=$EVENT_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_id=$INPUT_RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "sha=$INPUT_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download flashable AnyKernel3 artifact from build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: MEYS V9.0 - fleur AnyKernel3
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: release-assets
+
+      - name: Verify package and prepare release notes
+        id: package
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -t zips < <(find release-assets -maxdepth 2 -type f -name '*.zip')
+          [[ "${#zips[@]}" -eq 1 ]] || { echo "Expected exactly one AnyKernel3 ZIP, found ${#zips[@]}"; exit 1; }
+          ZIP="${zips[0]}"
+          unzip -tq "$ZIP"
+          mv "$ZIP" MEYS.V9.0-AnyKernel3.zip
+          sha256sum MEYS.V9.0-AnyKernel3.zip | tee MEYS.V9.0-AnyKernel3.zip.sha256
+          cat > RELEASE_NOTES.md <<'EOF'
+          ## MEYS V9.0 — fleur
+
+          ### Changelog
+          - Restored the V8.8 GPU sysfs interface at `/sys/kernel/gpu`.
+          - Restored the V8.8 GPU governor interface and controls.
+          - Enabled the CPUFreq Conservative governor.
+          - Preserved the Fleux V16 kernel base, default EAS configuration, and V8.8-based AnyKernel3 installer.
+          - No intentional RAM-management, ZRAM, or DRAM tuning changes in this release.
+
+          ### Build
+          - Device: Redmi Note 11S 4G (fleur), MediaTek MT6781
+          - Compiler/linker: Clang 24 / LLD 24
+          - LTO: ThinLTO
+          - Boot: user-confirmed
+          EOF
+          echo "zip=MEYS.V9.0-AnyKernel3.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.source.outputs.sha }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          TAG="meys-v9.0-stable"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" MEYS.V9.0-AnyKernel3.zip MEYS.V9.0-AnyKernel3.zip.sha256 --clobber
+            gh release edit "$TAG" --title "MEYS V9.0" --notes-file RELEASE_NOTES.md --latest
+          else
+            gh release create "$TAG" MEYS.V9.0-AnyKernel3.zip MEYS.V9.0-AnyKernel3.zip.sha256 \
+              --target "$TARGET_SHA" --title "MEYS V9.0" --notes-file RELEASE_NOTES.md --latest
+          fi
