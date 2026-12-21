@@ -102,7 +102,96 @@ jobs:
           ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
-          ! grep -q 'MEYS_GPU_GOVERNOR_LAYER' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'MEYS_GPU_GOVERNOR_LAYER' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'kobject_create_and_add("gpu", kernel_kobj)' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'meys_gpu_select_opp(READ_ONCE(gpu_av_loading)' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_governor_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_min_clock_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_max_clock_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q '^CONFIG_CPU_FREQ_GOV_CONSERVATIVE=y
+          grep -q 'cpuidle_apply_runtime_policy' drivers/cpuidle/cpuidle.c
+          grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
+          grep -q 'b __memcpy' arch/arm64/lib/memmove.S
+          grep -q 'sched_base_slice' kernel/sysctl.c
+          grep -q 'capacity_margin' kernel/sched/fair.c
+          git diff --check
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.0-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          sed -i 's/MEYS V8\.8/MEYS V9.0/g; s/MEYS\.V8\.8/MEYS.V9.0/g' "$AK3/anykernel.sh" "$AK3/README.md"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.0
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=meys-v9
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.0 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.0 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.0-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
           grep -q 'cpuidle_apply_runtime_policy' drivers/cpuidle/cpuidle.c
           grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
           grep -q 'b __memcpy' arch/arm64/lib/memmove.S
