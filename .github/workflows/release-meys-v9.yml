@@ -1,0 +1,101 @@
+name: Publish MEYS V9.0 Release
+run-name: Publish MEYS V9.0 from build ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Successful MEYS V9.0 build run ID"
+        required: true
+        default: "50858577157"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: meys-v9-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate source build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName > "$RUNNER_TEMP/build.json"
+          python3 - <<'PY'
+          import json, os
+          d = json.load(open(os.environ["RUNNER_TEMP"] + "/build.json"))
+          assert d["conclusion"] == "success", f"Build is not successful: {d}"
+          assert d["headBranch"] == "meys-v9", f"Unexpected branch: {d['headBranch']}"
+          assert d["headSha"] == "6b95ff7e9067031bfd2268bd5e269e213fc4da67", f"Unexpected source commit: {d['headSha']}"
+          print("Verified successful MEYS V9.0 build:", d["headSha"])
+          PY
+
+      - name: Download flashable AnyKernel3 artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "MEYS V9.0 - fleur AnyKernel3" \
+            --dir "$RUNNER_TEMP/release-assets"
+          ZIP="$(find "$RUNNER_TEMP/release-assets" -type f -name '*.zip' -print -quit)"
+          test -n "$ZIP"
+          unzip -tq "$ZIP"
+          cp "$ZIP" "$RUNNER_TEMP/release-assets/MEYS.V9.0-AnyKernel3.zip"
+          cd "$RUNNER_TEMP/release-assets"
+          sha256sum MEYS.V9.0-AnyKernel3.zip > MEYS.V9.0-AnyKernel3.zip.sha256
+          cat MEYS.V9.0-AnyKernel3.zip.sha256
+
+      - name: Prepare release notes
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          # MEYS V9.0
+
+          Stable release for Xiaomi Redmi Note 11S 4G (fleur / MT6781).
+
+          ## Changelog
+          - Restored the V8.8 GPU sysfs interface at `/sys/kernel/gpu`.
+          - Restored the V8.8 GPU governor control layer.
+          - Enabled the CPUFreq Conservative governor.
+          - Preserved the Fleux V16 base, default EAS configuration, and existing memory-management configuration.
+          - Reused the MEYS V8.8 AnyKernel3 installer base.
+
+          ## Validation
+          - Build: successful GitHub Actions run 50858577157.
+          - Source: `6b95ff7e9067031bfd2268bd5e269e213fc4da67`.
+          - Device boot and requested GPU/CPU governor checks: user-confirmed.
+          - Flashable AnyKernel3 ZIP integrity: checked before publication.
+          EOF
+
+      - name: Publish stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          TAG="meys-v9.0-stable"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to overwrite a published stable release."
+            exit 1
+          fi
+          gh release create "$TAG" \
+            "$RUNNER_TEMP/release-assets/MEYS.V9.0-AnyKernel3.zip" \
+            "$RUNNER_TEMP/release-assets/MEYS.V9.0-AnyKernel3.zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 6b95ff7e9067031bfd2268bd5e269e213fc4da67 \
+            --title "MEYS V9.0" \
+            --latest \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
