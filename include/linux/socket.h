@@ -12,7 +12,6 @@
 
 struct pid;
 struct cred;
-struct socket;
 
 #define __sockaddr_check_size(size)	\
 	BUILD_BUG_ON(((size) > sizeof(struct __kernel_sockaddr_storage)))
@@ -385,9 +384,5 @@ extern int __sys_getpeername(int fd, struct sockaddr __user *usockaddr,
 			     int __user *usockaddr_len);
 extern int __sys_socketpair(int family, int type, int protocol,
 			    int __user *usockvec);
-extern long __sys_sendmsg_sock(struct socket *sock, struct user_msghdr __user *msg,
-				unsigned int flags);
-extern long __sys_recvmsg_sock(struct socket *sock, struct user_msghdr __user *msg,
-				unsigned int flags);
 extern int __sys_shutdown(int fd, int how);
 #endif /* _LINUX_SOCKET_H */

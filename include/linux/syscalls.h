@@ -69,7 +69,6 @@ struct file_handle;
 struct sigaltstack;
 struct rseq;
 union bpf_attr;
-struct clone_args;
 
 #include <linux/types.h>
 #include <linux/aio_abi.h>
@@ -416,9 +415,7 @@ asmlinkage long sys_truncate64(const char __user *path, loff_t length);
 asmlinkage long sys_ftruncate64(unsigned int fd, loff_t length);
 #endif
 asmlinkage long sys_fallocate(int fd, int mode, loff_t offset, loff_t len);
-asmlinkage long sys_faccessat(int dfd, const char __user *filename, int mode, int flags);
-asmlinkage long sys_faccessat2(int dfd, const char __user *filename, int mode,
-				 int flags);
+asmlinkage long sys_faccessat(int dfd, const char __user *filename, int mode);
 asmlinkage long sys_chdir(const char __user *filename);
 asmlinkage long sys_fchdir(unsigned int fd);
 asmlinkage long sys_chroot(const char __user *filename);
@@ -430,14 +427,7 @@ asmlinkage long sys_fchownat(int dfd, const char __user *filename, uid_t user,
 asmlinkage long sys_fchown(unsigned int fd, uid_t user, gid_t group);
 asmlinkage long sys_openat(int dfd, const char __user *filename, int flags,
 			   umode_t mode);
-asmlinkage long sys_openat2(int dfd, const char __user *filename,
-			      struct open_how __user *how, size_t size);
 asmlinkage long sys_close(unsigned int fd);
-asmlinkage long sys_io_uring_setup(u32 entries, struct io_uring_params __user *p);
-asmlinkage long sys_io_uring_enter(unsigned int fd, u32 to_submit,
-			u32 min_complete, u32 flags,
-			const sigset_t __user *sig, size_t sigsz);
-				      unsigned int nr_args);
 asmlinkage long sys_close_range(unsigned int fd, unsigned int max_fd,
 				unsigned int flags);
 asmlinkage long sys_vhangup(void);
@@ -796,9 +786,6 @@ asmlinkage long sys_clone(unsigned long, unsigned long, int __user *,
 	       int __user *, unsigned long);
 #endif
 #endif
-
-asmlinkage long sys_clone3(struct clone_args __user *uargs, size_t size);
-
 asmlinkage long sys_execve(const char __user *filename,
 		const char __user *const __user *argv,
 		const char __user *const __user *envp);
@@ -904,7 +891,6 @@ asmlinkage long sys_seccomp(unsigned int op, unsigned int flags,
 asmlinkage long sys_getrandom(char __user *buf, size_t count,
 			      unsigned int flags);
 asmlinkage long sys_memfd_create(const char __user *uname_ptr, unsigned int flags);
-asmlinkage long sys_memfd_secret(unsigned int flags);
 asmlinkage long sys_bpf(int cmd, union bpf_attr *attr, unsigned int size);
 asmlinkage long sys_execveat(int dfd, const char __user *filename,
 			const char __user *const __user *argv,
@@ -931,7 +917,6 @@ asmlinkage long sys_rseq(struct rseq __user *rseq, uint32_t rseq_len,
 			 int flags, uint32_t sig);
 asmlinkage long sys_pidfd_send_signal(int pidfd, int sig,
 				       siginfo_t __user *info,
-asmlinkage long sys_pidfd_getfd(int pidfd, int fd, unsigned int flags);
 				       unsigned int flags);
 
 /*
@@ -1250,11 +1235,11 @@ static inline int ksys_chmod(const char __user *filename, umode_t mode)
 	return do_fchmodat(AT_FDCWD, filename, mode);
 }
 
-extern long do_faccessat(int dfd, const char __user *filename, int mode, int flags);
+extern long do_faccessat(int dfd, const char __user *filename, int mode);
 
 static inline long ksys_access(const char __user *filename, int mode)
 {
-	return do_faccessat(AT_FDCWD, filename, mode, 0);
+	return do_faccessat(AT_FDCWD, filename, mode);
 }
 
 extern int do_fchownat(int dfd, const char __user *filename, uid_t user,
