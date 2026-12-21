@@ -546,7 +546,9 @@ static void sugov_update_single(struct update_util_data *hook, u64 time,
 /*#ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT */
 	struct cpufreq_policy *policy = sg_policy->policy;
 /*#endif */
+#ifndef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
 	int cid = arch_cpu_cluster_id(policy->cpu);
+#endif
 	unsigned long util, max;
 	unsigned int next_f;
 	bool busy;
@@ -614,10 +616,6 @@ static unsigned int sugov_next_freq_shared(struct sugov_cpu *sg_cpu, u64 time)
 	unsigned long util = 0, max = 1;
 	unsigned int j;
 	unsigned int next_f;
-#ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
-	int cid;
-#endif
-
 	for_each_cpu(j, policy->cpus) {
 		struct sugov_cpu *j_sg_cpu = &per_cpu(sugov_cpu, j);
 		unsigned long j_util, j_max;
@@ -638,11 +636,6 @@ static unsigned int sugov_next_freq_shared(struct sugov_cpu *sg_cpu, u64 time)
 
 	next_f = get_next_freq(sg_policy, util, max);
 
-#ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
-	cid = arch_cpu_cluster_id(policy->cpu);
-	next_f = mt_cpufreq_find_close_freq(cid, next_f);
-#endif
-
 	return next_f;
 }
 
@@ -652,7 +645,9 @@ sugov_update_shared(struct update_util_data *hook, u64 time, unsigned int flags)
 	struct sugov_cpu *sg_cpu = container_of(hook, struct sugov_cpu, update_util);
 	struct sugov_policy *sg_policy = sg_cpu->sg_policy;
 	unsigned int next_f;
+#ifndef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
 	int cid;
+#endif
 
 	raw_spin_lock(&sg_policy->update_lock);
 
@@ -661,7 +656,9 @@ sugov_update_shared(struct update_util_data *hook, u64 time, unsigned int flags)
 
 	ignore_dl_rate_limit(sg_cpu, sg_policy);
 
+#ifndef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
 	cid = arch_cpu_cluster_id(sg_policy->policy->cpu);
+#endif
 
 	if (sugov_should_update_freq(sg_policy, time)) {
 		next_f = sugov_next_freq_shared(sg_cpu, time);
@@ -711,6 +708,7 @@ static void sugov_work(struct kthread_work *work)
 		 * SSPM DVFS can perform synchronous CSRAM MMIO writes.
 		 * Keep it outside the scheduler's rq->lock update-util path.
 		 */
+		freq = mt_cpufreq_find_close_freq(cid, freq);
 		mt_cpufreq_set_by_wfi_load_cluster(cid, freq);
 		policy->cur = freq;
 		__cpufreq_notifier_fp(cid, freq);
