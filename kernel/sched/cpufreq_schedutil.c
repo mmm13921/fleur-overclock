@@ -163,8 +163,7 @@ static bool sugov_update_next_freq(struct sugov_policy *sg_policy, u64 time,
 	return true;
 }
 
-#ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
-#else
+#ifndef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
 static void sugov_fast_switch(struct sugov_policy *sg_policy, u64 time,
 			      unsigned int next_freq)
 {
@@ -186,6 +185,8 @@ static void sugov_fast_switch(struct sugov_policy *sg_policy, u64 time,
 	}
 }
 
+#endif /* !CONFIG_MTK_TINYSYS_SSPM_SUPPORT */
+
 static void sugov_deferred_update(struct sugov_policy *sg_policy, u64 time,
 				  unsigned int next_freq)
 {
@@ -197,7 +198,6 @@ static void sugov_deferred_update(struct sugov_policy *sg_policy, u64 time,
 		irq_work_queue(&sg_policy->irq_work);
 	}
 }
-#endif
 
 #ifdef CONFIG_NONLINEAR_FREQ_CTL
 
@@ -585,11 +585,7 @@ static void sugov_update_single(struct update_util_data *hook, u64 time,
 	}
 
 #ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
-	if (sugov_update_next_freq(sg_policy, time, next_f)) {
-		mt_cpufreq_set_by_wfi_load_cluster(cid, next_f);
-		policy->cur = next_f;
-		trace_sched_util(cid, next_f, time);
-	}
+	sugov_deferred_update(sg_policy, time, next_f);
 #else
 
 	/*
@@ -604,7 +600,9 @@ static void sugov_update_single(struct update_util_data *hook, u64 time,
 	}
 #endif
 
+#ifndef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
 	__cpufreq_notifier_fp(cid, next_f);
+#endif
 	raw_spin_unlock(&sg_policy->update_lock);
 
 }
@@ -669,12 +667,7 @@ sugov_update_shared(struct update_util_data *hook, u64 time, unsigned int flags)
 		next_f = sugov_next_freq_shared(sg_cpu, time);
 
 #ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
-		if (sugov_update_next_freq(sg_policy, time, next_f)) {
-			next_f = mt_cpufreq_find_close_freq(cid, next_f);
-			mt_cpufreq_set_by_wfi_load_cluster(cid, next_f);
-			__cpufreq_notifier_fp(cid, next_f);
-			trace_sched_util(cid, next_f, time);
-		}
+		sugov_deferred_update(sg_policy, time, next_f);
 #else
 		if (sg_policy->policy->fast_switch_enabled)
 			sugov_fast_switch(sg_policy, time, next_f);
@@ -709,7 +702,22 @@ static void sugov_work(struct kthread_work *work)
 	raw_spin_unlock_irqrestore(&sg_policy->update_lock, flags);
 
 	mutex_lock(&sg_policy->work_lock);
+#ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
+	{
+		struct cpufreq_policy *policy = sg_policy->policy;
+		int cid = arch_cpu_cluster_id(policy->cpu);
+
+		/*
+		 * SSPM DVFS can perform synchronous CSRAM MMIO writes.
+		 * Keep it outside the scheduler's rq->lock update-util path.
+		 */
+		mt_cpufreq_set_by_wfi_load_cluster(cid, freq);
+		policy->cur = freq;
+		__cpufreq_notifier_fp(cid, freq);
+	}
+#else
 	__cpufreq_driver_target(sg_policy->policy, freq, CPUFREQ_RELATION_L);
+#endif
 	mutex_unlock(&sg_policy->work_lock);
 }
 
@@ -1013,7 +1021,16 @@ static int sugov_init(struct cpufreq_policy *policy)
 
 	policy->dvfs_possible_from_any_cpu = true;
 
+#ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
+	/*
+	 * SSPM DVFS is not a fast-switch operation: it writes the cluster
+	 * request through CSRAM. Force the schedutil worker path so this
+	 * operation never runs while rq->lock is held.
+	 */
+	cpufreq_disable_fast_switch(policy);
+#else
 	cpufreq_enable_fast_switch(policy);
+#endif
 
 	sg_policy = sugov_policy_alloc(policy);
 	if (!sg_policy) {
