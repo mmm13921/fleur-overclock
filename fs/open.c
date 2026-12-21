@@ -18,7 +18,6 @@
 #include <linux/security.h>
 #include <linux/mount.h>
 #include <linux/fcntl.h>
-#include <uapi/linux/openat2.h>
 #include <linux/slab.h>
 #include <linux/uaccess.h>
 #include <linux/fs.h>
@@ -364,7 +363,7 @@ extern bool __ksu_is_allow_uid_for_current(uid_t uid);
 extern int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode,
 			int *flags);
 #endif
-long do_faccessat(int dfd, const char __user *filename, int mode, int flags)
+long do_faccessat(int dfd, const char __user *filename, int mode)
 {
 	const struct cred *old_cred;
 	struct cred *override_cred;
@@ -481,15 +480,14 @@ out:
 	return res;
 }
 
-SYSCALL_DEFINE4(faccessat, int, dfd, const char __user *, filename, int, mode,
-			int, flags)
+SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
 {
-	return do_faccessat(dfd, filename, mode, flags);
+	return do_faccessat(dfd, filename, mode);
 }
 
 SYSCALL_DEFINE2(access, const char __user *, filename, int, mode)
 {
-	return do_faccessat(AT_FDCWD, filename, mode, 0);
+	return do_faccessat(AT_FDCWD, filename, mode);
 }
 
 int ksys_chdir(const char __user *filename)
@@ -516,12 +514,6 @@ dput_and_out:
 	}
 out:
 	return error;
-}
-
-SYSCALL_DEFINE4(faccessat2, int, dfd, const char __user *, filename, int, mode,
-			int, flags)
-{
-	return do_faccessat(dfd, filename, mode, flags);
 }
 
 SYSCALL_DEFINE1(chdir, const char __user *, filename)
@@ -1165,44 +1157,12 @@ SYSCALL_DEFINE3(open, const char __user *, filename, int, flags, umode_t, mode)
 
 	return do_sys_open(AT_FDCWD, filename, flags, mode);
 }
+
 SYSCALL_DEFINE4(openat, int, dfd, const char __user *, filename, int, flags,
 		umode_t, mode)
 {
 	if (force_o_largefile())
 		flags |= O_LARGEFILE;
-
-	return do_sys_open(dfd, filename, flags, mode);
-}
-
-SYSCALL_DEFINE4(openat2, int, dfd, const char __user *, filename,
-		struct open_how __user *, how, size_t, usize)
-{
-	struct open_how how_buf;
-	int flags;
-	umode_t mode;
-
-	if (usize != sizeof(struct open_how))
-		return -EINVAL;
-
-	if (copy_from_user(&how_buf, how, sizeof(how_buf)))
-		return -EFAULT;
-
-	flags = how_buf.flags;
-	mode = how_buf.mode;
-
-	if (flags & ~(O_RDONLY | O_WRONLY | O_RDWR | O_CREAT | O_EXCL | O_NOCTTY |
-		      O_TRUNC | O_APPEND | O_NONBLOCK | O_DSYNC | O_DIRECT |
-		      O_LARGEFILE | O_DIRECTORY | O_NOFOLLOW | O_NOATIME |
-		      O_CLOEXEC | O_PATH | O_TMPFILE | O_SYNC | O_NDELAY))
-		return -EINVAL;
-
-	if ((flags & O_CREAT) || (flags & O_TMPFILE))
-		mode &= 0777;
-	else if (mode != 0)
-		return -EINVAL;
-
-	if ((flags & O_PATH) && (flags & O_CREAT))
-		return -EINVAL;
 
 	return do_sys_open(dfd, filename, flags, mode);
 }

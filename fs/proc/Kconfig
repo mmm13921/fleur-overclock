@@ -103,22 +103,3 @@ config PROC_UID
 	depends on PROC_FS && RT_MUTEXES
 	help
 	Provides aggregated per-uid information under /proc/uid.
-
-config PROC_MEM_NO_FORCE
-	bool "Never use FOLL_FORCE for /proc/<pid>/mem"
-	depends on PROC_FS
-	help
-	  Disable FOLL_FORCE when reading or writing /proc/<pid>/mem.
-	  This prevents writing to read-only memory mappings through
-	  /proc/<pid>/mem unless the process has another legitimate way
-	  to access them. May break debuggers and some root tools.
-
-config PROC_MEM_FORCE_PTRACE
-	bool "Only use FOLL_FORCE for /proc/<pid>/mem when ptraced by parent"
-	depends on PROC_FS && !PROC_MEM_NO_FORCE
-	help
-	  Enable FOLL_FORCE for /proc/<pid>/mem only when the target is
-	  ptraced and its parent is the current process. The default
-	  choice keeps the legacy always-on behavior; the boot parameter
-	  proc_mem.force_override={always,ptrace,never} overrides either
-	  option at boot.
