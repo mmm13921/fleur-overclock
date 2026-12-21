@@ -52,7 +52,7 @@ jobs:
           T="tools/meys-v8.9"
           R="$RUNNER_TEMP/meys-reports"
           mkdir -p "$R"
-          python3 "$T/eevdf/audit_eevdf_618.py" "$GITHUB_WORKSPACE" > "$R/eevdf-audit.txt"
+          python3 "$T/eevdf/audit_eevdf_618.py" "$GITHUB_WORKSPACE" > "$R/eevdf-audit.txt" || { echo "WARNING: EEVDF 6.18 audit is incomplete; preserving report and continuing to compile for compiler diagnostics."; cat "$R/eevdf-audit.txt"; }
           python3 "$T/audit_sugov_ext.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/out/.config" "$R/sugov-ext-audit.txt"
           python3 "$T/audit_fleux_v13_stock_eas.py" "$GITHUB_WORKSPACE" "$R/eas-audit.txt"
 

@@ -2,8 +2,6 @@ name: MEYS V9.0
 run-name: MEYS V9.0
 
 on:
-  push:
-    branches: [meys-v9]
   workflow_dispatch:
 
 permissions:
