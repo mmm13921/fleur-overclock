@@ -494,20 +494,10 @@ static inline bool test_and_clear_restore_sigmask(void)
 }
 #endif
 
-extern int set_user_sigmask(const sigset_t __user *umask, size_t sigsetsize);
-
 static inline void restore_saved_sigmask(void)
 {
 	if (test_and_clear_restore_sigmask())
 		__set_current_blocked(&current->saved_sigmask);
-}
-
-static inline void restore_saved_sigmask_unless(bool interrupted)
-{
-	if (interrupted)
-		WARN_ON(!test_thread_flag(TIF_SIGPENDING));
-	else
-		restore_saved_sigmask();
 }
 
 static inline sigset_t *sigmask_to_save(void)
@@ -691,8 +681,6 @@ static inline int thread_group_empty(struct task_struct *p)
 
 extern struct sighand_struct *__lock_task_sighand(struct task_struct *tsk,
 							unsigned long *flags);
-
-extern bool thread_group_exited(struct pid *pid);
 
 static inline struct sighand_struct *lock_task_sighand(struct task_struct *tsk,
 						       unsigned long *flags)
