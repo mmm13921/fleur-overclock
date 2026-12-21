@@ -6225,11 +6225,6 @@ static int __init cgroup_disable(char *str)
 			    strcmp(token, ss->legacy_name))
 				continue;
 
-			if (!strcmp(ss->name, "memory") ||
-			    !strcmp(ss->legacy_name, "memory")) {
-				pr_info("Fleux: ignoring cgroup_disable=memory\n");
-				continue;
-			}
 			static_branch_disable(cgroup_subsys_enabled_key[i]);
 			pr_info("Disabling %s control group subsystem\n",
 				ss->name);
