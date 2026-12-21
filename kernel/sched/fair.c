@@ -620,8 +620,8 @@ rb_add_augmented_cached(struct rb_node *node, struct rb_root_cached *tree,
 static void update_min_vruntime(struct cfs_rq *cfs_rq)
 {
 	struct sched_entity *curr = cfs_rq->curr;
-	struct rb_node *leftmost = rb_first_cached(&cfs_rq->tasks_timeline);
-
+	struct rb_node *root = cfs_rq->tasks_timeline.rb_root.rb_node;
+	struct sched_entity *se = root ? __node_2_se(root) : NULL;
 	u64 vruntime = cfs_rq->min_vruntime;
 
 	if (curr) {
@@ -631,17 +631,17 @@ static void update_min_vruntime(struct cfs_rq *cfs_rq)
 			curr = NULL;
 	}
 
-	if (leftmost) { /* non-empty tree */
-		struct sched_entity *se;
-		se = rb_entry(leftmost, struct sched_entity, run_node);
-
+	/*
+	 * EEVDF orders the timeline by virtual deadline, not vruntime.
+	 * Use the augmented root's minimum vruntime, not the leftmost node.
+	 */
+	if (se) {
 		if (!curr)
-			vruntime = se->vruntime;
+			vruntime = se->min_vruntime;
 		else
-			vruntime = min_vruntime(vruntime, se->vruntime);
+			vruntime = min_vruntime(vruntime, se->min_vruntime);
 	}
 
-	/* Keep the weighted virtual-runtime sum relative to min_vruntime. */
 	vruntime = max_vruntime(cfs_rq->min_vruntime, vruntime);
 	if (vruntime != cfs_rq->min_vruntime) {
 		s64 delta = (s64)(vruntime - cfs_rq->min_vruntime);
