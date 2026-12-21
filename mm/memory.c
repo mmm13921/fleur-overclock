@@ -2847,34 +2847,11 @@ void unmap_mapping_range(struct address_space *mapping,
 }
 EXPORT_SYMBOL(unmap_mapping_range);
 
-#ifdef CONFIG_LRU_GEN
-static void lru_gen_enter_fault(struct vm_area_struct *vma)
-{
-	/* the LRU algorithm doesn't apply to sequential or random reads */
-	current->in_lru_fault = !(vma->vm_flags & (VM_SEQ_READ | VM_RAND_READ));
-}
-
-static void lru_gen_exit_fault(void)
-{
-	current->in_lru_fault = false;
-}
-
-static void lru_gen_swap_refault(struct page *page, swp_entry_t entry)
-{
-	void *item;
-	struct address_space *mapping = swap_address_space(entry);
-	pgoff_t index = swp_offset(entry);
-
-	if (!lru_gen_enabled())
-		return;
-
-	rcu_read_lock();
-	item = radix_tree_lookup(&mapping->i_pages, index);
-	rcu_read_unlock();
-	if (radix_tree_exceptional_entry(item))
-		lru_gen_refault(page, item);
-}
-#else
+/*
+ * Fleux V16 does not include the task_struct and workingset hooks required
+ * by this partial LRU_GEN backport. Keep the fault path on the base LRU
+ * behavior until the complete LRU_GEN implementation is ported.
+ */
 static void lru_gen_enter_fault(struct vm_area_struct *vma)
 {
 }
@@ -2886,7 +2863,6 @@ static void lru_gen_exit_fault(void)
 static void lru_gen_swap_refault(struct page *page, swp_entry_t entry)
 {
 }
-#endif /* CONFIG_LRU_GEN */
 
 /*
  * We enter with non-exclusive mmap_sem (to exclude vma changes,
@@ -3064,8 +3040,7 @@ vm_fault_t do_swap_page(struct vm_fault *vmf)
 	} else {
 		do_page_add_anon_rmap(page, vma, vmf->address, exclusive);
 		mem_cgroup_commit_charge(page, memcg, true, false);
-		if (!lru_gen_enabled())
-			activate_page(page);
+		activate_page(page);
 	}
 
 	swap_free(entry);
