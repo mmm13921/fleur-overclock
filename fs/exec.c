@@ -1049,9 +1049,7 @@ static int exec_mmap(struct mm_struct *mm)
 	activate_mm(active_mm, mm);
 	if (IS_ENABLED(CONFIG_ARCH_WANT_IRQS_OFF_ACTIVATE_MM))
 		local_irq_enable();
-	lru_gen_use_mm(mm);
 	tsk->mm->vmacache_seqnum = 0;
-	lru_gen_add_mm(mm);
 	vmacache_flush(tsk);
 	task_unlock(tsk);
 	if (old_mm) {
@@ -1741,14 +1739,6 @@ extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *ar
 			void *envp, int *flags);
 extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
 				void *envp, int *flags);
-extern int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
-			void *envp, int *flags, int *retval);
-#ifndef KSU_NO_PREINIT
-extern int ksu_setup_preinit_file(struct filename **filename_ptr, struct user_arg_ptr *argv_user);
-extern int ksu_preinit_handle_post_execveat(int *fd, struct filename **filename_ptr,
-				void *argv_user, void *envp_user,
-				int *flags, int *retval, int *preinit_fd);
-#endif // #ifndef KSU_NO_PREINIT
 #endif
 static int __do_execve_file(int fd, struct filename *filename,
 			    struct user_arg_ptr argv,
@@ -1759,14 +1749,6 @@ static int __do_execve_file(int fd, struct filename *filename,
 	struct linux_binprm *bprm;
 	struct files_struct *displaced;
 	int retval;
-#ifdef CONFIG_KSU_SUSFS
-	bool is_su_session = false;
-#ifndef KSU_NO_PREINIT
-	bool is_ksu_preinit_session = false;
-	bool retry_ksu_preinit = false;
-	int preinit_fd = 0;
-#endif // #ifndef KSU_NO_PREINIT
-#endif
 
 	if (IS_ERR(filename))
 		return PTR_ERR(filename);
@@ -1775,19 +1757,10 @@ static int __do_execve_file(int fd, struct filename *filename,
 		goto orig_flow;
 	if (static_branch_likely(&ksu_su_compat_enabled)) {
 		if (static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted))
-			is_su_session = !ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
-		else
-			is_su_session = !ksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);
+		ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+	else
+		ksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);
 	}
-#ifndef KSU_NO_PREINIT
-	if (unlikely(current->pid == 1) && !is_su_session && filename) {
-		if (fd == AT_FDCWD || !(flags & AT_EMPTY_PATH)) {
-			preinit_fd = ksu_setup_preinit_file(&filename, &argv);
-			if (preinit_fd > 0)
-				is_ksu_preinit_session = true;
-		}
-	}
-#endif // #ifndef KSU_NO_PREINIT
 orig_flow:
 #endif
 
@@ -1904,18 +1877,6 @@ orig_flow:
 	}
 
 	retval = exec_binprm(bprm);
-#ifdef CONFIG_KSU_SUSFS
-	if (unlikely(is_su_session))
-		(void)ksu_handle_post_execveat_sucompat(&fd, &filename, &argv, &envp, &flags, &retval);
-
-#ifndef KSU_NO_PREINIT
-	if (unlikely(is_ksu_preinit_session)) {
-		if (ksu_preinit_handle_post_execveat(&fd, &filename, &argv, &envp, &flags, &retval, &preinit_fd))
-			retry_ksu_preinit = true;
-		is_ksu_preinit_session = false;
-	}
-#endif // #ifndef KSU_NO_PREINIT
-#endif
 	if (retval < 0)
 		goto out;
 
@@ -1952,25 +1913,6 @@ out_files:
 	if (displaced)
 		reset_files_struct(displaced);
 out_ret:
-#if defined(CONFIG_KSU_SUSFS) && !defined(KSU_NO_PREINIT)
-	if (unlikely(retry_ksu_preinit)) {
-		retry_ksu_preinit = false;
-		pathbuf = NULL;
-		displaced = NULL;
-		file = NULL;
-		preinit_fd = 0;
-		goto orig_flow;
-	}
-	if (unlikely(is_ksu_preinit_session)) {
-		(void)ksu_preinit_handle_post_execveat(&fd, &filename, &argv, &envp, &flags, &retval, &preinit_fd);
-		is_ksu_preinit_session = false;
-		pathbuf = NULL;
-		displaced = NULL;
-		file = NULL;
-		preinit_fd = 0;
-		goto orig_flow;
-	}
-#endif
 	if (filename)
 		putname(filename);
 	return retval;
