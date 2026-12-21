@@ -2,16 +2,13 @@ name: MEYS V9.0
 run-name: MEYS V9.0
 
 on:
-  push:
-    branches:
-      - meys-v9
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: meys-v9-gcc-build
+  group: meys-v9-source-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
