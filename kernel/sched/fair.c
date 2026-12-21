@@ -8233,14 +8233,15 @@ static void task_dead_fair(struct task_struct *p)
 }
 #endif /* CONFIG_SMP */
 
-static unsigned long wakeup_gran(struct sched_entity *se)
+/* EEVDF wakeup preemption is handled by eligibility and virtual deadlines. */
+
+static void set_last_buddy(struct sched_entity *se)
 {
-	unsigned long gran = sysctl_sched_wakeup_granularity;
+	if (entity_is_task(se) && unlikely(task_of(se)->policy == SCHED_IDLE))
+		return;
 
-	/*
-	 * Since its curr running now, convert the gra/* EEVDF wakeup preemption is handled by eligibility and virtual deadlines. */
-
-	if (SCHED_WARN_ON(!se->on_rq))
+	for_each_sched_entity(se) {
+		if (SCHED_WARN_ON(!se->on_rq))
 			return;
 		cfs_rq_of(se)->last = se;
 	}
