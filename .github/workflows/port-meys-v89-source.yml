@@ -108,7 +108,7 @@ jobs:
           grep -q 'gpu_governor_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
           grep -q 'gpu_min_clock_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
           grep -q 'gpu_max_clock_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
-          grep -q '^CONFIG_CPU_FREQ_GOV_CONSERVATIVE=y
+          grep -q '^CONFIG_CPU_FREQ_GOV_CONSERVATIVE=y$' "$RUNNER_TEMP/out/.config"
           grep -q 'cpuidle_apply_runtime_policy' drivers/cpuidle/cpuidle.c
           grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
           grep -q 'b __memcpy' arch/arm64/lib/memmove.S
