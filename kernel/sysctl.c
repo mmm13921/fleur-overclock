@@ -70,6 +70,10 @@
 #include <linux/pipe_fs_i.h>
 #include <linux/userfaultfd_k.h>
 
+/* Bounds for the scheduler wakeup granularity sysctl (nanoseconds). */
+static int min_wakeup_granularity_ns;
+static int max_wakeup_granularity_ns = INT_MAX;
+
 #include "../lib/kstrtox.h"
 
 #include <linux/uaccess.h>
