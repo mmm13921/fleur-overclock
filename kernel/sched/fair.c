@@ -4335,10 +4335,10 @@ place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 {
 	u64 vslice;
 	u64 vruntime = avg_vruntime(cfs_rq);
+	(void)flags;
 	s64 lag = 0;
 
-	if (!se->custom_slice)
-		se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
+	se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
 	vslice = calc_delta_fair(se->slice, se);
 
 	/*
