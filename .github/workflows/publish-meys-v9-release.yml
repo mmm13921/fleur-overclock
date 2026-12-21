@@ -2,6 +2,10 @@ name: Publish MEYS V9.0 Release
 run-name: Publish MEYS V9.0 Release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-meys-v9-release.yml"
   workflow_run:
     workflows: ["MEYS V9.0"]
     types: [completed]
@@ -31,13 +35,15 @@ jobs:
   release:
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      github.event_name == 'workflow_dispatch'
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push'
     runs-on: ubuntu-24.04
     steps:
-      - name: Select successful build
+      - name: Select and validate source build
         id: source
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
           EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -46,12 +52,32 @@ jobs:
         run: |
           set -Eeuo pipefail
           if [[ "$EVENT_NAME" == "workflow_run" ]]; then
-            echo "run_id=$EVENT_RUN_ID" >> "$GITHUB_OUTPUT"
-            echo "sha=$EVENT_SHA" >> "$GITHUB_OUTPUT"
+            RUN_ID="$EVENT_RUN_ID"
+            EXPECTED_SHA="$EVENT_SHA"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            RUN_ID="$INPUT_RUN_ID"
+            EXPECTED_SHA="$INPUT_SHA"
           else
-            echo "run_id=$INPUT_RUN_ID" >> "$GITHUB_OUTPUT"
-            echo "sha=$INPUT_SHA" >> "$GITHUB_OUTPUT"
+            RUN_ID="50858577157"
+            EXPECTED_SHA="6b95ff7e9067031bfd2268bd5e269e213fc4da67"
           fi
+
+          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --json conclusion,headBranch,headSha,name > "$RUNNER_TEMP/build.json"
+
+          python3 - "$RUNNER_TEMP/build.json" "$EXPECTED_SHA" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          expected = sys.argv[2]
+          assert d.get("conclusion") == "success", f"Build did not succeed: {d}"
+          assert d.get("headBranch") == "meys-v9", f"Unexpected build branch: {d}"
+          assert d.get("headSha") == expected, f"Unexpected source SHA: {d}"
+          assert expected == "6b95ff7e9067031bfd2268bd5e269e213fc4da67", f"Unapproved source SHA: {expected}"
+          print("Validated successful MEYS V9.0 build:", d)
+          PY
+
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Download flashable AnyKernel3 artifact from build
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -62,7 +88,6 @@ jobs:
           path: release-assets
 
       - name: Verify package and prepare release notes
-        id: package
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -86,9 +111,10 @@ jobs:
           - Device: Redmi Note 11S 4G (fleur), MediaTek MT6781
           - Compiler/linker: Clang 24 / LLD 24
           - LTO: ThinLTO
+          - Build run: ${{ steps.source.outputs.run_id }}
+          - Source: ${{ steps.source.outputs.sha }}
           - Boot: user-confirmed
           EOF
-          echo "zip=MEYS.V9.0-AnyKernel3.zip" >> "$GITHUB_OUTPUT"
 
       - name: Create or update stable GitHub Release
         env:
@@ -98,10 +124,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           TAG="meys-v9.0-stable"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" MEYS.V9.0-AnyKernel3.zip MEYS.V9.0-AnyKernel3.zip.sha256 --clobber
-            gh release edit "$TAG" --title "MEYS V9.0" --notes-file RELEASE_NOTES.md --latest
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" MEYS.V9.0-AnyKernel3.zip MEYS.V9.0-AnyKernel3.zip.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "MEYS V9.0" --notes-file RELEASE_NOTES.md --latest
           else
             gh release create "$TAG" MEYS.V9.0-AnyKernel3.zip MEYS.V9.0-AnyKernel3.zip.sha256 \
-              --target "$TARGET_SHA" --title "MEYS V9.0" --notes-file RELEASE_NOTES.md --latest
+              --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --title "MEYS V9.0" --notes-file RELEASE_NOTES.md --latest
           fi
