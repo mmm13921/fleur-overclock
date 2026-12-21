@@ -49,6 +49,9 @@ jobs:
           grep -q 'MEYS_OPT_LEVEL' Makefile
           grep -q -- '-fschedule-insns' Makefile
           grep -q -- '-fschedule-insns2' Makefile
+          grep -q 'cc-option,-ftree-vectorize' Makefile
+          grep -q 'cc-option,-ftree-slp-vectorize' Makefile
+          grep -q 'MEYS_GCC_PROFILE' Makefile
           git diff --check
           echo "GCC configuration and compiler profile: PASS"
 
