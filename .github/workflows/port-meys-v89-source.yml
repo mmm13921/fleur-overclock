@@ -172,7 +172,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: MEYS V9.0 - fleur AnyKernel3
-          path: \${{ runner.temp }}/MEYS.V9.0-AnyKernel3.zip
+          path: ${{ runner.temp }}/MEYS.V9.0-AnyKernel3.zip
           if-no-files-found: error
 
       - name: Upload read-only audit and kernel image
