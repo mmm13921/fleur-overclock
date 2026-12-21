@@ -794,6 +794,11 @@ static inline u64 cfs_rq_min_slice(struct cfs_rq *cfs_rq)
  *
  * Which allows an EDF like search on (sub)trees.
  */
+static inline u64 calc_delta_fair(u64 delta, struct sched_entity *se);
+static u64 sched_slice(struct cfs_rq *cfs_rq, struct sched_entity *se);
+static void clear_buddies(struct cfs_rq *cfs_rq, struct sched_entity *se);
+static void place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags);
+
 static inline void set_protect_slice(struct cfs_rq *cfs_rq,
 				     struct sched_entity *se)
 {
@@ -961,8 +966,7 @@ static bool update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	 * EEVDF derives the virtual deadline from the entity's request slice
 	 * and weight. Keep the live base-slice sysctl and custom task slices.
 	 */
-	if (!se->custom_slice)
-		se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
+	se->slice = max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
 
 	se->deadline = se->vruntime + calc_delta_fair(se->slice, se);
 
@@ -975,6 +979,35 @@ static bool update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)
  *
  * vs = s/w
  */
+static u64 __sched_period(unsigned long nr_running)
+{
+	if (unlikely(nr_running > sched_nr_latency))
+		return nr_running * sysctl_sched_min_granularity;
+
+	return sysctl_sched_latency;
+}
+
+static u64 sched_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	u64 slice = __sched_period(cfs_rq->nr_running + !se->on_rq);
+
+	for_each_sched_entity(se) {
+		struct load_weight *load;
+		struct load_weight lw;
+
+		cfs_rq = cfs_rq_of(se);
+		load = &cfs_rq->load;
+		if (unlikely(!se->on_rq)) {
+			lw = cfs_rq->load;
+			update_load_add(&lw, se->load.weight);
+			load = &lw;
+		}
+		slice = __calc_delta(slice, se->load.weight, load);
+	}
+
+	return slice;
+}
+
 static u64 sched_vslice(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
 	return calc_delta_fair(sched_slice(cfs_rq, se), se);
@@ -3196,6 +3229,14 @@ static inline void
 dequeue_load_avg(struct cfs_rq *cfs_rq, struct sched_entity *se) { }
 #endif
 
+static void update_entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	if (!se->on_rq)
+		return;
+
+	se->vlag = avg_vruntime(cfs_rq) - se->vruntime;
+}
+
 static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 			    unsigned long weight, unsigned long runnable)
 {
@@ -4327,10 +4368,6 @@ place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 		se->rel_deadline = 0;
 		return;
 	}
-
-	if (READ_ONCE(sysctl_sched_eevdf_place_deadline_initial) &&
-	    (flags & ENQUEUE_INITIAL))
-		vslice /= 2;
 
 	se->deadline = se->vruntime + vslice;
 }
@@ -8344,7 +8381,6 @@ static void check_preempt_wakeup(struct rq *rq, struct task_struct *p, int wake_
 	 */
 	if (pick_eevdf(cfs_rq) == pse)
 		goto preempt;
-	}
 
 	return;
 
