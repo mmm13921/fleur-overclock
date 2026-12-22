@@ -67,6 +67,15 @@ jobs:
           assert "sched_capacity_margin" in sysctl
           assert "sched_base_slice" not in fair + sysctl + sysctl_h
           assert "sched_eevdf" not in fair + sysctl + sysctl_h
+          assert "proc_douintvec_minmax(table, write" in fair
+          assert "max_sched_granularity_ns" not in sysctl
+          assert "max_wakeup_granularity_ns" not in sysctl
+          assert "static unsigned int min_sched_granularity_ns = 1;" in sysctl
+          import re
+          for name in ("sched_min_granularity_ns", "sched_latency_ns", "sched_wakeup_granularity_ns"):
+              match = re.search(r'\\.procname\\s*=\\s*"' + name + r'"([\\s\\S]*?\\n\\t\\},)', sysctl)
+              assert match, f"missing CFS sysctl: {name}"
+              assert ".extra2" not in match.group(1), f"artificial maximum remains: {name}"
           assert "avg_vruntime" not in sched_h
           assert "vprot" not in entity and "vlag" not in entity
           assert "PLACE_LAG" not in features and "RUN_TO_PARITY" not in features
@@ -167,7 +176,41 @@ jobs:
           test -s "$AK3/Image.gz-dtb"
           cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
           cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
-          sed -i 's/MEYS V8\.8/MEYS V9.0/g; s/MEYS\.V8\.8/MEYS.V9.0/g' "$AK3/anykernel.sh" "$AK3/README.md"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          source = re.sub(r"MEYS V[0-9]+(?:\\.[0-9]+)*", "MEYS V9.0", source)
+          source = re.sub(r"MEYS\\.V[0-9]+(?:\\.[0-9]+)*", "MEYS.V9.0", source)
+          required = (
+              "kernel.string=MEYS V9.0",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.0 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: Fleux-native CFS
+          - CFS tunables: unsigned 32-bit range without artificial upper caps
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
           cat > "$AK3/build-manifest.txt" <<EOF
           kernel=MEYS V9.0
           device=fleur
