@@ -193,7 +193,7 @@ jobs:
                   lines[index] = 'ui_print "MEYS V9.0"'
               elif line.startswith("# AnyKernel3 installer for MEYS V"):
                   lines[index] = "# AnyKernel3 installer for MEYS V9.0."
-          source = "\\n".join(lines) + "\\n"
+          source = "\n".join(lines) + "\n"
           required = (
               "kernel.string=MEYS V9.0",
               "device.name1=fleur",
