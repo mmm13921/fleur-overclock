@@ -110,8 +110,7 @@ static int mtk_cpufreq_set_target(struct cpufreq_policy *policy,
 	struct mtk_cpu_dvfs_info *info = policy->driver_data;
 	unsigned int cluster_id = policy->cpu / 6;
 
-	writel_relaxed(index, info->csram_base + (OFFS_WFI_S + (cluster_id * 4))
-		       );
+	writel_relaxed(index, info->csram_base + (OFFS_WFI_S + (cluster_id * 4)));
 	arch_set_freq_scale(policy->related_cpus,
 			    policy->freq_table[index].frequency,
 			    policy->cpuinfo.max_freq);
@@ -232,7 +231,7 @@ static int mtk_cpufreq_init(struct cpufreq_policy *policy)
 	policy->driver_data = info;
 	policy->clk = info->cpu_clk;
 	policy->freq_table = freq_table;
-	policy->transition_delay_us = 1000; /* us */
+	policy->transition_delay_us = 200; /* us */
 	/* Cluster, ON:1/OFF:0 */
 	cdvfs_d.u.set_fv.arg[0] = policy->cpu / 6;
 	cdvfs_d.u.set_fv.arg[1] = 1;
