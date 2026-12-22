@@ -103,18 +103,28 @@ jobs:
           Stable release for Xiaomi Redmi Note 11S 4G (fleur / MT6781).
 
           ## Changelog
-          - Restored the Fleux V16 CFS scheduler core.
-          - Removed artificial upper limits from the CFS latency and granularity tunables.
-          - Kept sched_base_slice out; this build uses the Fleux V16 CFS implementation, not EEVDF.
-          - Preserved Fleux V16 default SSPM behavior without custom SSPM changes.
-          - Retained the custom sched_capacity_margin default (1280) and its supported range.
-          - Preserved the existing Fleux V16 base and AnyKernel3 installer.
+
+          ### Scheduler
+          - Restored the Fleux V16 CFS scheduler core; this release is CFS-based, not EEVDF.
+          - Removed the artificial upper limits previously imposed on CFS latency and granularity tunables.
+          - Kept `sched_base_slice` out of the interface; it is not part of this CFS implementation.
+          - Corrected CFS tunable audit/parsing and retained the valid `sched_tunable_scaling` enum limits.
+          - Preserved `sched_capacity_margin` with a default of 1280 and a supported range of 0–4096.
+
+          ### CPU frequency / SSPM
+          - Restored the Fleux V16 default SSPM and schedutil behavior.
+          - Kept SSPM free of custom modifications in this release.
+          - No new CPU/GPU overclock, voltage, or OPP changes were introduced.
+
+          ### Packaging
+          - Fixed AnyKernel3 installer newline generation and version normalization.
+          - Retained the Fleux V16 base and validated the generated AnyKernel3 package.
 
           ## Validation
-          - Build: successful GitHub Actions run 51011301472.
-          - Source: `ed68edda7029e1139325965581e3828fd7e2f612`.
-          - AnyKernel3 ZIP integrity: verified before publication.
-          - Freeze issue: user-reported as resolved on the device.
+          - GitHub Actions build #133: successful (run 51011301472).
+          - Source commit: `ed68edda7029e1139325965581e3828fd7e2f612`.
+          - AnyKernel3 ZIP integrity and installer shell syntax: verified.
+          - Device freeze issue: reported resolved by the user; not an independent benchmark or stress-test claim.
           EOF
 
       - name: Create or update stable GitHub Release
