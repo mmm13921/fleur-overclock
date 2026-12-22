@@ -72,8 +72,8 @@ jobs:
           assert "max_wakeup_granularity_ns" not in sysctl
           assert "static unsigned int min_sched_granularity_ns = 1;" in sysctl
           for name in ("sched_min_granularity_ns", "sched_latency_ns", "sched_wakeup_granularity_ns"):
-              start = sysctl.index(f'.procname\\t= "{name}"')
-              end = sysctl.index("\\n\\t},", start)
+              start = sysctl.index(f'.procname\t= "{name}"')
+              end = sysctl.index("\n\t},", start)
               entry = sysctl[start:end]
               assert ".extra2" not in entry, f"artificial maximum remains: {name}"
               if name == "sched_min_granularity_ns":
