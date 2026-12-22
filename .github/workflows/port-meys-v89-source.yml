@@ -73,9 +73,14 @@ jobs:
           assert "static unsigned int min_sched_granularity_ns = 1;" in sysctl
           import re
           for name in ("sched_min_granularity_ns", "sched_latency_ns", "sched_wakeup_granularity_ns"):
-              match = re.search(r'\\.procname\\s*=\\s*"' + name + r'"([\\s\\S]*?\\n\\t\\},)', sysctl)
-              assert match, f"missing CFS sysctl: {name}"
-              assert ".extra2" not in match.group(1), f"artificial maximum remains: {name}"
+              start = sysctl.index(f'.procname\\t= "{name}"')
+              end = sysctl.index("\\n\\t},", start)
+              entry = sysctl[start:end]
+              assert ".extra2" not in entry, f"artificial maximum remains: {name}"
+              if name == "sched_min_granularity_ns":
+                  assert ".extra1" in entry, "minimum granularity must stay non-zero"
+              else:
+                  assert ".extra1" not in entry, f"artificial minimum remains: {name}"
           assert "avg_vruntime" not in sched_h
           assert "vprot" not in entity and "vlag" not in entity
           assert "PLACE_LAG" not in features and "RUN_TO_PARITY" not in features
