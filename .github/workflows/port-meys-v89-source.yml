@@ -52,7 +52,27 @@ jobs:
           T="tools/meys-v8.9"
           R="$RUNNER_TEMP/meys-reports"
           mkdir -p "$R"
-          python3 "$T/eevdf/audit_eevdf_618.py" "$GITHUB_WORKSPACE" > "$R/eevdf-audit.txt" || { echo "WARNING: EEVDF 6.18 audit is incomplete; preserving report and continuing to compile for compiler diagnostics."; cat "$R/eevdf-audit.txt"; }
+          python3 - <<'PY' > "$R/fleux-cfs-audit.txt"
+          from pathlib import Path
+          fair = Path("kernel/sched/fair.c").read_text()
+          sched_h = Path("kernel/sched/sched.h").read_text()
+          entity = Path("include/linux/sched.h").read_text()
+          sysctl_h = Path("include/linux/sched/sysctl.h").read_text()
+          sysctl = Path("kernel/sysctl.c").read_text()
+          features = Path("kernel/sched/features.h").read_text()
+          assert "static void update_min_vruntime" in fair
+          assert "wakeup_preempt_entity" in fair
+          assert "sysctl_sched_wakeup_granularity" in fair
+          assert "sysctl_sched_min_granularity" in fair
+          assert "sched_capacity_margin" in sysctl
+          assert "sched_base_slice" not in fair + sysctl + sysctl_h
+          assert "sched_eevdf" not in fair + sysctl + sysctl_h
+          assert "avg_vruntime" not in sched_h
+          assert "vprot" not in entity and "vlag" not in entity
+          assert "PLACE_LAG" not in features and "RUN_TO_PARITY" not in features
+          print("Fleux V16 CFS scheduler core: PASS")
+          print("Native CFS tunables restored; MEYS sched_capacity_margin retained (default 1280).")
+          PY
           python3 "$T/audit_sugov_ext.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/out/.config" "$R/sugov-ext-audit.txt"
           python3 "$T/audit_fleux_v13_stock_eas.py" "$GITHUB_WORKSPACE" "$R/eas-audit.txt"
 
@@ -112,7 +132,9 @@ jobs:
           grep -q 'cpuidle_apply_runtime_policy' drivers/cpuidle/cpuidle.c
           grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
           grep -q 'b __memcpy' arch/arm64/lib/memmove.S
-          grep -q 'sched_base_slice' kernel/sysctl.c
+          grep -q 'sched_capacity_margin' kernel/sysctl.c
+          grep -q 'sysctl_sched_wakeup_granularity' kernel/sched/fair.c
+          ! grep -q 'sched_base_slice' kernel/sysctl.c
           grep -q 'capacity_margin' kernel/sched/fair.c
           git diff --check
 

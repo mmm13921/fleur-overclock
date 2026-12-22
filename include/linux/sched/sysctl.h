@@ -22,14 +22,9 @@ enum { sysctl_hung_task_timeout_secs = 0 };
 
 extern unsigned int sysctl_sched_latency;
 extern unsigned int sysctl_sched_min_granularity;
-extern unsigned int sysctl_sched_base_slice;
-extern unsigned int sysctl_sched_eevdf_place_lag;
-extern unsigned int sysctl_sched_eevdf_place_deadline_initial;
-extern unsigned int sysctl_sched_eevdf_place_rel_deadline;
-extern unsigned int sysctl_sched_eevdf_run_to_parity;
-extern unsigned int sysctl_sched_eevdf_preempt_short;
 extern unsigned int sysctl_sched_sync_hint_enable;
 extern unsigned int sysctl_sched_cstate_aware;
+extern unsigned int sysctl_sched_wakeup_granularity;
 extern unsigned int sysctl_sched_child_runs_first;
 
 enum sched_tunable_scaling {

@@ -4,11 +4,7 @@
  * them to run sooner, but does not allow tons of sleepers to
  * rip the spread apart.
  */
-SCHED_FEAT(PLACE_LAG, true)
-SCHED_FEAT(PLACE_DEADLINE_INITIAL, true)
-SCHED_FEAT(PLACE_REL_DEADLINE, true)
-SCHED_FEAT(RUN_TO_PARITY, true)
-SCHED_FEAT(PREEMPT_SHORT, true)
+SCHED_FEAT(GENTLE_FAIR_SLEEPERS, true)
 
 /*
  * Place new tasks ahead so that they do not starve already running

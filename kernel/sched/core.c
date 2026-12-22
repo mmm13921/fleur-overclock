@@ -3091,10 +3091,6 @@ static void __sched_fork(unsigned long clone_flags, struct task_struct *p)
 	p->se.prev_sum_exec_runtime	= 0;
 	p->se.nr_migrations		= 0;
 	p->se.vruntime			= 0;
-	p->se.vlag			= 0;
-	p->se.vprot			= 0;
-	p->se.rel_deadline		= 0;
-	p->se.slice			= max_t(u64, 1, READ_ONCE(sysctl_sched_base_slice));
 	INIT_LIST_HEAD(&p->se.group_node);
 
 #ifdef CONFIG_FAIR_GROUP_SCHED

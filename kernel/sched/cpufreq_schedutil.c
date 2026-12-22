@@ -452,8 +452,9 @@ static void sugov_iowait_boost(struct sugov_cpu *sg_cpu, u64 time,
 		return;
 	}
 
-	/* First wakeup after IO: start with minimum boost */
-	sg_cpu->iowait_boost = sg_cpu->min;
+	/* First wakeup after IO: start with aggressive boost */
+	sg_cpu->iowait_boost = max_t(unsigned int,
+		sg_cpu->min, SCHED_CAPACITY_SCALE >> 1);
 }
 
 /**
@@ -1228,7 +1229,11 @@ extern struct cpufreq_governor sugov_ext_gov;
 void sched_cpufreq_governor_change(struct cpufreq_policy *policy,
 				  struct cpufreq_governor *old_gov)
 {
-	if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov || old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov) {
+	if (old_gov == &schedutil_gov || policy->governor == &schedutil_gov
+#ifdef CONFIG_CPU_FREQ_GOV_SUGOV_EXT
+	    || old_gov == &sugov_ext_gov || policy->governor == &sugov_ext_gov
+#endif
+	   ) {
 		/*
 		 * When called from the cpufreq_register_driver() path, the
 		 * cpu_hotplug_lock is already held, so use a work item to
