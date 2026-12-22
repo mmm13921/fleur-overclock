@@ -71,7 +71,6 @@ jobs:
           assert "max_sched_granularity_ns" not in sysctl
           assert "max_wakeup_granularity_ns" not in sysctl
           assert "static unsigned int min_sched_granularity_ns = 1;" in sysctl
-          import re
           for name in ("sched_min_granularity_ns", "sched_latency_ns", "sched_wakeup_granularity_ns"):
               start = sysctl.index(f'.procname\\t= "{name}"')
               end = sysctl.index("\\n\\t},", start)
@@ -186,9 +185,15 @@ jobs:
           import sys
           from pathlib import Path
           path = Path(sys.argv[1])
-          source = path.read_text()
-          source = re.sub(r"MEYS V[0-9]+(?:\\.[0-9]+)*", "MEYS V9.0", source)
-          source = re.sub(r"MEYS\\.V[0-9]+(?:\\.[0-9]+)*", "MEYS.V9.0", source)
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.0"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.0"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.0."
+          source = "\\n".join(lines) + "\\n"
           required = (
               "kernel.string=MEYS V9.0",
               "device.name1=fleur",
