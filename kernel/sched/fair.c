@@ -753,6 +753,20 @@ static inline u64 calc_delta_fair(u64 delta, struct sched_entity *se)
 }
 
 /*
+ * Track the entity's virtual lag while it is runnable. Bound the value
+ * to twice its fair slice (at least one tick), matching Linux 6.6 EEVDF.
+ */
+static void update_entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	s64 lag, limit;
+
+	SCHED_WARN_ON(!se->on_rq);
+	lag = (s64)(avg_vruntime(cfs_rq) - se->vruntime);
+	limit = calc_delta_fair(max_t(u64, 2 * se->slice, TICK_NSEC), se);
+	se->vlag = clamp(lag, -limit, limit);
+}
+
+/*
  * The idea is to set a period in which each task runs once.
  *
  * When there are too many tasks (sched_nr_latency) we have to stretch
@@ -2980,14 +2994,23 @@ dequeue_load_avg(struct cfs_rq *cfs_rq, struct sched_entity *se) { }
 static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 			    unsigned long weight, unsigned long runnable)
 {
+	unsigned long old_weight = se->load.weight;
+
 	if (se->on_rq) {
-		/* commit outstanding execution time */
+		/* Commit execution and remove the old weight from virtual time. */
 		if (cfs_rq->curr == se)
 			update_curr(cfs_rq);
+		else
+			avg_vruntime_sub(cfs_rq, se);
 		account_entity_dequeue(cfs_rq, se);
 		dequeue_runnable_load_avg(cfs_rq, se);
 	}
 	dequeue_load_avg(cfs_rq, se);
+
+	if (!se->on_rq) {
+		/* Preserve virtual lag when the entity's weight changes. */
+		se->vlag = div_s64(se->vlag * old_weight, weight);
+	}
 
 	se->runnable_weight = runnable;
 	update_load_set(&se->load, weight);
@@ -3006,6 +3029,9 @@ static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 	if (se->on_rq) {
 		account_entity_enqueue(cfs_rq, se);
 		enqueue_runnable_load_avg(cfs_rq, se);
+		/* The current entity is accounted separately by avg_vruntime(). */
+		if (cfs_rq->curr != se)
+			avg_vruntime_add(cfs_rq, se);
 	}
 }
 
@@ -4059,6 +4085,9 @@ place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int initial)
 {
 	u64 vruntime = cfs_rq->min_vruntime;
 
+	/* Preserve the current CFS fair-slice estimate for lag bounds. */
+	se->slice = sched_slice(cfs_rq, se);
+
 	/*
 	 * The 'current' period is already promised to the current tasks,
 	 * however the extra weight of the new task will slow them down a
@@ -4286,6 +4315,8 @@ dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 
 	clear_buddies(cfs_rq, se);
 
+	/* Capture lag before removing the entity from the virtual-time average. */
+	update_entity_lag(cfs_rq, se);
 	if (se != cfs_rq->curr)
 		__dequeue_entity(cfs_rq, se);
 	se->on_rq = 0;
