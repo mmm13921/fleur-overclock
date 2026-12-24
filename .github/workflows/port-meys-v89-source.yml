@@ -1,16 +1,16 @@
-name: MEYS V9.0
-run-name: MEYS V9.0
+name: MEYS V9.1
+run-name: MEYS V9.1
 
 on:
   push:
-    branches: [meys-v9]
+    branches: [MEYS-V9.1]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: meys-v9-source-build-${{ github.ref }}
+  group: meys-v91-source-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,10 +18,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
-      - name: Checkout MEYS V9.0 source
+      - name: Checkout MEYS V9.1 source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: meys-v9
+          ref: ${{ github.ref_name }}
           fetch-depth: 1
           submodules: recursive
 
@@ -168,7 +168,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           AK3="$RUNNER_TEMP/ak3-v88"
-          ZIP="$RUNNER_TEMP/MEYS.V9.0-AnyKernel3.zip"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-AnyKernel3.zip"
           curl -fL --retry 3 --retry-delay 2 \
             "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
             -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
@@ -188,14 +188,14 @@ jobs:
           lines = path.read_text().splitlines()
           for index, line in enumerate(lines):
               if line.startswith("kernel.string="):
-                  lines[index] = "kernel.string=MEYS V9.0"
+                  lines[index] = "kernel.string=MEYS V9.1"
               elif line.startswith('ui_print "MEYS V'):
-                  lines[index] = 'ui_print "MEYS V9.0"'
+                  lines[index] = 'ui_print "MEYS V9.1"'
               elif line.startswith("# AnyKernel3 installer for MEYS V"):
-                  lines[index] = "# AnyKernel3 installer for MEYS V9.0."
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1."
           source = "\n".join(lines) + "\n"
           required = (
-              "kernel.string=MEYS V9.0",
+              "kernel.string=MEYS V9.1",
               "device.name1=fleur",
               ". tools/ak3-core.sh;",
               "dump_boot;",
@@ -207,7 +207,7 @@ jobs:
           path.write_text(source)
           PY
           cat > "$AK3/README.md" <<'EOF'
-          # MEYS V9.0 — fleur
+          # MEYS V9.1 — fleur
           
           - Base: Fleux V16
           - Scheduler: Fleux-native CFS
@@ -222,13 +222,13 @@ jobs:
           test -x "$AK3/anykernel.sh"
           test -x "$AK3/tools/ak3-core.sh"
           cat > "$AK3/build-manifest.txt" <<EOF
-          kernel=MEYS V9.0
+          kernel=MEYS V9.1
           device=fleur
           base=Fleux V16
           base_repository=daliboss/fleux-kernel
           base_commit=08061135a0660f91b915d65a079421ecb1422b53
           source_repository=mmm13921/fleur-overclock
-          source_branch=meys-v9
+          source_branch=MEYS-V9.1
           source_commit=$GITHUB_SHA
           compiler=Clang 24
           linker=LLD 24
@@ -249,11 +249,11 @@ jobs:
           unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
           sha256sum "$ZIP"
 
-      - name: Upload flashable MEYS V9.0 AnyKernel3 ZIP
+      - name: Upload flashable MEYS V9.1 AnyKernel3 ZIP
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: MEYS V9.0 - fleur AnyKernel3
-          path: ${{ runner.temp }}/MEYS.V9.0-AnyKernel3.zip
+          name: MEYS V9.1 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-AnyKernel3.zip
           if-no-files-found: error
 
       - name: Upload read-only audit and kernel image
