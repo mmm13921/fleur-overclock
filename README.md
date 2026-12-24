@@ -39,4 +39,4 @@ The kernel is distributed under the licenses stated in `COPYING` and the individ
 
 ## EEVDF backport status
 
-Stage 1 adds Linux 6.6-based virtual-time accounting and entity eligibility groundwork. CFS task selection remains active until the later EEVDF core stage is implemented and boot-tested.
+Stage 1 adds Linux 6.6-based virtual-time accounting and entity eligibility groundwork. Stage 2 adds bounded virtual-lag tracking and weight-change accounting for fairness, including use of the sched_entity Android KABI reserves. CFS task selection remains active until the later EEVDF core stage is implemented and boot-tested. Each stage is built and boot-tested independently before it is merged into the MEYS V9.1 main branch.
