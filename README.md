@@ -35,3 +35,8 @@ The source is built through GitHub Actions using the `fleur_defconfig` configura
 This branch imports the Fleux V15 kernel source as its upstream starting point. MEYS-specific changes are maintained as separate commits in this repository. Original copyright notices, license texts, and required source attribution remain part of the source tree.
 
 The kernel is distributed under the licenses stated in `COPYING` and the individual source files.
+
+
+## EEVDF backport status
+
+Stage 1 adds Linux 6.6-based virtual-time accounting and entity eligibility groundwork. CFS task selection remains active until the later EEVDF core stage is implemented and boot-tested.
