@@ -81,9 +81,9 @@ jobs:
               else:
                   assert ".extra1" not in entry, f"artificial minimum remains: {name}"
           assert "avg_vruntime" in sched_h and "avg_load" in sched_h
-assert "avg_vruntime_add(cfs_rq, se)" in fair
-assert "avg_vruntime_sub(cfs_rq, se)" in fair
-assert "int entity_eligible(" in fair
+          assert "avg_vruntime_add(cfs_rq, se)" in fair
+          assert "avg_vruntime_sub(cfs_rq, se)" in fair
+          assert "int entity_eligible(" in fair
           assert "vprot" not in entity and "vlag" not in entity
           assert "PLACE_LAG" not in features and "RUN_TO_PARITY" not in features
           print("MEYS EEVDF Stage 1 virtual-time accounting: PASS")
