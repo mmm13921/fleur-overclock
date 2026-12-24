@@ -90,14 +90,14 @@ jobs:
           assert "update_entity_lag(cfs_rq, se)" in fair
           assert "se->slice = sched_slice(cfs_rq, se)" in fair
           reweight_start = fair.index("static void reweight_entity(")
-          reweight_end = fair.index("\\nvoid reweight_task(", reweight_start)
+          reweight_end = fair.index("\nvoid reweight_task(", reweight_start)
           reweight = fair[reweight_start:reweight_end]
           assert "avg_vruntime_sub(cfs_rq, se)" in reweight
           assert "avg_vruntime_add(cfs_rq, se)" in reweight
           assert "se->vlag = div_s64(se->vlag * old_weight, weight)" in reweight
           assert "__pick_eevdf" not in fair, "task selection belongs to a later stage"
           assert "PLACE_LAG" not in features and "RUN_TO_PARITY" not in features
-          print("MEYS EEVDF Stage 2 virtual-time accounting: PASS")
+          print("MEYS EEVDF Stage 2 lag and reweight accounting: PASS")
           print("Native CFS tunables restored; MEYS sched_capacity_margin retained (default 1280).")
           PY
           python3 "$T/audit_sugov_ext.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/out/.config" "$R/sugov-ext-audit.txt"
