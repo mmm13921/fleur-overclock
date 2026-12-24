@@ -1,0 +1,271 @@
+name: MEYS V9.1 - EEVDF Stage 1
+run-name: MEYS V9.1 - EEVDF Stage 1
+
+on:
+  push:
+    branches: [eevdf/stage-1-virtual-time]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meys-v91-eevdf-s1-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout MEYS V9.1 EEVDF Stage 1 source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Install build dependencies and LLVM 24
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential flex gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev libncurses-dev python3 zip unzip curl dwarves
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          chmod +x "$RUNNER_TEMP/llvm.sh"
+          sudo "$RUNNER_TEMP/llvm.sh" 24
+          sudo apt-get install -y clang-24 lld-24 llvm-24 llvm-24-tools
+          echo "/usr/lib/llvm-24/bin" >> "$GITHUB_PATH"
+          /usr/lib/llvm-24/bin/clang --version
+
+      - name: Generate configuration from committed fleur_defconfig
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+
+      - name: Audit committed source and configuration (read-only)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          T="tools/meys-v8.9"
+          R="$RUNNER_TEMP/meys-reports"
+          mkdir -p "$R"
+          python3 - <<'PY' > "$R/fleux-cfs-audit.txt"
+          from pathlib import Path
+          fair = Path("kernel/sched/fair.c").read_text()
+          sched_h = Path("kernel/sched/sched.h").read_text()
+          entity = Path("include/linux/sched.h").read_text()
+          sysctl_h = Path("include/linux/sched/sysctl.h").read_text()
+          sysctl = Path("kernel/sysctl.c").read_text()
+          features = Path("kernel/sched/features.h").read_text()
+          assert "static void update_min_vruntime" in fair
+          assert "wakeup_preempt_entity" in fair
+          assert "sysctl_sched_wakeup_granularity" in fair
+          assert "sysctl_sched_min_granularity" in fair
+          assert "sched_capacity_margin" in sysctl
+          assert "sched_base_slice" not in fair + sysctl + sysctl_h
+          assert "sched_eevdf" not in fair + sysctl + sysctl_h
+          assert "proc_douintvec_minmax(table, write" in fair
+          assert "max_sched_granularity_ns" not in sysctl
+          assert "max_wakeup_granularity_ns" not in sysctl
+          assert "static unsigned int min_sched_granularity_ns = 1;" in sysctl
+          for name in ("sched_min_granularity_ns", "sched_latency_ns", "sched_wakeup_granularity_ns"):
+              start = sysctl.index(f'.procname\t= "{name}"')
+              end = sysctl.index("\n\t},", start)
+              entry = sysctl[start:end]
+              assert ".extra2" not in entry, f"artificial maximum remains: {name}"
+              if name == "sched_min_granularity_ns":
+                  assert ".extra1" in entry, "minimum granularity must stay non-zero"
+              else:
+                  assert ".extra1" not in entry, f"artificial minimum remains: {name}"
+          assert "avg_vruntime" in sched_h and "avg_load" in sched_h
+assert "avg_vruntime_add(cfs_rq, se)" in fair
+assert "avg_vruntime_sub(cfs_rq, se)" in fair
+assert "int entity_eligible(" in fair
+          assert "vprot" not in entity and "vlag" not in entity
+          assert "PLACE_LAG" not in features and "RUN_TO_PARITY" not in features
+          print("MEYS EEVDF Stage 1 virtual-time accounting: PASS")
+          print("Native CFS tunables restored; MEYS sched_capacity_margin retained (default 1280).")
+          PY
+          python3 "$T/audit_sugov_ext.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/out/.config" "$R/sugov-ext-audit.txt"
+          python3 "$T/audit_fleux_v13_stock_eas.py" "$GITHUB_WORKSPACE" "$R/eas-audit.txt"
+
+          grep -q '^CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ENERGY_MODEL=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_MTK_UNIFY_POWER=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_LTO_CLANG=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_THINLTO=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_BPF_JIT_ALWAYS_ON=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_F2FS_FS=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_FUSE_FS=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_KSU=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_KSU_SUSFS=y$' "$RUNNER_TEMP/out/.config"
+
+          test -e drivers/kernelsu/Kconfig
+          grep -q 'config KSU_SUSFS' KernelSU/kernel/Kconfig
+          grep -q 'fuse_passthrough_read_iter' fs/fuse/passthrough.c
+          grep -q 'fuse_passthrough_write_iter' fs/fuse/passthrough.c
+          grep -q 'fuse_passthrough_mmap' fs/fuse/passthrough.c
+
+          grep -q 'opp-hz = /bits/ 64 <2055000000>' arch/arm64/boot/dts/mediatek/mt6781.dts
+          grep -q 'GPUOP(1000000, 90000, 100000' drivers/gpu/mediatek/gpufreq/v1/include/mt6781/mtk_gpufreq_internal_plat.h
+          grep -q 'find_energy_efficient_cpu' kernel/sched/fair.c
+          grep -q 'MEYS_ENABLE_GLOBAL_ISEL' Makefile
+          grep -q -- '-enable-misched' Makefile
+          grep -q 'MEYS_OPT_LEVEL ?= 3' Makefile
+          grep -q 'cc-option,-moutline' Makefile
+          grep -q 'cc-option,-fvectorize' Makefile
+          grep -q 'cc-option,-fslp-vectorize' Makefile
+          grep -q 'MEYS_AUTOFDO_PROFILE' Makefile
+
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("drivers/misc/mediatek/eccci/hif/ccci_hif_dpmaif.c").read_text()
+          start = source.index("static void dpmaif_sysresume(void)")
+          end = source.index("\n}", start) + 2
+          fn = source[start:end]
+          assert "if (!dpmaif_ctrl)" in fn
+          assert "ccci_fsm_get_md_state" in fn
+          assert "md_state != READY && md_state != EXCEPTION" in fn
+          print("DPMAIF resume guards: PASS")
+          PY
+
+          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_CPU_FREQ_GOV_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+          grep -q 'MEYS_GPU_GOVERNOR_LAYER' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'kobject_create_and_add("gpu", kernel_kobj)' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'meys_gpu_select_opp(READ_ONCE(gpu_av_loading)' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_governor_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_min_clock_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_max_clock_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q '^CONFIG_CPU_FREQ_GOV_CONSERVATIVE=y$' "$RUNNER_TEMP/out/.config"
+          grep -q 'cpuidle_apply_runtime_policy' drivers/cpuidle/cpuidle.c
+          grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
+          grep -q 'b __memcpy' arch/arm64/lib/memmove.S
+          grep -q 'sched_capacity_margin' kernel/sysctl.c
+          grep -q 'sysctl_sched_wakeup_granularity' kernel/sched/fair.c
+          ! grep -q 'sched_base_slice' kernel/sysctl.c
+          grep -q 'capacity_margin' kernel/sched/fair.c
+          git diff --check
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S1-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S1"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S1"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 1."
+          source = "\n".join(lines) + "\n"
+          required = (
+              "kernel.string=MEYS V9.1 EEVDF S1",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.1 EEVDF Stage 1 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: CFS selection retained; EEVDF virtual-time accounting and eligibility groundwork backported from Linux 6.6
+          - CFS tunables: unsigned 32-bit range without artificial upper caps
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.1 EEVDF Stage 1
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.1 EEVDF Stage 1 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.1 EEVDF Stage 1 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S1-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
