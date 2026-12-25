@@ -70,6 +70,7 @@ jobs:
           assert "int sched_base_slice_handler(" in fair
           assert "sched_base_slice_handler" in sysctl_h and "sched_base_slice_handler" in sysctl
           assert "4000000000U" in sysctl and "se->slice = sysctl_sched_base_slice" in fair
+          assert "check_spread" not in fair
           assert "avg_vruntime" in sched and "avg_vruntime_add(cfs_rq, se)" in fair
           assert "avg_vruntime_sub(cfs_rq, se)" in fair and "int entity_eligible(" in fair
           assert "ANDROID_KABI_USE(1, s64 vlag)" in entity
@@ -80,14 +81,14 @@ jobs:
           assert "RUN_TO_PARITY" in fair + features
           assert "PLACE_LAG" in features and "PLACE_DEADLINE_INITIAL" in features
           for name in ("sysctl_sched_latency", "sysctl_sched_min_granularity",
-                       "sysctl_sched_base_slice", "sched_nr_latency",
+                       "sysctl_sched_wakeup_granularity", "sched_nr_latency",
                        "__sched_period", "sched_slice(", "sched_vslice("):
               assert name not in fair, f"legacy CFS code remains: {name}"
           for name in ("sched_latency_ns", "sched_min_granularity_ns",
                        "sched_wakeup_granularity_ns"):
               assert f'.procname\t= "{name}"' not in sysctl and name not in sysctl_h
           base = sysctl.index('.procname\t= "sched_base_slice"')
-          table = sysctl.index("static struct ctl_table kern_table[]")
+          table = sysctl.index("static struct ctl_table kern_table[] = {")
           debug = sysctl.index("#ifdef CONFIG_SCHED_DEBUG", table)
           assert base < debug, "sched_base_slice hidden by CONFIG_SCHED_DEBUG"
           assert "u64 slice = se->slice;" in fair
