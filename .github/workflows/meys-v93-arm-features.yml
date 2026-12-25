@@ -1,0 +1,1886 @@
+name: MEYS V9.3
+run-name: MEYS V9.3
+
+on:
+  push:
+    branches: [test/meys-v9.3-arm-software-features]
+    paths:
+      - '**'
+      - '.github/workflows/meys-v93-arm-features.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: meys-v93-arm-features-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout MEYS V9.3 ARM software test
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Install build dependencies and LLVM 24
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential flex gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev libncurses-dev python3 zip unzip curl dwarves
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          chmod +x "$RUNNER_TEMP/llvm.sh"
+          sudo "$RUNNER_TEMP/llvm.sh" 24
+          sudo apt-get install -y clang-24 lld-24 llvm-24 llvm-24-tools
+          echo "/usr/lib/llvm-24/bin" >> "$GITHUB_PATH"
+          /usr/lib/llvm-24/bin/clang --version
+
+      - name: Configure MEYS V9.3 ARM software test
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+          scripts/config --file "$RUNNER_TEMP/out/.config" --set-str LOCALVERSION "-MEYS-V9.3"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+          grep -q '^CONFIG_LOCALVERSION="-MEYS-V9.3"$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_DEFLATE=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_SMP=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_NR_CPUS=8$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_LTO_CLANG=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_THINLTO=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_LSE_ATOMICS=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_DEFAULT_CFQ=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_MQ_IOSCHED_DEADLINE=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_1286807=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_2441007=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_4118414=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_CRYPTO=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_AES_ARM64=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_AES_ARM64_CE=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_AES_ARM64_CE_CCM=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_AES_ARM64_CE_BLK=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_AES_ARM64_BS=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_GHASH_ARM64_CE=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_SHA1_ARM64_CE=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_SHA2_ARM64_CE=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_SHA512_ARM64_CE=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_SHA3_ARM64=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_SM3_ARM64_CE=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_SM4_ARM64_CE=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_CRC32_ARM64_CE=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_CHACHA20_NEON=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CRYPTO_POLY1305_NEON=y          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build Image.gz-dtb with Clang 24, ThinLTO and ARM software features
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          installer_base=MEYS V8.8 AnyKernel3
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload flashable kernel ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test
+          path: |
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 ARM software test diagnostics
+          path: |
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
