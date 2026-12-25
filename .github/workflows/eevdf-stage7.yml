@@ -125,7 +125,7 @@ jobs:
           migrate = body(
               "static void migrate_task_rq_fair(",
               "static void task_dead_fair(")
-          assert "if (!curr)\n\t\tplace_entity(cfs_rq, se, 0);" in enqueue
+          assert "if (!curr)\n\t\tplace_entity(cfs_rq, se, flags & ENQUEUE_INITIAL);" in enqueue
           assert "if (flags & ENQUEUE_WAKEUP)\n\t\tplace_entity" not in enqueue
           assert "update_entity_lag(cfs_rq, se);" in dequeue
           assert "se->vruntime -= cfs_rq->min_vruntime;" in dequeue
