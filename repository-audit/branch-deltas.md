@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-25  
 **Starting point:** first kernel-builder commit `624aa5665b49b327f0b936492597dc759512dd90` (2026-11-02).  
-**Latest successful CI build:** [run 51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325), branch `test/meys-v9.2-cpu-software`, commit `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`.
+**Current boot-confirmed V9.2 baseline:** [run 51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325), branch `test/meys-v9.2-cpu-software`, commit `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`. The user confirmed successful device boot on 2026-12-25.
 
 ## Live branch tips
 
@@ -15,7 +15,7 @@
 | `MEYS-V9.2` | `12e691034b8181a18268455bb13788c92c611387` | Separate scheduler/I/O Kconfig experiment. |
 | `test/meys-v9.2-arm64-backports` | `dd336e89370a879b668b63fabd517bf625c8b69c` | ARM64 errata backport experiment; no boot confirmation recorded. |
 | `test/meys-v9.2-cpu-effective` | `456bd30ef372b39b22a7b88b3f8cd3b9cf858002` | CPU-effective line plus G200-derived DC ZVA fallback; later head not boot-confirmed in the recorded evidence. |
-| `test/meys-v9.2-cpu-software` | `d425e53f2998d3fc83bba5f05a060a5d5831ba5f` | Latest successful V9.2 CPU software build; compile/package success, boot not confirmed. |
+| `test/meys-v9.2-cpu-software` | `d425e53f2998d3fc83bba5f05a060a5d5831ba5f` | Current boot-confirmed V9.2 CPU-software baseline. |
 
 ## Confirmed MEYS-specific deltas and touched paths
 
@@ -83,7 +83,7 @@ The following counts are from the branch comparisons previously recorded against
 | `test/meys-v9.2-cpu-effective` | 1 | 16 | 1 | `arch/arm64/lib/clear_page.S` |
 | `test/meys-v9.2-cpu-software` | 3 | 23 | 2 | workflow (+4/-1), defconfig (+3), `clear_page.S` (+16/-1) |
 
-The CPU-software branch's latest successful Actions run is [51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325). The exact ZIP is linked from the run artifact. The build is not boot-confirmed.
+The CPU-software branch's successful Actions run is [51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325). The exact ZIP is linked from the run artifact. The user confirmed this exact build boots on the target device.
 
 ## Audit completeness rules
 
