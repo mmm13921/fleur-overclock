@@ -12,11 +12,26 @@
 - **Device status:** compile/package success is established. This run has not been reported as boot-tested; do not mark it as a new boot-confirmed baseline or stable release.
 - **Prior V9.2 boot-confirmed reference:** CPU-effective baseline commit `164230d863b926a826efee162f9d80ee0286ee99` on `test/meys-v9.2-cpu-effective`, as previously confirmed by the user. Do not conflate that boot confirmation with the newer CPU-software branch build.
 
+## Main branch documentation refresh — 2026-12-25
+
+The following documentation commits updated the main branch after the all-branch archive snapshot. They do not change kernel source or constitute a new kernel build:
+- [`99292d6`](https://github.com/mmm13921/fleur-overclock/commit/99292d6b4e17ac27210f7148e65f3dc9e30b66e9) — root README: latest successful build and navigation to the full change ledger.
+- [`0953fc6`](https://github.com/mmm13921/fleur-overclock/commit/0953fc65baf3643a95c6b41baf59a9b33ed62286) — authoritative current project state.
+- [`f59acd7`](https://github.com/mmm13921/fleur-overclock/commit/f59acd77091747cb390fc9f2cc21544296223fc0) — build baselines and CI/boot evidence.
+- [`358cdd6`](https://github.com/mmm13921/fleur-overclock/commit/358cdd609313a890947cfeb607fdaba4e5cfcae1) — project chronology.
+- [`dddda9f`](https://github.com/mmm13921/fleur-overclock/commit/dddda9f3a4af46914eec60599a8a89555561189e) — repository directory map.
+- [`66fad53`](https://github.com/mmm13921/fleur-overclock/commit/66fad539b4fe9e1e4b7b258a3fe9f5c64452d740) — documentation index.
+- [`b6e80ec`](https://github.com/mmm13921/fleur-overclock/commit/b6e80ec925782cbb0ceb0a8a85037c9ca559e3fa) — corrected root README links.
+
+The full first-build-to-current-history ledger is at [ali changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md](../ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md). The 2026-12-20 Git bundle is an immutable historical snapshot, not a live mirror of branch tips changed afterward.
+
+---
+
 ## Current live branch tips checked 2026-12-25
 
 | Branch | Head SHA | Latest known purpose/status |
 |---|---|---|
-| `main` | `d261662e2e9cb0d9568cf8e9d126ab3ec0759cf1` | Repository docs/history updated; no kernel build implied by these documentation commits. |
+| `main` | [live main branch](https://github.com/mmm13921/fleur-overclock/tree/main) | Documentation refresh committed on 2026-12-25; use the live branch link for the current tip. |
 | `MEYS-6.18` | `7a07713a066ffdfdff2235a4cc1acbd2d33890cb` | Separate Linux 6.18 source/porting line; pinctrl ACK API adaptation. |
 | `MEYS-V9.0` | `ed68edda7029e1139325965581e3828fd7e2f612` | V9.0 line; AnyKernel installer newline packaging fix. |
 | `MEYS-V9.1` | `61befcfa5aa9f289ce2675a1fa2a87d5a90e19b6` | V9.1 integrated line; build/publish commit. |
