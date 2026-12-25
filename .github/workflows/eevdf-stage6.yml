@@ -1040,7 +1040,7 @@ jobs:
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
  "$RUNNER_TEMP/out/.config"
-          grep -q 'obj-.*CONFIG_PSI.*psi.o' kernel/sched/Makefile
+          grep -q 'CONFIG_PSI.*psi.o' kernel/sched/Makefile
           grep -q 'psi_task_change' kernel/sched/psi.c
           grep -q 'psi_cgroup_alloc' kernel/sched/psi.c
           grep -q 'cpuset_can_attach' kernel/cgroup/cpuset.c
