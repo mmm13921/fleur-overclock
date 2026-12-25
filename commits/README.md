@@ -3,6 +3,16 @@
 This directory contains a complete Git bundle of the branch and tag refs fetched
 before branch cleanup, plus a readable branch manifest and a deduplicated commit index.
 
+## Current branch heads and latest build
+
+The files `manifest.json`, `branches.tsv` and `commit-index.tsv` describe the archived 2026-12-20 snapshot. They are intentionally immutable historical records and do not update automatically when branches move.
+
+For the live refs checked on 2026-12-25, see [`current-branch-heads.tsv`](current-branch-heads.tsv). The latest successful V9.2 CPU-software build is [Actions run 51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325), branch `test/meys-v9.2-cpu-software`, commit `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`; its AnyKernel3 artifact is `17859822303`. This is compile/package success, not boot confirmation.
+
+The human-readable [full change ledger](../ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md) links the archived history, later main documentation updates, and current branch tips. Do not treat the archive bundle as containing post-2026-12-20 commits.
+
+---
+
 Reassemble and verify the bundle parts in lexical order:
 
 ```sh
