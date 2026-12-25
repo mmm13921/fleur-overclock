@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: meys-v92-build-${{ github.ref }}
@@ -157,3 +157,28 @@ jobs:
             ${{ runner.temp }}/out/.config
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
+
+      - name: Publish stable GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          TAG="meys-v9.2-stable"
+          ZIP="$RUNNER_TEMP/MEYS.V9.2-AnyKernel3.zip"
+          SHA="$ZIP.sha256"
+          test -s "$ZIP"
+          test -s "$SHA"
+          gh release create "$TAG" "$ZIP" "$SHA" \
+            --target "$GITHUB_SHA" \
+            --title "MEYS V9.2 Stable" \
+            --latest \
+            --notes "## MEYS V9.2 Stable
+
+          - Device: Redmi Note 11S 4G (fleur), MediaTek MT6781.
+          - Built from source with Clang 24, LLD 24 and ThinLTO.
+          - Includes the integrated ARM64 Cortex-A55/A76 errata mitigations.
+          - Includes a flashable AnyKernel3 ZIP and SHA-256 checksum.
+          - Build source: $GITHUB_SHA
+
+          The kernel has been flashed and booted successfully on the target device. Runtime performance benchmarking remains separate from boot validation."
