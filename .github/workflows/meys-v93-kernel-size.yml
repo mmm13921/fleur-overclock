@@ -1,9 +1,9 @@
-name: MEYS V9.3 kernel size baseline
-run-name: MEYS V9.3 kernel size baseline
+name: MEYS V9.3 KALLSYMS_ALL size test
+run-name: MEYS V9.3 KALLSYMS_ALL size test
 
 on:
   push:
-    branches: [test/meys-v9.3-kernel-size]
+    branches: [test/meys-v9.3-size-kallsyms-all]
     paths:
       - '**'
       - '.github/workflows/meys-v93-kernel-size.yml'
@@ -52,7 +52,342 @@ jobs:
           grep -q '^CONFIG_SMP=y$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_NR_CPUS=8$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_LTO_CLANG=y$' "$RUNNER_TEMP/out/.config"
-          grep -q '^CONFIG_THINLTO=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_THINLTO=y
+          grep -q '^CONFIG_ARM64_ERRATUM_1286807=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_2441007=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_4118414=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build unchanged Image.gz-dtb
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/vmlinux"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Record exact baseline sizes and sections
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          OUT="$RUNNER_TEMP/out"
+          REPORT="$RUNNER_TEMP/size-baseline.txt"
+          {
+            echo "commit=$GITHUB_SHA"
+            echo "branch=$GITHUB_REF_NAME"
+            echo "compiler=$(/usr/lib/llvm-24/bin/clang --version | head -n 1)"
+            echo
+            echo "== byte sizes =="
+            stat -c '%n %s bytes' "$OUT/vmlinux" \
+              "$OUT/arch/arm64/boot/Image" \
+              "$OUT/arch/arm64/boot/Image.gz" \
+              "$OUT/arch/arm64/boot/Image.gz-dtb"
+            echo
+            echo "== vmlinux section sizes =="
+            /usr/lib/llvm-24/bin/llvm-size -A "$OUT/vmlinux"
+            echo
+            echo "== config =="
+            cp "$OUT/.config" "$RUNNER_TEMP/kernel.config"
+          } | tee "$REPORT"
+
+      - name: Package flashable baseline ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-KALLSYMS-ALL-Test.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          type=size-test-kallsyms-all-disabled
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+          stat -c '%n %s bytes' "$ZIP" | tee -a "$RUNNER_TEMP/size-baseline.txt"
+
+      - name: Upload baseline measurements and flashable ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 KALLSYMS_ALL size test
+          path: |
+            ${{ runner.temp }}/size-baseline.txt
+            ${{ runner.temp }}/kernel.config
+            ${{ runner.temp }}/MEYS.V9.3-Size-Baseline.zip
+            ${{ runner.temp }}/MEYS.V9.3-KALLSYMS-ALL-Test.zip.sha256
+          if-no-files-found: error
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_KALLSYMS=y
+          grep -q '^CONFIG_ARM64_ERRATUM_1286807=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_2441007=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_4118414=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build unchanged Image.gz-dtb
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/vmlinux"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Record exact baseline sizes and sections
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          OUT="$RUNNER_TEMP/out"
+          REPORT="$RUNNER_TEMP/size-baseline.txt"
+          {
+            echo "commit=$GITHUB_SHA"
+            echo "branch=$GITHUB_REF_NAME"
+            echo "compiler=$(/usr/lib/llvm-24/bin/clang --version | head -n 1)"
+            echo
+            echo "== byte sizes =="
+            stat -c '%n %s bytes' "$OUT/vmlinux" \
+              "$OUT/arch/arm64/boot/Image" \
+              "$OUT/arch/arm64/boot/Image.gz" \
+              "$OUT/arch/arm64/boot/Image.gz-dtb"
+            echo
+            echo "== vmlinux section sizes =="
+            /usr/lib/llvm-24/bin/llvm-size -A "$OUT/vmlinux"
+            echo
+            echo "== config =="
+            cp "$OUT/.config" "$RUNNER_TEMP/kernel.config"
+          } | tee "$REPORT"
+
+      - name: Package flashable baseline ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-Size-Baseline.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          type=unchanged-size-baseline
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+          stat -c '%n %s bytes' "$ZIP" | tee -a "$RUNNER_TEMP/size-baseline.txt"
+
+      - name: Upload baseline measurements and flashable ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 size baseline
+          path: |
+            ${{ runner.temp }}/size-baseline.txt
+            ${{ runner.temp }}/kernel.config
+            ${{ runner.temp }}/MEYS.V9.3-Size-Baseline.zip
+            ${{ runner.temp }}/MEYS.V9.3-Size-Baseline.zip.sha256
+          if-no-files-found: error
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^# CONFIG_KALLSYMS_ALL is not set
+          grep -q '^CONFIG_ARM64_ERRATUM_1286807=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_2441007=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_ERRATUM_4118414=y$' "$RUNNER_TEMP/out/.config"
+
+      - name: Build unchanged Image.gz-dtb
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/vmlinux"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz"
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Record exact baseline sizes and sections
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          OUT="$RUNNER_TEMP/out"
+          REPORT="$RUNNER_TEMP/size-baseline.txt"
+          {
+            echo "commit=$GITHUB_SHA"
+            echo "branch=$GITHUB_REF_NAME"
+            echo "compiler=$(/usr/lib/llvm-24/bin/clang --version | head -n 1)"
+            echo
+            echo "== byte sizes =="
+            stat -c '%n %s bytes' "$OUT/vmlinux" \
+              "$OUT/arch/arm64/boot/Image" \
+              "$OUT/arch/arm64/boot/Image.gz" \
+              "$OUT/arch/arm64/boot/Image.gz-dtb"
+            echo
+            echo "== vmlinux section sizes =="
+            /usr/lib/llvm-24/bin/llvm-size -A "$OUT/vmlinux"
+            echo
+            echo "== config =="
+            cp "$OUT/.config" "$RUNNER_TEMP/kernel.config"
+          } | tee "$REPORT"
+
+      - name: Package flashable baseline ZIP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-Size-Baseline.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[i] = "kernel.string=MEYS V9.3"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[i] = 'ui_print "MEYS V9.3"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[i] = "# AnyKernel3 installer for MEYS V9.3."
+          content = "\n".join(lines) + "\n"
+          for required in ("kernel.string=MEYS V9.3", "device.name1=fleur",
+                           ". tools/ak3-core.sh;", "dump_boot;", "write_boot;"):
+              if required not in content:
+                  raise SystemExit("AnyKernel3 validation failed: " + required)
+          path.write_text(content)
+          PY
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.3
+          device=fleur
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          type=unchanged-size-baseline
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+          stat -c '%n %s bytes' "$ZIP" | tee -a "$RUNNER_TEMP/size-baseline.txt"
+
+      - name: Upload baseline measurements and flashable ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.3 size baseline
+          path: |
+            ${{ runner.temp }}/size-baseline.txt
+            ${{ runner.temp }}/kernel.config
+            ${{ runner.temp }}/MEYS.V9.3-Size-Baseline.zip
+            ${{ runner.temp }}/MEYS.V9.3-Size-Baseline.zip.sha256
+          if-no-files-found: error
+ "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_ARM64_ERRATUM_1286807=y$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_ARM64_ERRATUM_2441007=y$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_ARM64_ERRATUM_4118414=y$' "$RUNNER_TEMP/out/.config"
