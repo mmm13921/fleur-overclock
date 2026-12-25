@@ -1,58 +1,82 @@
-# MEYS Kernel — Redmi Note 11S 4G (fleur)
+# MEYS Kernel
 
-Custom Fleux-based kernel project for MediaTek MT6781 / Helio G96.
+**A custom Android kernel project for the Redmi Note 11S 4G (`fleur`)**
 
-## Latest verified build
+MEYS is a device-focused kernel engineering project for the MediaTek MT6781 platform. Its development emphasizes reproducible builds, traceable source changes, controlled experimentation, and validation on physical hardware.
 
-- MEYS V9.2 CPU-software experiment: [successful Actions run #22](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325); branch `test/meys-v9.2-cpu-software`; commit `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`.
-- Flashable AnyKernel3 artifact: [run artifact 17859822303](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17859822303); SHA-256 `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`.
-- **Device boot:** confirmed by the user for this exact commit/build on 2026-12-25. This is now the boot-confirmed V9.2 starting point.
+---
 
-## MEYS V9.2 documentation
+## Device platform
 
-- [V9.2 overview and current baseline](MEYS-V9.2/README.md)
-- [Detailed change log](MEYS-V9.2/CHANGELOG.md)
+| Item | Specification |
+|---|---|
+| Device | Redmi Note 11S 4G |
+| Device codename | `fleur` |
+| SoC | MediaTek MT6781 |
+| Commercial platform name | Helio G96 |
+| CPU topology | 6× Cortex-A55 + 2× Cortex-A76 |
+| Android baseline | Android 13 / HyperOS 1 |
+| Kernel family | Linux 4.19 |
+
+## Project objectives
+
+- **Performance:** investigate CPU scheduling, memory management, and platform behavior with measurable tests.
+- **Responsiveness:** prioritize predictable latency and consistent frame pacing under interactive workloads.
+- **Stability:** preserve device-critical functionality and maintain known-good rollback points.
+- **Reproducibility:** record every source change in Git and build from an identifiable commit.
+- **Transparency:** distinguish compilation success from installation, boot, and runtime validation.
+
+## Current development
+
+The active development line is **MEYS V9.2**.
+
+The repository maintains version-specific documentation and experimental work separately. Consult the [V9.2 documentation](MEYS-V9.2/README.md) for the current baseline, configuration, change history, and experiment status.
+
+Useful project records:
+
+- [V9.2 change log](MEYS-V9.2/CHANGELOG.md)
 - [Build configuration and CI checks](MEYS-V9.2/BUILD-CONFIG.md)
-- [Separate experimental tracks](MEYS-V9.2/EXPERIMENTAL-TRACKS.md)
-
-## Repository-wide audit
-
-- [Every main-branch folder and file](repository-audit/directory-inventory.md)
-- [Per-file Git blob index](repository-audit/main-file-index.tsv)
-- [Branch-by-branch change audit](repository-audit/branch-deltas.md)
-
-## Project documentation
-
-- [Current project state](knowledge/current-state.md)
-- [Complete repository change ledger](ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md)
-- [Full Git history archive and commit index](commits/README.md)
-- [Knowledge index](knowledge/README.md)
+- [Experimental development tracks](MEYS-V9.2/EXPERIMENTAL-TRACKS.md)
+- [Repository directory map](REPOSITORY-MAP.md)
 - [Build baselines](knowledge/build-baselines.md)
 - [Build history](knowledge/history.md)
-- [Mandatory preflight](knowledge/preflight.md)
-- [Complete repository directory map](REPOSITORY-MAP.md)
-- [Documentation index](docs/README.md)
-- [Persistent debug archive](debug/README.md)
-- [Virtual Core experiment](virtual-core/README.md)
-- [VSMT software scheduler design](VSMT/README.md)
-- [Android BPF integration archive](BPF/README.md)
-- [EEVDF 6.18 research archive](eevdf-6.18/README.md)
-- [Patch archive](patches/README.md)
-- [RAM overclock research](RAM-OC/README.md)
 
-## Evidence and change policy
+## Build and verification
 
-- Every kernel patch/change must be committed and followed by an experimental GitHub Actions build.
-- Keep source audit, patch application, compile, AnyKernel3 packaging, artifact upload, device boot and runtime validation as separate evidence levels.
-- Preserve rollback points; never promote an experimental build without explicit user confirmation.
-- Preserve existing filesystem, Project ID, FUSE, modem, scheduler, WALT/HMP/EEVDF, GPU, thermal and voltage layers unless requested.
-- A README, patch archive or successful CI run is not proof that a feature is active or device-validated.
-- Historical records and raw debug logs are retained as evidence; update their index/status notes without rewriting original log contents.
-- VSMT is currently a design/specification archive only. It is not hardware SMT and no VSMT kernel implementation/build/runtime success is claimed.
+Kernel changes follow a traceable workflow:
 
-## Device and source
+1. Inspect the target source and configuration.
+2. Apply a focused change and commit it to Git.
+3. Run the matching GitHub Actions workflow against that exact commit.
+4. Compile the kernel and package a flashable **AnyKernel3 ZIP**.
+5. Verify the uploaded artifact and record its checksum.
+6. Test installation and boot on the target device.
+7. Perform runtime checks before treating the change as validated.
 
-- Redmi Note 11S 4G / `fleur`; MediaTek MT6781 / Helio G96.
-- Physical topology: CPU0–5 Cortex-A55 LITTLE; CPU6–7 Cortex-A76 BIG.
-- HyperOS 1 / Android 13; Linux 4.19.325 kernel family.
-- Current source reference: Fleux. **Based on Fleux** — https://github.com/daliboss/Fleux.
+A successful CI run proves that the configured build completed. It does **not** by itself prove that the ZIP installs, that the device boots, or that a feature works correctly at runtime.
+
+[View GitHub Actions builds](https://github.com/mmm13921/fleur-overclock/actions)
+
+## Engineering principles
+
+- Every requested kernel modification must be committed and followed by a build.
+- Build artifacts must be traceable to their exact source commit.
+- Flashable ZIP packaging is required for a device-testable release.
+- Experimental changes remain experimental until device validation is confirmed.
+- Existing device-critical behavior—including storage, modem, thermal protection, and power-management paths—is preserved unless a change is explicitly requested and reviewed.
+- Performance claims must be supported by measurements rather than configuration labels alone.
+- Keep original diagnostic records intact; add corrections and status updates as separate records.
+
+## Repository layout
+
+This repository contains kernel development records, build automation, configuration references, test results, and project documentation. Start with the [repository map](REPOSITORY-MAP.md) to navigate the available material.
+
+## Scope
+
+MEYS targets the Redmi Note 11S 4G platform. Compatibility with other devices or chipsets is not implied. Experimental builds may contain regressions and should only be installed with a tested recovery and a known-good rollback package available.
+
+---
+
+**Project:** MEYS Kernel  
+**Target:** Redmi Note 11S 4G (`fleur`)  
+**Platform:** MediaTek MT6781  
