@@ -3,7 +3,7 @@ run-name: MEYS V9.2 build with ARM64 TLBI errata
 
 on:
   push:
-    branches: [MEYS-V9.2, 'test/meys-v9.2-cpu-effective', 'test/meys-v9.2-cpu-software', 'test/meys-v9.2-arm64-backports']
+    branches: [MEYS-V9.2]
     paths:
       - '**'
       - '.github/workflows/meys-v92-build.yml'
