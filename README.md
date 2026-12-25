@@ -77,6 +77,14 @@ MEYS targets the Redmi Note 11S 4G platform. Compatibility with other devices or
 
 ---
 
+## Credits & Acknowledgements
+
+MEYS acknowledges **[Fleux](https://gitlab.com/daliboss/fleux)** as an upstream project and an important source for its kernel foundation. The MEYS project builds upon that existing work and continues its own development, modifications, testing, and maintenance.
+
+We thank the Fleux project and its contributors for their work on the Redmi Note 11S 4G platform. Please refer to the [Fleux repository](https://gitlab.com/daliboss/fleux) for the original project and its history.
+
+---
+
 **Project:** MEYS Kernel  
 **Target:** Redmi Note 11S 4G (`fleur`)  
 **Platform:** MediaTek MT6781  
