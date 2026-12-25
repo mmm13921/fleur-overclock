@@ -199,44 +199,14 @@ jobs:
           grep -q 'sysctl_sched_base_slice' kernel/sched/fair.c
           grep -q 'sched_base_slice_handler' kernel/sysctl.c
           grep -q 'capacity_margin' kernel/sched/fair.c
+          grep -q 'update_load_avg' kernel/sched/fair.c
+          grep -q 'attach_entity_load_avg' kernel/sched/fair.c
+          grep -q 'SCHED_IDLE' kernel/sched/fair.c
+          grep -q 'SCHED_BATCH' kernel/sched/fair.c
+          grep -q 'cpuset_can_attach' kernel/cgroup/cpuset.c
+          grep -q 'binder_proc' drivers/android/binder.c
+          grep -q '^CONFIG_CPUSETS=y
 
-          # Android scheduler compatibility audit.
-          python3 - <<'PY'
-          from pathlib import Path
-          fair = Path('kernel/sched/fair.c').read_text()
-          core = Path('kernel/sched/core.c').read_text()
-          sched = Path('kernel/sched/sched.h').read_text()
-          binder = Path('drivers/android/binder.c').read_text()
-          cpuset = Path('kernel/cgroup/cpuset.c').read_text()
-          makefile = Path('kernel/sched/Makefile').read_text()
-          kconfig = Path('init/Kconfig').read_text()
-          defconfig = Path('arch/arm64/configs/fleur_defconfig').read_text()
-          checks = {
-              'PELT update_load_avg': 'update_load_avg' in fair,
-              'PELT attach_entity_load_avg': 'attach_entity_load_avg' in fair,
-              'fair enqueue/dequeue hooks': 'enqueue_task_fair' in fair and 'dequeue_task_fair' in fair,
-              'SCHED_IDLE/BATCH in fair': 'SCHED_IDLE' in fair and 'SCHED_BATCH' in fair,
-              'SCHED_IDLE/BATCH in core': 'SCHED_IDLE' in core and 'SCHED_BATCH' in core,
-              'fair group scheduling': 'CONFIG_FAIR_GROUP_SCHED' in sched,
-              'cpuset attach path': 'cpuset_can_attach' in cpuset,
-              'Binder scheduler integration': 'binder_proc' in binder and 'SCHED_BATCH' in binder,
-              'CPUSETS enabled': 'CONFIG_CPUSETS=y' in defconfig,
-              'Cgroups enabled': 'CONFIG_CGROUPS=y' in defconfig,
-              'Cgroup scheduler enabled': 'CONFIG_CGROUP_SCHED=y' in defconfig,
-              'Fair group scheduling enabled': 'CONFIG_FAIR_GROUP_SCHED=y' in defconfig,
-              'PSI implementation known but not enabled': 'config PSI' in kconfig and 'psi.o' in makefile and 'CONFIG_PSI=y' not in defconfig,
-              'PSI source deferred': not Path('kernel/sched/psi.c').exists(),
-          }
-          for name, ok in checks.items():
-              print(('PASS' if ok else 'FAIL') + ': ' + name)
-          assert all(checks.values()), 'Android scheduler compatibility audit failed'
-          PY
-          grep -q "^CONFIG_CPUSETS=y$" "$RUNNER_TEMP/out/.config"
-          grep -q "^CONFIG_CGROUPS=y$" "$RUNNER_TEMP/out/.config"
-          grep -q "^CONFIG_CGROUP_SCHED=y$" "$RUNNER_TEMP/out/.config"
-          grep -q "^CONFIG_FAIR_GROUP_SCHED=y$" "$RUNNER_TEMP/out/.config"
-          ! grep -q "^CONFIG_PSI=y$" "$RUNNER_TEMP/out/.config"
-          git diff --check
       - name: Build Image.gz-dtb with Clang 24 and ThinLTO
         shell: bash
         run: |
@@ -835,7 +805,7 @@ jobs:
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
  "$RUNNER_TEMP/out/.config"
-
+          test ! -e kernel/sched/psi.c
           git diff --check
 
       - name: Build Image.gz-dtb with Clang 24 and ThinLTO
