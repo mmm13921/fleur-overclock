@@ -1,5 +1,5 @@
-name: MEYS V9.3 KALLSYMS_ALL size test
-run-name: MEYS V9.3 KALLSYMS_ALL size test
+name: MEYS V9.3 KALLSYMS_ALL size comparison
+run-name: MEYS V9.3 KALLSYMS_ALL size comparison
 
 on:
   push:
@@ -17,11 +17,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  baseline:
+  build:
+    name: KALLSYMS_ALL ${{ matrix.kallsyms_all }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        kallsyms_all: [enabled, disabled]
     steps:
-      - name: Checkout boot-confirmed V9.3 baseline
+      - name: Checkout MEYS V9.3 size experiment
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
@@ -41,12 +46,20 @@ jobs:
           echo "/usr/lib/llvm-24/bin" >> "$GITHUB_PATH"
           /usr/lib/llvm-24/bin/clang --version
 
-      - name: Configure MEYS V9.3 with KALLSYMS_ALL disabled
+      - name: Configure MEYS V9.3
         shell: bash
+        env:
+          KALLSYMS_ALL_MODE: ${{ matrix.kallsyms_all }}
         run: |
           set -Eeuo pipefail
           export PATH="/usr/lib/llvm-24/bin:$PATH"
           make O="$RUNNER_TEMP/out" ARCH=arm64 fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+          scripts/config --file "$RUNNER_TEMP/out/.config" --set-str LOCALVERSION "-MEYS-V9.3"
+          if [ "$KALLSYMS_ALL_MODE" = "enabled" ]; then
+            scripts/config --file "$RUNNER_TEMP/out/.config" --enable KALLSYMS_ALL
+          else
+            scripts/config --file "$RUNNER_TEMP/out/.config" --disable KALLSYMS_ALL
+          fi
           make O="$RUNNER_TEMP/out" ARCH=arm64 olddefconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
           grep -q '^CONFIG_LOCALVERSION="-MEYS-V9.3"$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_SMP=y$' "$RUNNER_TEMP/out/.config"
@@ -54,12 +67,16 @@ jobs:
           grep -q '^CONFIG_LTO_CLANG=y$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_THINLTO=y$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_KALLSYMS=y$' "$RUNNER_TEMP/out/.config"
-          grep -q '^# CONFIG_KALLSYMS_ALL is not set$' "$RUNNER_TEMP/out/.config"
+          if [ "$KALLSYMS_ALL_MODE" = "enabled" ]; then
+            grep -q '^CONFIG_KALLSYMS_ALL=y$' "$RUNNER_TEMP/out/.config"
+          else
+            grep -q '^# CONFIG_KALLSYMS_ALL is not set$' "$RUNNER_TEMP/out/.config"
+          fi
           grep -q '^CONFIG_ARM64_ERRATUM_1286807=y$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_ARM64_ERRATUM_2441007=y$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_ARM64_ERRATUM_4118414=y$' "$RUNNER_TEMP/out/.config"
 
-      - name: Build KALLSYMS_ALL-disabled Image.gz-dtb
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -74,15 +91,18 @@ jobs:
           test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz"
           test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
 
-      - name: Record KALLSYMS_ALL test sizes and sections
+      - name: Record exact sizes and sections
         shell: bash
+        env:
+          KALLSYMS_ALL_MODE: ${{ matrix.kallsyms_all }}
         run: |
           set -Eeuo pipefail
           OUT="$RUNNER_TEMP/out"
-          REPORT="$RUNNER_TEMP/size-baseline.txt"
+          REPORT="$RUNNER_TEMP/size-${KALLSYMS_ALL_MODE}.txt"
           {
             echo "commit=$GITHUB_SHA"
             echo "branch=$GITHUB_REF_NAME"
+            echo "kallsyms_all=$KALLSYMS_ALL_MODE"
             echo "compiler=$(/usr/lib/llvm-24/bin/clang --version | head -n 1)"
             echo
             echo "== byte sizes =="
@@ -95,15 +115,17 @@ jobs:
             /usr/lib/llvm-24/bin/llvm-size -A "$OUT/vmlinux"
             echo
             echo "== config =="
-            cp "$OUT/.config" "$RUNNER_TEMP/kernel.config"
+            cp "$OUT/.config" "$RUNNER_TEMP/kernel-${KALLSYMS_ALL_MODE}.config"
           } | tee "$REPORT"
 
-      - name: Package flashable KALLSYMS_ALL test ZIP
+      - name: Package flashable AnyKernel3 test ZIP
         shell: bash
+        env:
+          KALLSYMS_ALL_MODE: ${{ matrix.kallsyms_all }}
         run: |
           set -Eeuo pipefail
           AK3="$RUNNER_TEMP/ak3"
-          ZIP="$RUNNER_TEMP/MEYS.V9.3-KALLSYMS-ALL-Test.zip"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-KALLSYMS-ALL-${KALLSYMS_ALL_MODE}.zip"
           curl -fL --retry 3 --retry-delay 2 \
             "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
             -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
@@ -111,6 +133,7 @@ jobs:
           mkdir -p "$AK3"
           unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
           test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
           cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
           cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
           python3 - "$AK3/anykernel.sh" <<'PY'
@@ -135,12 +158,13 @@ jobs:
           cat > "$AK3/build-manifest.txt" <<EOF
           kernel=MEYS V9.3
           device=fleur
+          source_repository=mmm13921/fleur-overclock
           source_branch=$GITHUB_REF_NAME
           source_commit=$GITHUB_SHA
           compiler=Clang 24
           linker=LLD 24
           lto=ThinLTO
-          type=size-test-kallsyms-all-disabled
+          kallsyms_all=$KALLSYMS_ALL_MODE
           EOF
           sh -n "$AK3/anykernel.sh"
           sh -n "$AK3/tools/ak3-core.sh"
@@ -153,15 +177,15 @@ jobs:
           )
           unzip -tq "$ZIP"
           sha256sum "$ZIP" | tee "$ZIP.sha256"
-          stat -c '%n %s bytes' "$ZIP" | tee -a "$RUNNER_TEMP/size-baseline.txt"
+          stat -c '%n %s bytes' "$ZIP"
 
-      - name: Upload KALLSYMS_ALL measurements and flashable ZIP
+      - name: Upload measurements and flashable ZIP
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: MEYS V9.3 KALLSYMS_ALL size test
+          name: MEYS V9.3 KALLSYMS_ALL ${{ matrix.kallsyms_all }}
           path: |
-            ${{ runner.temp }}/size-baseline.txt
-            ${{ runner.temp }}/kernel.config
-            ${{ runner.temp }}/MEYS.V9.3-KALLSYMS-ALL-Test.zip
-            ${{ runner.temp }}/MEYS.V9.3-KALLSYMS-ALL-Test.zip.sha256
+            ${{ runner.temp }}/size-${{ matrix.kallsyms_all }}.txt
+            ${{ runner.temp }}/kernel-${{ matrix.kallsyms_all }}.config
+            ${{ runner.temp }}/MEYS.V9.3-KALLSYMS-ALL-${{ matrix.kallsyms_all }}.zip
+            ${{ runner.temp }}/MEYS.V9.3-KALLSYMS-ALL-${{ matrix.kallsyms_all }}.zip.sha256
           if-no-files-found: error
