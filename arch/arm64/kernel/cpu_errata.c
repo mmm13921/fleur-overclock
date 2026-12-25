@@ -864,6 +864,27 @@ const struct arm64_cpu_capabilities arm64_errata[] = {
 		.matches = is_kryo_midr,
 	},
 #endif
+#ifdef CONFIG_ARM64_ERRATUM_1286807
+	{
+		.desc = "ARM Cortex-A76 erratum 1286807",
+		.capability = ARM64_WORKAROUND_REPEAT_TLBI,
+		ERRATA_MIDR_RANGE(MIDR_CORTEX_A76, 0, 0, 3, 0),
+	},
+#endif
+#ifdef CONFIG_ARM64_ERRATUM_2441007
+	{
+		.desc = "ARM Cortex-A55 erratum 2441007",
+		.capability = ARM64_WORKAROUND_REPEAT_TLBI,
+		ERRATA_MIDR_REV_RANGE(MIDR_CORTEX_A55, 0, 0, 2),
+	},
+#endif
+#ifdef CONFIG_ARM64_ERRATUM_4118414
+	{
+		.desc = "ARM Cortex-A76 erratum 4193800 (CVE-2025-10263)",
+		.capability = ARM64_WORKAROUND_REPEAT_TLBI,
+		ERRATA_MIDR_ALL_VERSIONS(MIDR_CORTEX_A76),
+	},
+#endif
 #ifdef CONFIG_QCOM_FALKOR_ERRATUM_1009
 	{
 		.desc = "Qualcomm Technologies Falkor erratum 1009",
