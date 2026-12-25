@@ -1,9 +1,9 @@
 name: MEYS V9.2 Build
-run-name: MEYS V9.2 build
+run-name: MEYS V9.2 CPU-effective experiment
 
 on:
   push:
-    branches: ['test/meys-v9.2-cpu-effective', 'test/meys-v9.2-arm64-backports', 'test/meys-v9.2-cpu-software']
+    branches: [MEYS-V9.2, 'test/meys-v9.2-cpu-effective', 'test/meys-v9.2-cpu-software']
     paths:
       - '**'
       - '.github/workflows/meys-v92-build.yml'
