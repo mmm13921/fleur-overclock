@@ -8,6 +8,12 @@ Custom Fleux-based kernel project for MediaTek MT6781 / Helio G96.
 - Flashable AnyKernel3 artifact: [run artifact 17859822303](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17859822303); SHA-256 `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`.
 - This is a successful compile/package, not yet a device-boot confirmation. Keep the prior user-confirmed boot baseline distinct.
 
+## Repository-wide audit
+
+- [Every main-branch folder and file](repository-audit/directory-inventory.md)
+- [Per-file Git blob index](repository-audit/main-file-index.tsv)
+- [Branch-by-branch change audit](repository-audit/branch-deltas.md)
+
 ## Project documentation
 
 - [Current project state](knowledge/current-state.md)
