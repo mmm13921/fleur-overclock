@@ -1,4 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0 */
+
+/* EEVDF virtual-time placement and service-parity controls (Linux 6.6). */
+SCHED_FEAT(PLACE_LAG, true)
+SCHED_FEAT(PLACE_DEADLINE_INITIAL, true)
+SCHED_FEAT(RUN_TO_PARITY, true)
+
 /*
  * Only give sleepers 50% of their service deficit. This allows
  * them to run sooner, but does not allow tons of sleepers to
