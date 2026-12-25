@@ -59,8 +59,8 @@ migrate = body(fair, "static void migrate_task_rq_fair(")
 
 # EEVDF core: eligibility first, earliest virtual deadline among eligible entities.
 check("core.avg_vruntime", "avg_vruntime" in s["sched"] and "avg_vruntime_add(cfs_rq, se)" in fair and "avg_vruntime_sub(cfs_rq, se)" in fair)
-check("core.eligibility_math", "avg_vruntime" in elig and "entity_eligible" in elig)
-check("core.deadline_ordering", "entity_before" in pick and "min_deadline" in pick and "vruntime_eligible" in pick)
+check("core.eligibility_math", "cfs_rq->avg_vruntime" in elig and "entity_key(cfs_rq, se) * load" in elig)
+check("core.deadline_ordering", "entity_eligible(cfs_rq, se)" in pick and "eevdf_deadline_gt" in pick and "min_deadline" in pick)
 check("core.augmented_rbtree", "rb_insert_augmented_cached(" in fair and "rb_erase_augmented_cached(" in fair and "min_deadline" in fair)
 link_pos = enqueue_tree.find("rb_link_node(")
 prop_pos = enqueue_tree.find("min_deadline_cb_propagate(parent, NULL)")
