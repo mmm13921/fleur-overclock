@@ -166,8 +166,10 @@ L(copy_long):
 	subs	count, count, 128 + 16	/* Test and readjust count.  */
 	b.ls	L(copy64_from_end)
 
-L(loop64):
-	/* Prefetch the next cache lines during the current 64-byte copy. */
+	/* Avoid prefetch overhead on short copies; stream-prefetch only large ones. */
+	cmp	count, 512
+	b.ls	L(loop64_no_prefetch)
+L(loop64_prefetch):
 	prfm	pldl1keep, [src, #192]
 	prfm	pstl1keep, [dst, #192]
 	stp	A_l, A_h, [dst, 16]
@@ -179,7 +181,21 @@ L(loop64):
 	stp	D_l, D_h, [dst, 64]!
 	ldp	D_l, D_h, [src, 64]!
 	subs	count, count, 64
-	b.hi	L(loop64)
+	b.ls	L(copy64_from_end)
+	cmp	count, 512
+	b.hi	L(loop64_prefetch)
+
+L(loop64_no_prefetch):
+	stp	A_l, A_h, [dst, 16]
+	ldp	A_l, A_h, [src, 16]
+	stp	B_l, B_h, [dst, 32]
+	ldp	B_l, B_h, [src, 32]
+	stp	C_l, C_h, [dst, 48]
+	ldp	C_l, C_h, [src, 48]
+	stp	D_l, D_h, [dst, 64]!
+	ldp	D_l, D_h, [src, 64]!
+	subs	count, count, 64
+	b.hi	L(loop64_no_prefetch)
 
 	/* Write the last iteration and copy 64 bytes from the end.  */
 L(copy64_from_end):
@@ -215,8 +231,10 @@ L(copy_long_backwards):
 	subs	count, count, 128
 	b.ls	L(copy64_from_start)
 
-L(loop64_backwards):
-	/* Prefetch upcoming lines in the backwards-copy direction. */
+	/* Avoid prefetch overhead on short reverse copies. */
+	cmp	count, 512
+	b.ls	L(loop64_backwards_no_prefetch)
+L(loop64_backwards_prefetch):
 	prfm	pldl1keep, [srcend, #-192]
 	prfm	pstl1keep, [dstend, #-192]
 	stp	A_l, A_h, [dstend, -16]
@@ -228,7 +246,21 @@ L(loop64_backwards):
 	stp	D_l, D_h, [dstend, -64]!
 	ldp	D_l, D_h, [srcend, -64]!
 	subs	count, count, 64
-	b.hi	L(loop64_backwards)
+	b.ls	L(copy64_from_start)
+	cmp	count, 512
+	b.hi	L(loop64_backwards_prefetch)
+
+L(loop64_backwards_no_prefetch):
+	stp	A_l, A_h, [dstend, -16]
+	ldp	A_l, A_h, [srcend, -16]
+	stp	B_l, B_h, [dstend, -32]
+	ldp	B_l, B_h, [srcend, -32]
+	stp	C_l, C_h, [dstend, -48]
+	ldp	C_l, C_h, [srcend, -48]
+	stp	D_l, D_h, [dstend, -64]!
+	ldp	D_l, D_h, [srcend, -64]!
+	subs	count, count, 64
+	b.hi	L(loop64_backwards_no_prefetch)
 
 	/* Write the last iteration and copy 64 bytes from the start.  */
 L(copy64_from_start):

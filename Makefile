@@ -740,7 +740,7 @@ KBUILD_CFLAGS += -O3
 ifdef CONFIG_CC_IS_CLANG
 # Required Clang/LLVM AArch64 optimization profile. Do not silently drop flags:
 # an unsupported option must fail the build rather than produce a partial profile.
-KBUILD_CFLAGS += -mtune=generic
+KBUILD_CFLAGS += -mtune=cortex-a76
 KBUILD_CFLAGS += -fvectorize
 KBUILD_CFLAGS += -fslp-vectorize
 KBUILD_CFLAGS += -moutline
@@ -776,7 +776,7 @@ LDFLAGS_vmlinux += --lto-basic-block-address-map
 endif
 else
 # GCC native optimizer/codegen path; all optional switches are compiler-probed.
-KBUILD_CFLAGS += $(call cc-option,-mtune=generic,)
+KBUILD_CFLAGS += $(call cc-option,-mtune=cortex-a76,)
 # Restore GCC loop and SLP vectorization for ARM64/NEON code generation.
 KBUILD_CFLAGS += $(call cc-option,-ftree-vectorize,)
 KBUILD_CFLAGS += $(call cc-option,-ftree-slp-vectorize,)
