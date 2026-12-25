@@ -51,3 +51,11 @@ Before changing kernel source or triggering a build, read [`preflight.md`](prefl
 - [Repository audit index](../repository-audit/README.md)
 - [Main directory and file inventory](../repository-audit/directory-inventory.md)
 - [Branch-by-branch technical changes](../repository-audit/branch-deltas.md)
+
+
+## MEYS V9.2 current baseline
+
+- [V9.2 overview](../MEYS-V9.2/README.md)
+- [Detailed V9.2 changes](../MEYS-V9.2/CHANGELOG.md)
+- [Build configuration and validation](../MEYS-V9.2/BUILD-CONFIG.md)
+- [Separate experimental branches](../MEYS-V9.2/EXPERIMENTAL-TRACKS.md)
