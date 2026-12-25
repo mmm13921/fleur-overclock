@@ -3,7 +3,7 @@ VERSION = 4
 PATCHLEVEL = 19
 SUBLEVEL = 325
 EXTRAVERSION =
-NAME = "MEYS V9.0"
+NAME = "MEYS V9.2"
 
 # *DOCUMENTATION*
 # To see a list of typical targets execute "make help"
