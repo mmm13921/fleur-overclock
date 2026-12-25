@@ -88,3 +88,10 @@ This map covers every directory currently present on `main`. Every directory has
 - `repository-audit/directory-inventory.md` — all 92 main-branch directories and their files.
 - `repository-audit/main-file-index.tsv` — all 418 main-branch files, exact blob SHAs and sizes.
 - `repository-audit/branch-deltas.md` — live branch tips, technical deltas and audit limits.
+
+
+## MEYS V9.2 documentation
+
+| Directory | Purpose |
+|---|---|
+| `MEYS-V9.2/` | Consolidated V9.2 overview, detailed changes, build/configuration evidence, and separate experimental-track status. |
