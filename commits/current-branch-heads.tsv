@@ -1,6 +1,6 @@
 # Branch heads observed 2026-12-25T16:45Z; this is a point-in-time inventory, not a live ref.
 # branch	head_sha	status_note
-main	6b9ba835a5e4fb4558b6b759e43b2633151e1b33	2026-12-25
+main	a24f3c314be2c2d52ce29068074f88ac902a5ce9	2026-12-25
 MEYS-6.18	7a07713a066ffdfdff2235a4cc1acbd2d33890cb	separate Linux 6.18 porting line; pinctrl ACK API adaptation
 MEYS-V9.0	ed68edda7029e1139325965581e3828fd7e2f612	V9.0 release line; AnyKernel installer newline packaging fix
 MEYS-V9.1	61befcfa5aa9f289ce2675a1fa2a87d5a90e19b6	V9.1 integrated line; build/publish commit
