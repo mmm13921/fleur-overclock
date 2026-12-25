@@ -24,7 +24,7 @@ jobs:
       - name: Checkout MEYS V9.2
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           submodules: recursive
 
