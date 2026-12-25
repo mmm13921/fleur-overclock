@@ -1,23 +1,23 @@
 # Main branch directory-by-directory inventory
 
-**Snapshot commit:** `be648212136a9012e08333b05014f36ed5d5a13e`  
-**Tree SHA:** `be648212136a9012e08333b05014f36ed5d5a13e`  
+**Snapshot commit:** `a24f3c314be2c2d52ce29068074f88ac902a5ce9`  
+**Tree SHA:** `a24f3c314be2c2d52ce29068074f88ac902a5ce9`  
 **Inspected:** 2026-12-25  
-**Coverage:** 422 tracked files and 93 directories. The two self-referential manifest files `repository-audit/main-file-index.tsv` and `repository-audit/directory-inventory.md` are intentionally excluded; all other tracked files present at the snapshot are listed. Their paths are documented in the audit README.
+**Coverage:** 426 tracked files and 94 directories. The two self-referential manifest files are excluded from their own listing; all other tracked files in the snapshot are listed.
 
-Each folder is listed separately with its direct files and child folders. The exact blob SHA and byte size for every listed file are also in [`main-file-index.tsv`](main-file-index.tsv). Historical `archive/` and `branch-archive/` contents are indexed but not rewritten.
+This index includes the new `MEYS-V9.2/` documentation folder and all of its files. The exact blob SHA and byte size for every listed file are in [`main-file-index.tsv`](main-file-index.tsv).
 
 ## `(root)`
 
 - Direct files: 9
-- Child folders: 23
+- Child folders: 24
 - [`.dockerignore`](https://github.com/mmm13921/fleur-overclock/blob/main/.dockerignore) — 76 bytes; blob `67f5197fd6d85cf9a59cf213ae31170343658a35`
 - [`.gitignore`](https://github.com/mmm13921/fleur-overclock/blob/main/.gitignore) — 78 bytes; blob `b5cba187caef6d4dd5fe5dfe3c55562dd8631108`
 - [`cputest-2.apk`](https://github.com/mmm13921/fleur-overclock/blob/main/cputest-2.apk) — 4889471 bytes; blob `d492d1a833ebd203cc0f0ca30764de265da6554b`
 - [`Dockerfile`](https://github.com/mmm13921/fleur-overclock/blob/main/Dockerfile) — 288 bytes; blob `8651dc2fd26bd49fc8b13026ec7babe41b1af83d`
-- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/README.md) — 3032 bytes; blob `805f8541e6d6bba01b9ca336601129389e9352cc`
+- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/README.md) — 3307 bytes; blob `ecaaf4e63c5633015bb78f05286ecc84558884b4`
 - [`render.yaml`](https://github.com/mmm13921/fleur-overclock/blob/main/render.yaml) — 369 bytes; blob `242086a5f857ef15a916f5587ce9d224c048a4fa`
-- [`REPOSITORY-MAP.md`](https://github.com/mmm13921/fleur-overclock/blob/main/REPOSITORY-MAP.md) — 5266 bytes; blob `e1a7ac25fc559bc55393919b71b64c630f2a7306`
+- [`REPOSITORY-MAP.md`](https://github.com/mmm13921/fleur-overclock/blob/main/REPOSITORY-MAP.md) — 5465 bytes; blob `1848de9a891ce91d7d866e17987c70b4aaf2701e`
 - [`requirements.txt`](https://github.com/mmm13921/fleur-overclock/blob/main/requirements.txt) — 59 bytes; blob `0e4a6afc551f924794115dcc0a8da28c91d262db`
 - [`server.py`](https://github.com/mmm13921/fleur-overclock/blob/main/server.py) — 10444 bytes; blob `fc0d852ab2c032e4d71d4753c441c65aef884eee`
 
@@ -37,6 +37,7 @@ Child folders:
 - `eevdf-6.18`
 - `Fleux 16 Patch`
 - `knowledge`
+- `MEYS-V9.2`
 - `patches`
 - `RAM-OC`
 - `repository-audit`
@@ -115,7 +116,7 @@ Child folders:
 
 - Direct files: 2
 - Child folders: 0
-- [`MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md`](https://github.com/mmm13921/fleur-overclock/blob/main/ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md) — 552830 bytes; blob `b7900f4da9a4a9f0775c2ad81a8220a8f659e850`
+- [`MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md`](https://github.com/mmm13921/fleur-overclock/blob/main/ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md) — 555348 bytes; blob `9992b777a4d937c40a91ac564d83ad18202ca4d5`
 - [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/ali%20changes/README.md) — 274 bytes; blob `a20d932911f501b77b7e288abc82fa9dd9f9fa9c`
 
 
@@ -604,9 +605,9 @@ Child folders:
 - [`branches.tsv`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/branches.tsv) — 11934 bytes; blob `7cf5c38672d46162ebeaefc12ed9a823ad714c8d`
 - [`bundle-refs.txt`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/bundle-refs.txt) — 33389 bytes; blob `35bfbb5badc6d803c345d30835a657db2b6b714e`
 - [`commit-index.tsv`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/commit-index.tsv) — 585534 bytes; blob `110d37171d9d130afb58375c73e6d613afa752f1`
-- [`current-branch-heads.tsv`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/current-branch-heads.tsv) — 1120 bytes; blob `c3b48c57838b2f8c3b83101fe14cc0df3d26681e`
+- [`current-branch-heads.tsv`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/current-branch-heads.tsv) — 1055 bytes; blob `b1424877f9344244aed50dcacce56328a193c996`
 - [`manifest.json`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/manifest.json) — 23797 bytes; blob `347a197056a11d468110e180d3dd165fa6d2260d`
-- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/README.md) — 1597 bytes; blob `761cf69d46c8755837820e23d40bf0af6482a34c`
+- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/README.md) — 1909 bytes; blob `f796ee6f964275c4aea4339a0051dcc2e2a8bcf5`
 - [`repository-all-branches.bundle.part-000`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/repository-all-branches.bundle.part-000) — 9889228 bytes; blob `5eb02cfe65330bb2d7f8ff88206d3722e3086719`
 - [`repository-all-branches.bundle.sha256`](https://github.com/mmm13921/fleur-overclock/blob/main/commits/repository-all-branches.bundle.sha256) — 65 bytes; blob `66d3e78649de6c598403c2938d88faf866764227`
 
@@ -691,7 +692,7 @@ Child folders:
 - [`oc2-changelog.md`](https://github.com/mmm13921/fleur-overclock/blob/main/docs/oc2-changelog.md) — 821 bytes; blob `e18e59d093a89057440e6c6931717bd9b6d16cd4`
 - [`oc3-changelog.md`](https://github.com/mmm13921/fleur-overclock/blob/main/docs/oc3-changelog.md) — 967 bytes; blob `ea1d3644bd6a1fc857752ab68cb5c9be589a15a1`
 - [`overclock-safety.md`](https://github.com/mmm13921/fleur-overclock/blob/main/docs/overclock-safety.md) — 3322 bytes; blob `a3b94323c5f8204704e2b345c2ef95e3178ca9b1`
-- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/docs/README.md) — 3210 bytes; blob `a58a11c1a4356ed840fc6026dd3345a404a4d42f`
+- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/docs/README.md) — 3483 bytes; blob `a1a7ae36177b6d64a34745aacfcfd4ccf7028f47`
 - [`sched-nr-latency-1-changelog.md`](https://github.com/mmm13921/fleur-overclock/blob/main/docs/sched-nr-latency-1-changelog.md) — 1369 bytes; blob `bfb9eb89b5f35fec424e68ae9728f4a04240e76e`
 - [`scheduler-modes-port.md`](https://github.com/mmm13921/fleur-overclock/blob/main/docs/scheduler-modes-port.md) — 2851 bytes; blob `85e6c97af9e3b17cae3dbf694635c195db8c3314`
 - [`scheduler-vm-tunable-limits.md`](https://github.com/mmm13921/fleur-overclock/blob/main/docs/scheduler-vm-tunable-limits.md) — 2471 bytes; blob `ae181e52e7d5ccf4df727d5056cb19780103b191`
@@ -769,16 +770,16 @@ Child folders:
 - Direct files: 13
 - Child folders: 1
 - [`boot-anykernel.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/boot-anykernel.md) — 2797 bytes; blob `a6890643102b3349b160df47888ea966be5b840b`
-- [`build-baselines.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/build-baselines.md) — 9838 bytes; blob `7eb35450fe4549005ab1a3ea18ea6caedfdc5923`
-- [`current-state.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/current-state.md) — 29891 bytes; blob `3607ce168208dd3576b0c388e626425b5d44c02c`
+- [`build-baselines.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/build-baselines.md) — 9878 bytes; blob `9ac9af44b34377d0fbb4091d12fc20b85798ef5a`
+- [`current-state.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/current-state.md) — 29927 bytes; blob `17c2fe8bf35589fb944d7efebcf106634850a354`
 - [`device-platform.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/device-platform.md) — 4753 bytes; blob `53a9b26904dca8746f5835059e70080870d92e10`
-- [`history.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/history.md) — 14203 bytes; blob `52ce014d9a56ece4b1d422bfdda2aabceb5aab4f`
+- [`history.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/history.md) — 14280 bytes; blob `30273b2d0c22113074972bc6b8eb5da16dc08e40`
 - [`hmp-scheduler.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/hmp-scheduler.md) — 6590 bytes; blob `94c115db9e2cd4369ef3cd3f9247e32fda58eeb5`
 - [`modem-dpmaif.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/modem-dpmaif.md) — 6534 bytes; blob `fe3e2637ee3e390597e4a2cc02ed99c7e9e7016c`
 - [`performance-touch-gpu.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/performance-touch-gpu.md) — 4929 bytes; blob `998693f3ed9d1662f6ad327bf56fae7ef912191c`
 - [`preflight.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/preflight.md) — 11364 bytes; blob `d76356cb556f61f0567c9bbc81d786d2ffc472fa`
 - [`projectid-crossversion-comparison.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/projectid-crossversion-comparison.md) — 3794 bytes; blob `0ae50b7d9503555a8d62e223ebaf9b28a4d35b5f`
-- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/README.md) — 3395 bytes; blob `fe5bcb258e899b3f705997c56e3bf877c81cf361`
+- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/README.md) — 3664 bytes; blob `ac93aee50e5c769d7b30f4fee7b435cce2100664`
 - [`screenrecorder-eacces.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/screenrecorder-eacces.md) — 7236 bytes; blob `30ab6ec70fb7552712cea6ced5ae52eaa0bd3fef`
 - [`storage-data.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/storage-data.md) — 11080 bytes; blob `6a089e0cd430a3175ac484642cb446d3c6e41077`
 
@@ -797,6 +798,16 @@ Child folders:
 - [`MEYS-V7.3-run-46765745472.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/builds/MEYS-V7.3-run-46765745472.md) — 2762 bytes; blob `e2e901c508871c237d97b18684586d6227e6a294`
 - [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/builds/README.md) — 480 bytes; blob `f75d7c709cdced7faf506a4f526481fdeed108e0`
 - [`scheduler-sysctl-repair-2026-11-30.md`](https://github.com/mmm13921/fleur-overclock/blob/main/knowledge/builds/scheduler-sysctl-repair-2026-11-30.md) — 5368 bytes; blob `42d7fa9df6db4c6a66208466c49bcb803f72df35`
+
+
+## `MEYS-V9.2`
+
+- Direct files: 4
+- Child folders: 0
+- [`BUILD-CONFIG.md`](https://github.com/mmm13921/fleur-overclock/blob/main/MEYS-V9.2/BUILD-CONFIG.md) — 2236 bytes; blob `df740c82014e56d9c851f7ed002bbe533d4cd5fa`
+- [`CHANGELOG.md`](https://github.com/mmm13921/fleur-overclock/blob/main/MEYS-V9.2/CHANGELOG.md) — 2795 bytes; blob `866730664a2d4f29fd167ba9f3dadf49a66be1a9`
+- [`EXPERIMENTAL-TRACKS.md`](https://github.com/mmm13921/fleur-overclock/blob/main/MEYS-V9.2/EXPERIMENTAL-TRACKS.md) — 2252 bytes; blob `b278e949ff5e6d7f0a8eab6621f1b34cd5f99468`
+- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/MEYS-V9.2/README.md) — 2898 bytes; blob `f0d424b050ba334d475431200aa13521c93e7f97`
 
 
 ## `patches`
@@ -990,10 +1001,10 @@ Child folders:
 
 - Direct files: 4
 - Child folders: 0
-- [`branch-deltas.md`](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/branch-deltas.md) — 6713 bytes; blob `4f6fc01abf56835d54c762818a9faebc07f413cc`
+- [`branch-deltas.md`](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/branch-deltas.md) — 7873 bytes; blob `d3782298f325f85f2aeeb9fb571c1d89c492c8b1`
 - [`main-change-stats.md`](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/main-change-stats.md) — 956 bytes; blob `c64641c239d0c0e08d5b8927826015c7631898b1`
 - [`main-changed-files.tsv`](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/main-changed-files.tsv) — 17392 bytes; blob `0b046a228736c3800c81592fa9cdb1581088823b`
-- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/README.md) — 2777 bytes; blob `f06ed3e695e8b318a9e9c15579d72f14596c5e26`
+- [`README.md`](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/README.md) — 2915 bytes; blob `181cee78eca19b51ffd81d64added0763bd34108`
 
 
 ## `research`
