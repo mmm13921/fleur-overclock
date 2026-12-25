@@ -44,3 +44,10 @@ Before changing kernel source or triggering a build, read [`preflight.md`](prefl
 - Never claim boot/runtime success without a named build and device evidence.
 - Preserve unresolved modem, storage, scheduler, thermal and GPU regressions until explicit tests close them.
 - Do not rewrite raw diagnostic captures; append new evidence with its build ID and date.
+
+
+## Full repository audit
+
+- [Repository audit index](../repository-audit/README.md)
+- [Main directory and file inventory](../repository-audit/directory-inventory.md)
+- [Branch-by-branch technical changes](../repository-audit/branch-deltas.md)
