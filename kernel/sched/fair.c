@@ -665,6 +665,7 @@ static void __enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	}
 
 	rb_link_node(&se->run_node, parent, link);
+	/* Update subtree minima after the new node is linked into the tree. */
 	min_deadline_cb_propagate(parent, NULL);
 	rb_insert_augmented_cached(&se->run_node,
 				   &cfs_rq->tasks_timeline, leftmost,
@@ -4272,7 +4273,7 @@ enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 	 * pass through EEVDF placement.
 	 */
 	if (!curr)
-		place_entity(cfs_rq, se, 0);
+		place_entity(cfs_rq, se, flags & ENQUEUE_INITIAL);
 	/* Entity has migrated, no longer consider this task hot */
 	if (flags & ENQUEUE_MIGRATED)
 		se->exec_start = 0;
@@ -4436,12 +4437,17 @@ static struct sched_entity *
 pick_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *curr)
 {
 	/*
-	 * NEXT_BUDDY is only a locality hint; never let it select an
-	 * ineligible entity.
+	 * Buddy hints may improve locality, but they must never bypass
+	 * EEVDF eligibility. NEXT_BUDDY has priority for a newly woken
+	 * task; LAST_BUDDY may then retain the preempted task's cache state.
 	 */
 	if (sched_feat(NEXT_BUDDY) && cfs_rq->next &&
 	    entity_eligible(cfs_rq, cfs_rq->next))
 		return cfs_rq->next;
+
+	if (sched_feat(LAST_BUDDY) && cfs_rq->last &&
+	    entity_eligible(cfs_rq, cfs_rq->last))
+		return cfs_rq->last;
 
 	return pick_eevdf(cfs_rq);
 }

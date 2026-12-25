@@ -1,0 +1,345 @@
+name: MEYS V9.1 - EEVDF Stage 7
+run-name: MEYS V9.1 - EEVDF Stage 7
+
+on:
+  push:
+    branches: [eevdf/stage-7-optimization-validation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meys-v91-eevdf-s7-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout MEYS V9.1 EEVDF Stage 7 source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Install build dependencies and LLVM 24
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential flex gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev libssl-dev libncurses-dev python3 zip unzip curl dwarves
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          chmod +x "$RUNNER_TEMP/llvm.sh"
+          sudo "$RUNNER_TEMP/llvm.sh" 24
+          sudo apt-get install -y clang-24 lld-24 llvm-24 llvm-24-tools
+          echo "/usr/lib/llvm-24/bin" >> "$GITHUB_PATH"
+          /usr/lib/llvm-24/bin/clang --version
+
+      - name: Generate configuration from committed fleur_defconfig
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
+
+      - name: Audit EEVDF Stage 7 source
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          T="tools/meys-v8.9"
+          R="$RUNNER_TEMP/meys-reports"
+          mkdir -p "$R"
+          python3 - <<'PY' > "$R/eevdf-stage7-audit.txt"
+          from pathlib import Path
+          fair = Path("kernel/sched/fair.c").read_text()
+          sched = Path("kernel/sched/sched.h").read_text()
+          entity = Path("include/linux/sched.h").read_text()
+          sysctl_h = Path("include/linux/sched/sysctl.h").read_text()
+          sysctl = Path("kernel/sysctl.c").read_text()
+          features = Path("kernel/sched/features.h").read_text()
+          assert "static struct sched_entity *__pick_eevdf" in fair
+          assert "static struct sched_entity *pick_eevdf" in fair
+          assert "if (pick_eevdf(cfs_rq) == pse)" in fair
+          assert "sysctl_sched_base_slice = 750000" in fair
+          assert "normalized_sysctl_sched_base_slice = 750000" in fair
+          assert "SET_SYSCTL(sched_base_slice)" in fair
+          assert "WRT_SYSCTL(sched_base_slice)" in fair
+          assert "int sched_base_slice_handler(" in fair
+          assert "sched_base_slice_handler" in sysctl_h and "sched_base_slice_handler" in sysctl
+          assert "4000000000U" in sysctl and "se->slice = sysctl_sched_base_slice" in fair
+          assert "check_spread" not in fair
+          assert "avg_vruntime" in sched and "avg_vruntime_add(cfs_rq, se)" in fair
+          assert "avg_vruntime_sub(cfs_rq, se)" in fair and "int entity_eligible(" in fair
+          assert "ANDROID_KABI_USE(1, s64 vlag)" in entity
+          assert "ANDROID_KABI_USE(2, u64 slice)" in entity
+          assert "ANDROID_KABI_USE(3, u64 deadline)" in entity
+          assert "ANDROID_KABI_USE(4, u64 min_deadline)" in entity
+          assert "rb_insert_augmented_cached(" in fair and "rb_erase_augmented_cached(" in fair
+          assert "RUN_TO_PARITY" in fair + features
+          assert "PLACE_LAG" in features and "PLACE_DEADLINE_INITIAL" in features
+          for name in ("sysctl_sched_latency", "sysctl_sched_min_granularity",
+                       "sysctl_sched_wakeup_granularity", "sched_nr_latency",
+                       "__sched_period", "sched_slice(", "sched_vslice("):
+              assert name not in fair, f"legacy CFS code remains: {name}"
+          for name in ("sched_latency_ns", "sched_min_granularity_ns",
+                       "sched_wakeup_granularity_ns"):
+              assert f'.procname\t= "{name}"' not in sysctl and name not in sysctl_h
+          base = sysctl.index('.procname\t= "sched_base_slice"')
+          table = sysctl.index("static struct ctl_table kern_table[] = {")
+          debug = sysctl.index("#ifdef CONFIG_SCHED_DEBUG", table)
+          assert base < debug, "sched_base_slice hidden by CONFIG_SCHED_DEBUG"
+          assert "u64 slice = se->slice;" in fair
+
+          # SMP and MT6781 asymmetric-capacity topology audit.
+          dt = Path("arch/arm64/boot/dts/mediatek/mt6781.dts").read_text()
+          arm_topology = Path("arch/arm64/kernel/topology.c").read_text()
+          sched_topology = Path("kernel/sched/topology.c").read_text()
+          assert dt.count("capacity-dmips-mhz = <427>;") == 6
+          assert dt.count("capacity-dmips-mhz = <1024>;") == 2
+          cpu_map = dt.split("cpu-map {", 1)[1].split("idle-states {", 1)[0]
+          cluster0 = cpu_map.split("cluster0 {", 1)[1].split("cluster1 {", 1)[0]
+          cluster1 = cpu_map.split("cluster1 {", 1)[1]
+          assert all(f"cpu = <&cpu{i}>;" in cluster0 for i in range(6))
+          assert all(f"cpu = <&cpu{i}>;" in cluster1 for i in (6, 7))
+          assert "topology_parse_cpu_capacity(cpu_node, cpu)" in arm_topology
+          assert "topology_normalize_cpu_scale();" in arm_topology
+          assert "cpu_coregroup_mask" in arm_topology
+          assert "asym_cpu_capacity_level" in sched_topology
+          assert "SD_ASYM_CPUCAPACITY" in sched_topology
+          assert "build_sched_domains" in sched_topology
+
+          def body(start, end):
+              first = fair.index(start)
+              last = fair.index(end, first)
+              return fair[first:last]
+
+          enqueue = body(
+              "enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)",
+              "static void __clear_buddies_last")
+          dequeue = body(
+              "dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)",
+              "static void\nset_next_entity")
+          migrate = body(
+              "static void migrate_task_rq_fair(",
+              "static void task_dead_fair(")
+          assert "if (!curr)\n\t\tplace_entity(cfs_rq, se, flags & ENQUEUE_INITIAL);" in enqueue
+          assert "if (flags & ENQUEUE_WAKEUP)\n\t\tplace_entity" not in enqueue
+          assert "update_entity_lag(cfs_rq, se);" in dequeue
+          assert "se->vruntime -= cfs_rq->min_vruntime;" in dequeue
+          assert "se->deadline -= cfs_rq->min_vruntime;" in dequeue
+          assert "se->vruntime -= min_vruntime;" in migrate
+          assert "se->deadline -= min_vruntime;" in migrate
+          assert "avg_vruntime_add(cfs_rq, se)" in fair
+          assert "avg_vruntime_sub(cfs_rq, se)" in fair
+          print("Stage 7 EEVDF SMP migration and MT6781 topology audit: PASS")
+          assert 'CONFIG_LOCALVERSION="-MEYS-V9.1"' in Path("arch/arm64/configs/fleur_defconfig").read_text()
+          print("Stage 7 EEVDF and legacy CFS removal audit: PASS")
+          PY
+          python3 tools/meys-v8.9/eevdf/audit_eevdf_66_stage7.py "$GITHUB_WORKSPACE"
+          python3 "$T/audit_sugov_ext.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/out/.config" "$R/sugov-ext-audit.txt"
+          python3 "$T/audit_fleux_v13_stock_eas.py" "$GITHUB_WORKSPACE" "$R/eas-audit.txt"
+          grep -q '^CONFIG_SMP=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_SCHED_MC=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_NR_CPUS=8$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ENERGY_MODEL=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_MTK_UNIFY_POWER=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_LTO_CLANG=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_THINLTO=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_BPF_JIT_ALWAYS_ON=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_F2FS_FS=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_FUSE_FS=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_KSU=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_KSU_SUSFS=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_LOCALVERSION="-MEYS-V9.1"$' "$RUNNER_TEMP/out/.config"
+          test -e drivers/kernelsu/Kconfig
+          grep -q 'config KSU_SUSFS' KernelSU/kernel/Kconfig
+          grep -q 'fuse_passthrough_read_iter' fs/fuse/passthrough.c
+          grep -q 'fuse_passthrough_write_iter' fs/fuse/passthrough.c
+          grep -q 'fuse_passthrough_mmap' fs/fuse/passthrough.c
+          grep -q 'opp-hz = /bits/ 64 <2055000000>' arch/arm64/boot/dts/mediatek/mt6781.dts
+          grep -q 'GPUOP(1000000, 90000, 100000' drivers/gpu/mediatek/gpufreq/v1/include/mt6781/mtk_gpufreq_internal_plat.h
+          grep -q 'find_energy_efficient_cpu' kernel/sched/fair.c
+          grep -q 'MEYS_ENABLE_GLOBAL_ISEL' Makefile
+          grep -q -- '-enable-misched' Makefile
+          grep -q 'MEYS_OPT_LEVEL ?= 3' Makefile
+          grep -q 'cc-option,-moutline' Makefile
+          grep -q 'cc-option,-fvectorize' Makefile
+          grep -q 'cc-option,-fslp-vectorize' Makefile
+          grep -q 'MEYS_AUTOFDO_PROFILE' Makefile
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("drivers/misc/mediatek/eccci/hif/ccci_hif_dpmaif.c").read_text()
+          start = source.index("static void dpmaif_sysresume(void)")
+          end = source.index("\n}", start) + 2
+          fn = source[start:end]
+          assert "if (!dpmaif_ctrl)" in fn
+          assert "ccci_fsm_get_md_state" in fn
+          assert "md_state != READY && md_state != EXCEPTION" in fn
+          PY
+          ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_CPU_FREQ_GOV_WALT=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_HMP_PLUS=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_SCHED_VSMT=y$' "$RUNNER_TEMP/out/.config"
+          grep -q 'MEYS_GPU_GOVERNOR_LAYER' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'kobject_create_and_add("gpu", kernel_kobj)' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'meys_gpu_select_opp(READ_ONCE(gpu_av_loading)' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_governor_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_min_clock_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q 'gpu_max_clock_attr' drivers/gpu/mediatek/ged/src/ged_dvfs.c
+          grep -q '^CONFIG_CPU_FREQ_GOV_CONSERVATIVE=y$' "$RUNNER_TEMP/out/.config"
+          grep -q 'cpuidle_apply_runtime_policy' drivers/cpuidle/cpuidle.c
+          grep -q 'copy_long_backwards' arch/arm64/lib/memcpy.S
+          grep -q 'b __memcpy' arch/arm64/lib/memmove.S
+          grep -q 'sched_capacity_margin' kernel/sysctl.c
+          grep -q 'sysctl_sched_base_slice' kernel/sched/fair.c
+          grep -q 'sched_base_slice_handler' kernel/sysctl.c
+          grep -q 'capacity_margin' kernel/sched/fair.c
+          # Android scheduler and resource-accounting compatibility audit.
+          grep -q '^CONFIG_CGROUPS=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CGROUP_SCHED=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_FAIR_GROUP_SCHED=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_CPUSETS=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_BLK_CGROUP=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_PSI=y$' "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_PSI_DEFAULT_DISABLED=y$' "$RUNNER_TEMP/out/.config"
+          grep -q 'CONFIG_PSI.*psi.o' kernel/sched/Makefile
+          grep -q 'psi_task_change' kernel/sched/psi.c
+          grep -q 'psi_cgroup_alloc' kernel/sched/psi.c
+          grep -q 'cpuset_can_attach' kernel/cgroup/cpuset.c
+          grep -q 'binder_proc' drivers/android/binder.c
+          grep -q 'SCHED_IDLE' kernel/sched/fair.c
+          grep -q 'SCHED_BATCH' kernel/sched/fair.c
+          grep -q '^CONFIG_HOTPLUG_CPU=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_NO_HZ_COMMON=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_NO_HZ_IDLE=y$' "$RUNNER_TEMP/out/.config"
+          # PSI task-state hooks are audited in psi.c; this 4.19 core.c tree has no direct symbol call.
+          echo "Stage 7 Android compatibility audit: PASS"
+          git diff --check
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S7-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S7"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S7"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 7."
+          source = "\n".join(lines) + "\n"
+          required = (
+              "kernel.string=MEYS V9.1 EEVDF S7",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.1 EEVDF Stage 7 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
+          - Locality: eligible-only LAST_BUDDY hint; ineligible entities can never bypass EEVDF selection
+          - New tasks: ENQUEUE_INITIAL preserves the initial half-slice deadline through first activation
+          - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
+          - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
+          - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.1 EEVDF Stage 7
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          last_buddy=eligible-only EEVDF locality hint
+          initial_slice=ENQUEUE_INITIAL preserved on first activation
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.1 EEVDF Stage 7 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.1 EEVDF Stage 7 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S7-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
