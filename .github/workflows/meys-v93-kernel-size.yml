@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         kallsyms_all: [enabled, disabled]
     steps:
@@ -81,11 +82,16 @@ jobs:
         run: |
           set -Eeuo pipefail
           export PATH="/usr/lib/llvm-24/bin:$PATH"
-          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+          BUILD_LOG="$RUNNER_TEMP/kernel-build.log"
+          if ! make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
             CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions >"$BUILD_LOG" 2>&1; then
+            tail -n 200 "$BUILD_LOG"
+            exit 1
+          fi
+          tail -n 40 "$BUILD_LOG"
           test -s "$RUNNER_TEMP/out/vmlinux"
           test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image"
           test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz"
