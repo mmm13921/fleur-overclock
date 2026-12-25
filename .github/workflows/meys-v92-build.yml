@@ -54,7 +54,8 @@ jobs:
           grep -q '^CONFIG_SMP=y$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_NR_CPUS=8$' "$RUNNER_TEMP/out/.config"
           grep -q '^CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y$' "$RUNNER_TEMP/out/.config"
-          grep -q '^CONFIG_LTO_CLANG=y          grep -q '^CONFIG_THINLTO=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_LTO_CLANG=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_THINLTO=y
           ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_CPU_FREQ_GOV_WALT=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
@@ -152,7 +153,7 @@ jobs:
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
  "$RUNNER_TEMP/out/.config"
-          grep -q '^CONFIG_ARM64_LSE_ATOMICS=y          grep -q '^CONFIG_THINLTO=y$' "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_ARM64_LSE_ATOMICS=y
           ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_CPU_FREQ_GOV_WALT=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
@@ -250,7 +251,6 @@ jobs:
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
  "$RUNNER_TEMP/out/.config"
-          grep -q '^CONFIG_THINLTO=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_WALT=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_CPU_FREQ_GOV_WALT=y$' "$RUNNER_TEMP/out/.config"
           ! grep -q '^CONFIG_SCHED_HMP=y$' "$RUNNER_TEMP/out/.config"
