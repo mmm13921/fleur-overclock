@@ -4,6 +4,9 @@
 
 # Documentation Index
 
+- [Complete repository change ledger](../ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md): first-build-to-current repository history, branch boundaries and archived Git evidence.
+- [Full Git history archive](../commits/README.md): all-branch bundle, manifest and commit index.
+
 - `walt-proc-sysctl.md`: WALT runtime controls and proc/sysctl interfaces.
 - `conservative-governor.md`: Conservative governor behavior and validation.
 - `cpuset-v2-runtime.md`: cgroup v2 CPUSET runtime helper.
