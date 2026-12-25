@@ -80,3 +80,11 @@ This map covers every directory currently present on `main`. Every directory has
 3. Do not rewrite original debug logs, binary artifacts, patch payloads or workflow source merely to refresh documentation dates.
 4. Any code/patch change requires source review, commit, and a dedicated experimental build. Documentation-only commits do not count as kernel implementation or a kernel build.
 5. Update build evidence and device validation separately; never promote a candidate without explicit user confirmation.
+
+
+## Full repository audit
+
+- `repository-audit/README.md` — audit index and scope.
+- `repository-audit/directory-inventory.md` — all 92 main-branch directories and their files.
+- `repository-audit/main-file-index.tsv` — all 418 main-branch files, exact blob SHAs and sizes.
+- `repository-audit/branch-deltas.md` — live branch tips, technical deltas and audit limits.
