@@ -97,6 +97,7 @@ unsigned int normalized_sysctl_sched_wakeup_granularity	= 1000000UL;
 
 /* EEVDF virtual request length; Linux 6.6 default is 750 us. */
 unsigned int sysctl_sched_base_slice = 750000;
+static unsigned int normalized_sysctl_sched_base_slice = 750000;
 
 const_debug unsigned int sysctl_sched_migration_cost	= 500000UL;
 
@@ -195,6 +196,7 @@ static void update_sysctl(void)
 
 #define SET_SYSCTL(name) \
 	(sysctl_##name = (factor) * normalized_sysctl_##name)
+	SET_SYSCTL(sched_base_slice);
 	SET_SYSCTL(sched_min_granularity);
 	SET_SYSCTL(sched_latency);
 	SET_SYSCTL(sched_wakeup_granularity);
@@ -850,6 +852,7 @@ int sched_proc_update_handler(struct ctl_table *table, int write,
 
 #define WRT_SYSCTL(name) \
 	(normalized_sysctl_##name = sysctl_##name / (factor))
+	WRT_SYSCTL(sched_base_slice);
 	WRT_SYSCTL(sched_min_granularity);
 	WRT_SYSCTL(sched_latency);
 	WRT_SYSCTL(sched_wakeup_granularity);
@@ -11851,6 +11854,8 @@ static void task_fork_fair(struct task_struct *p)
 		 */
 		swap(curr->vruntime, se->vruntime);
 		swap(curr->deadline, se->deadline);
+		curr->vlag = curr->deadline;
+		se->vlag = 0;
 		resched_curr(rq);
 	}
 
