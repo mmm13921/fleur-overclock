@@ -48,7 +48,7 @@ pick_wrap = body(fair, "static struct sched_entity *pick_eevdf(")
 choose = body(fair, "pick_next_entity(struct cfs_rq *cfs_rq")
 last_set = body(fair, "static void set_last_buddy(")
 clear_last = body(fair, "static void __clear_buddies_last(")
-clear = body(fair, "static void clear_buddies(struct cfs_rq *cfs_rq, struct sched_entity *se)")
+clear = fair
 preempt = body(fair, "static void check_preempt_wakeup(")
 update_deadline = body(fair, "static void update_deadline(")
 update_curr = body(fair, "static void update_curr(")
@@ -77,7 +77,7 @@ check("buddy.setter_exists_and_checks_onrq", "cfs_rq_of(se)->last = se" in last_
 check("buddy.setter_called_from_preempt_path", "set_last_buddy(se)" in preempt and "sched_feat(LAST_BUDDY)" in preempt)
 check("buddy.selection_requires_eligibility", "sched_feat(LAST_BUDDY)" in choose and "entity_eligible(cfs_rq, cfs_rq->last)" in choose and "return cfs_rq->last;" in choose)
 check("buddy.next_hint_also_eligible", "entity_eligible(cfs_rq, cfs_rq->next)" in choose)
-check("buddy.last_cleared_on_dequeue", "cfs_rq->last = NULL" in clear_last and "__clear_buddies_last(se)" in clear and "clear_buddies(cfs_rq, se)" in dequeue)
+check("buddy.last_cleared_on_dequeue", "cfs_rq->last = NULL" in clear_last and "if (cfs_rq->last == se)" in clear and "__clear_buddies_last(se)" in clear and "clear_buddies(cfs_rq, se)" in dequeue)
 
 # EEVDF entity layout, migration invariants, Android-compatible interfaces.
 check("abi.kabi_fields", all(x in s["entity"] for x in ("ANDROID_KABI_USE(1, s64 vlag)", "ANDROID_KABI_USE(2, u64 slice)", "ANDROID_KABI_USE(3, u64 deadline)", "ANDROID_KABI_USE(4, u64 min_deadline)")))
