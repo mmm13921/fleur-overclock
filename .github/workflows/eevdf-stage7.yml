@@ -282,8 +282,8 @@ jobs:
           
           - Base: Fleux V16
           - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
-- Locality: eligible-only LAST_BUDDY hint; ineligible entities can never bypass EEVDF selection
-- New tasks: ENQUEUE_INITIAL preserves the initial half-slice deadline through first activation
+          - Locality: eligible-only LAST_BUDDY hint; ineligible entities can never bypass EEVDF selection
+          - New tasks: ENQUEUE_INITIAL preserves the initial half-slice deadline through first activation
           - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
           - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
           - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
@@ -310,8 +310,8 @@ jobs:
           lto=ThinLTO
           image=Image.gz-dtb
           installer_base=MEYS V8.8 stable AnyKernel3
-last_buddy=eligible-only EEVDF locality hint
-initial_slice=ENQUEUE_INITIAL preserved on first activation
+          last_buddy=eligible-only EEVDF locality hint
+          initial_slice=ENQUEUE_INITIAL preserved on first activation
           EOF
           (
             cd "$AK3"
