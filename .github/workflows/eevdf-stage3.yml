@@ -73,7 +73,7 @@ jobs:
           assert "WRT_SYSCTL(sched_base_slice)" in fair
           assert "sched_base_slice" in sysctl + sysctl_h
           assert "4000000000U" in sysctl
-          base_slice_entry = sysctl.split("sched_base_slice", 1)[1].split("\\n\\t},", 1)[0]
+          base_slice_entry = sysctl.split('sched_base_slice"', 1)[1].split("}", 1)[0]
           assert "sched_proc_update_handler" in base_slice_entry
           assert ".extra1" in base_slice_entry and ".extra2" in base_slice_entry
           assert "sched_eevdf" not in fair + sysctl + sysctl_h
