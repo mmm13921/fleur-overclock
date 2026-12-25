@@ -8,7 +8,7 @@
 
 | Branch | Current head | Interpretation |
 |---|---|---|
-| `main` | `2cf5c0787857e2258df9ec890a2c8ad8d1af0f30` | Repository docs, scripts, patch archives, workflows, research, and history index. |
+| `main` | `a24f3c314be2c2d52ce29068074f88ac902a5ce9` | Repository docs, scripts, patch archives, workflows, research, history index, and consolidated MEYS V9.2 documentation. |
 | `MEYS-6.18` | `7a07713a066ffdfdff2235a4cc1acbd2d33890cb` | Separate Linux 6.18 porting line; its large upstream kernel tree must be distinguished from MEYS-authored patches. |
 | `MEYS-V9.0` | `ed68edda7029e1139325965581e3828fd7e2f612` | V9.0 source line. |
 | `MEYS-V9.1` | `61befcfa5aa9f289ce2675a1fa2a87d5a90e19b6` | V9.1 EEVDF line. |
@@ -20,6 +20,8 @@
 ## Confirmed MEYS-specific deltas and touched paths
 
 ### Main repository line
+
+The main branch now contains a consolidated `MEYS-V9.2/` documentation set: overview, detailed change log, build/configuration evidence, and separate experimental-track status. The boot-confirmed source remains on `test/meys-v9.2-cpu-software`; no full kernel-source branch was merged into main.
 
 The comparison from the first kernel-builder commit to current `main` reports **525 commits**. GitHub's compare response returned its maximum **300 changed-file records** (22,672 additions and 91 deletions across those returned records); it is therefore capped and is not a complete file-diff export. The current main tree itself is fully indexed: **418 files in 92 directories**. See [directory inventory](directory-inventory.md) and [file/blob index](main-file-index.tsv).
 
