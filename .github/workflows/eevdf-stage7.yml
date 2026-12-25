@@ -1,13 +1,13 @@
-name: MEYS V9.1 - EEVDF Stage 7
-run-name: MEYS V9.1 - EEVDF Stage 7
+name: MEYS V9.1
+run-name: MEYS V9.1
 
 on:
   push:
-    branches: [eevdf/stage-7-optimization-validation]
+    branches: [MEYS-V9.1]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: meys-v91-eevdf-s7-build-${{ github.ref }}
@@ -239,7 +239,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           AK3="$RUNNER_TEMP/ak3-v88"
-          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S7-AnyKernel3.zip"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-AnyKernel3.zip"
           curl -fL --retry 3 --retry-delay 2 \
             "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
             -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
@@ -259,14 +259,14 @@ jobs:
           lines = path.read_text().splitlines()
           for index, line in enumerate(lines):
               if line.startswith("kernel.string="):
-                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S7"
+                  lines[index] = "kernel.string=MEYS V9.1"
               elif line.startswith('ui_print "MEYS V'):
-                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S7"'
+                  lines[index] = 'ui_print "MEYS V9.1"'
               elif line.startswith("# AnyKernel3 installer for MEYS V"):
-                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 7."
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1."
           source = "\n".join(lines) + "\n"
           required = (
-              "kernel.string=MEYS V9.1 EEVDF S7",
+              "kernel.string=MEYS V9.1",
               "device.name1=fleur",
               ". tools/ak3-core.sh;",
               "dump_boot;",
@@ -278,7 +278,7 @@ jobs:
           path.write_text(source)
           PY
           cat > "$AK3/README.md" <<'EOF'
-          # MEYS V9.1 EEVDF Stage 7 — fleur
+          # MEYS V9.1 — fleur
           
           - Base: Fleux V16
           - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
@@ -297,7 +297,7 @@ jobs:
           test -x "$AK3/anykernel.sh"
           test -x "$AK3/tools/ak3-core.sh"
           cat > "$AK3/build-manifest.txt" <<EOF
-          kernel=MEYS V9.1 EEVDF Stage 7
+          kernel=MEYS V9.1
           device=fleur
           base=Fleux V16
           base_repository=daliboss/fleux-kernel
@@ -324,13 +324,13 @@ jobs:
           unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
           unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
           unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
-          sha256sum "$ZIP"
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
 
       - name: Upload flashable MEYS V9.1 EEVDF Stage 7 AnyKernel3 ZIP
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: MEYS V9.1 EEVDF Stage 7 - fleur AnyKernel3
-          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S7-AnyKernel3.zip
+          name: MEYS V9.1 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-AnyKernel3.zip
           if-no-files-found: error
 
       - name: Upload read-only audit and kernel image
@@ -343,3 +343,36 @@ jobs:
             ${{ runner.temp }}/out/.config
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
+
+      - name: Publish MEYS V9.1 stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          TAG="meys-v9.1-stable"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to overwrite it."
+            exit 1
+          fi
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-AnyKernel3.zip"
+          test -s "$ZIP"
+          test -s "$ZIP.sha256"
+          unzip -tq "$ZIP"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          # MEYS V9.1
+
+          Stable EEVDF scheduler release for Redmi Note 11S 4G (fleur / MT6781).
+
+          - Seven-stage EEVDF port integrated into MEYS-V9.1.
+          - Android compatibility, PSI support, SMP migration placement and eligible-only LAST_BUDDY optimization.
+          - Legacy CFS tunables replaced by the implemented EEVDF slice interface.
+          - Built from the integrated MEYS-V9.1 branch by this workflow.
+          - AnyKernel3 archive integrity checked before publication.
+          EOF
+          gh release create "$TAG" "$ZIP" "$ZIP.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "MEYS V9.1" \
+            --latest \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
