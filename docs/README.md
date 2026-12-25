@@ -48,3 +48,11 @@ Build and runtime claims are labeled by their evidence level; CI success is not 
 - [Audit index](../repository-audit/README.md)
 - [Every folder and file](../repository-audit/directory-inventory.md)
 - [Branch-by-branch technical deltas](../repository-audit/branch-deltas.md)
+
+
+## MEYS V9.2
+
+- [V9.2 overview and boot-confirmed baseline](../MEYS-V9.2/README.md)
+- [Detailed change log](../MEYS-V9.2/CHANGELOG.md)
+- [Build configuration](../MEYS-V9.2/BUILD-CONFIG.md)
+- [Experimental tracks and merge boundaries](../MEYS-V9.2/EXPERIMENTAL-TRACKS.md)
