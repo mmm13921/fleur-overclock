@@ -1,0 +1,10 @@
+# Branch heads observed 2026-12-25T16:45Z; this is a point-in-time inventory, not a live ref.
+# branch	head_sha	status_note
+main	29bea7223475e909723b617236d0fcff720d1bd7	main before this inventory commit; docs/history refresh, not a kernel build
+MEYS-6.18	7a07713a066ffdfdff2235a4cc1acbd2d33890cb	separate Linux 6.18 porting line; pinctrl ACK API adaptation
+MEYS-V9.0	ed68edda7029e1139325965581e3828fd7e2f612	V9.0 release line; AnyKernel installer newline packaging fix
+MEYS-V9.1	61befcfa5aa9f289ce2675a1fa2a87d5a90e19b6	V9.1 integrated line; build/publish commit
+MEYS-V9.2	12e691034b8181a18268455bb13788c92c611387	separate V9.2 scheduler Kconfig/I/O scheduler experiment
+test/meys-v9.2-arm64-backports	dd336e89370a879b668b63fabd517bf625c8b69c	isolated ARM64 errata experiment; no boot confirmation recorded
+test/meys-v9.2-cpu-effective	456bd30ef372b39b22a7b88b3f8cd3b9cf858002	CPU-effective line with DC ZVA fallback; do not infer boot status for this later head
+test/meys-v9.2-cpu-software	d425e53f2998d3fc83bba5f05a060a5d5831ba5f	latest successful Actions run 51814186325; compile/package success, boot not confirmed
