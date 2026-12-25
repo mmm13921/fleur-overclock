@@ -1,13 +1,13 @@
-name: Publish MEYS V9.0 Release
-run-name: Publish MEYS V9.0 from build ${{ inputs.run_id }}
+name: Publish MEYS V9.1 Release
+run-name: Publish MEYS V9.1 from build ${{ inputs.run_id }}
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Successful MEYS V9.0 build run ID"
+        description: "Successful, boot-confirmed MEYS V9.1 Stage 7 build run ID"
         required: true
-        default: "50858577157"
+        default: "51752652025"
         type: string
 
 permissions:
@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: meys-v9-release
+  group: meys-v9.1-release
   cancel-in-progress: false
 
 jobs:
@@ -29,14 +29,14 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName > "$RUNNER_TEMP/build.json"
+          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha > "$RUNNER_TEMP/build.json"
           python3 - <<'PY'
           import json, os
           d = json.load(open(os.environ["RUNNER_TEMP"] + "/build.json"))
           assert d["conclusion"] == "success", f"Build is not successful: {d}"
-          assert d["headBranch"] == "meys-v9", f"Unexpected branch: {d['headBranch']}"
-          assert d["headSha"] == "6b95ff7e9067031bfd2268bd5e269e213fc4da67", f"Unexpected source commit: {d['headSha']}"
-          print("Verified successful MEYS V9.0 build:", d["headSha"])
+          assert d["headBranch"] == "eevdf/stage-7-optimization-validation", f"Unexpected branch: {d['headBranch']}"
+          assert d["headSha"] == "1ae8ebd54325f1f48334164da37fe51ae3dae768", f"Unexpected source commit: {d['headSha']}"
+          print("Verified successful MEYS V9.1 Stage 7 build:", d["headSha"])
           PY
 
       - name: Download flashable AnyKernel3 artifact
@@ -48,36 +48,51 @@ jobs:
           set -Eeuo pipefail
           mkdir -p "$RUNNER_TEMP/release-assets"
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
-            --name "MEYS V9.0 - fleur AnyKernel3" \
+            --name "MEYS V9.1 EEVDF Stage 7 - fleur AnyKernel3" \
             --dir "$RUNNER_TEMP/release-assets"
           ZIP="$(find "$RUNNER_TEMP/release-assets" -type f -name '*.zip' -print -quit)"
           test -n "$ZIP"
           unzip -tq "$ZIP"
-          cp "$ZIP" "$RUNNER_TEMP/release-assets/MEYS.V9.0-AnyKernel3.zip"
+          WORK="$RUNNER_TEMP/package"
+          mkdir -p "$WORK"
+          unzip -q "$ZIP" -d "$WORK"
+          AK3="$(find "$WORK" -type f -name 'anykernel.sh' -print -quit)"
+          test -n "$AK3"
+          sed -i 's/^kernel\.string=.*/kernel.string=MEYS V9.1/' "$AK3"
+          sed -i 's/EEVDF S7/MEYS V9.1/g; s/MEYS V9.1 EEVDF Stage 7/MEYS V9.1/g' "$AK3"
+          if [ -f "$WORK/build-manifest.txt" ]; then
+            sed -i '1s/.*/kernel=MEYS V9.1/; s/EEVDF S7/MEYS V9.1/g; s/Stage 7/MEYS V9.1/g' "$WORK/build-manifest.txt"
+          fi
+          find "$WORK" -type f -iname 'README*' -exec sed -i 's/MEYS V9.1 EEVDF Stage 7/MEYS V9.1/g; s/EEVDF S7/MEYS V9.1/g' {} +
+          OUT="$RUNNER_TEMP/release-assets/MEYS.V9.1-AnyKernel3.zip"
+          (cd "$WORK" && zip -qr "$OUT" .)
+          unzip -tq "$OUT"
           cd "$RUNNER_TEMP/release-assets"
-          sha256sum MEYS.V9.0-AnyKernel3.zip > MEYS.V9.0-AnyKernel3.zip.sha256
-          cat MEYS.V9.0-AnyKernel3.zip.sha256
+          sha256sum MEYS.V9.1-AnyKernel3.zip > MEYS.V9.1-AnyKernel3.zip.sha256
+          cat MEYS.V9.1-AnyKernel3.zip.sha256
 
       - name: Prepare release notes
         shell: bash
         run: |
           cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
-          # MEYS V9.0
-          
-          Stable release for Xiaomi Redmi Note 11S 4G (fleur / MT6781).
-          
+          # MEYS V9.1
+
+          Stable EEVDF scheduler release for Xiaomi Redmi Note 11S 4G (fleur / MT6781).
+
           ## Changelog
-          - Restored the V8.8 GPU sysfs interface at `/sys/kernel/gpu`.
-          - Restored the V8.8 GPU governor control layer.
-          - Enabled the CPUFreq Conservative governor.
-          - Preserved the Fleux V16 base, default EAS configuration, and existing memory-management configuration.
-          - Reused the MEYS V8.8 AnyKernel3 installer base.
-          
+          - Completed the seven-stage EEVDF port from Linux 6.6 to the Fleux-based Linux 4.19.325 kernel.
+          - Integrated virtual-time/deadline scheduling, fairness accounting, wakeup/preemption handling, task lifecycle, and SMP migration placement.
+          - Preserved Android compatibility and PSI support.
+          - Added eligible-only LAST_BUDDY locality optimization and corrected augmented rb-tree deadline propagation.
+          - Removed the legacy CFS scheduling tunables in favor of the implemented EEVDF slice interface, including sched_base_slice.
+          - Preserved the Fleux V16 base and fleur device configuration.
+
           ## Validation
-          - Build: successful GitHub Actions run 50858577157.
-          - Source: `6b95ff7e9067031bfd2268bd5e269e213fc4da67`.
-          - Device boot and requested GPU/CPU governor checks: user-confirmed.
-          - Flashable AnyKernel3 ZIP integrity: checked before publication.
+          - GitHub Actions build #17 (run 51752652025): successful; all 26 EEVDF audits passed.
+          - Source build commit: `1ae8ebd54325f1f48334164da37fe51ae3dae768`.
+          - Integrated MEYS-V9.1 branch head: `922e75468cecb7c192cfbea2e0cf11d3b5435888`.
+          - Stage 7 boot: user-confirmed.
+          - AnyKernel3 ZIP integrity: checked before publication.
           EOF
 
       - name: Publish stable GitHub Release
@@ -86,16 +101,16 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          TAG="meys-v9.0-stable"
+          TAG="meys-v9.1-stable"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $TAG already exists; refusing to overwrite a published stable release."
             exit 1
           fi
           gh release create "$TAG" \
-            "$RUNNER_TEMP/release-assets/MEYS.V9.0-AnyKernel3.zip" \
-            "$RUNNER_TEMP/release-assets/MEYS.V9.0-AnyKernel3.zip.sha256" \
+            "$RUNNER_TEMP/release-assets/MEYS.V9.1-AnyKernel3.zip" \
+            "$RUNNER_TEMP/release-assets/MEYS.V9.1-AnyKernel3.zip.sha256" \
             --repo "$GITHUB_REPOSITORY" \
-            --target 6b95ff7e9067031bfd2268bd5e269e213fc4da67 \
-            --title "MEYS V9.0" \
+            --target 922e75468cecb7c192cfbea2e0cf11d3b5435888 \
+            --title "MEYS V9.1" \
             --latest \
             --notes-file "$RUNNER_TEMP/release-notes.md"
