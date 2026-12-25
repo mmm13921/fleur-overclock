@@ -164,12 +164,16 @@ jobs:
           grep -q 'opp-hz = /bits/ 64 <2055000000>' arch/arm64/boot/dts/mediatek/mt6781.dts
           grep -q 'GPUOP(1000000, 90000, 100000' drivers/gpu/mediatek/gpufreq/v1/include/mt6781/mtk_gpufreq_internal_plat.h
           grep -q 'find_energy_efficient_cpu' kernel/sched/fair.c
-          grep -q 'MEYS_ENABLE_GLOBAL_ISEL' Makefile
-          grep -q -- '-enable-misched' Makefile
           grep -q 'MEYS_OPT_LEVEL ?= 3' Makefile
-          grep -q 'cc-option,-moutline' Makefile
-          grep -q 'cc-option,-fvectorize' Makefile
-          grep -q 'cc-option,-fslp-vectorize' Makefile
+          grep -q 'KBUILD_CFLAGS += -O3' Makefile
+          grep -q 'KBUILD_CFLAGS += -fvectorize' Makefile
+          grep -q 'KBUILD_CFLAGS += -fslp-vectorize' Makefile
+          grep -q 'KBUILD_CFLAGS += -moutline' Makefile
+          grep -q 'KBUILD_CFLAGS += -fbasic-block-address-map' Makefile
+          grep -q 'KBUILD_CFLAGS += -mllvm -enable-misched' Makefile
+          grep -q 'KBUILD_CFLAGS += -mllvm -regalloc=greedy' Makefile
+          grep -q 'MEYS_ENABLE_GLOBAL_ISEL ?= 1' Makefile
+          grep -q 'KBUILD_CFLAGS += -fglobal-isel' Makefile
           grep -q 'MEYS_AUTOFDO_PROFILE' Makefile
           python3 - <<'PY'
           from pathlib import Path
