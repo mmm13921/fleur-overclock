@@ -7,15 +7,40 @@
 
 - **Initial repository commit:** `2ea675ab9cebf053d8cdb9b39230bef55d5878c4`.
 - **First kernel-builder / baseline-build commit:** `624aa5665b49b327f0b936492597dc759512dd90` (2026-11-02).
-- **Latest main commit checked:** `9002ca2933449b7c46f6e02e6fdf0a6ab9bab1b1` (2026-12-25).
+- **Main history first indexed through:** `9002ca2933449b7c46f6e02e6fdf0a6ab9bab1b1`; subsequent main documentation refresh commits are listed in the 2026-12-25 update section below.
 - **Archived all-branch snapshot:** 2026-12-20, 171 branch refs and 2,740 unique Git commits.
-- **Post-snapshot main commits not in the archived index:** 16.
-- **Unique archived commits plus main post-snapshot additions:** 2756, before adding current side-branch-only commits below.
+- **Post-snapshot main commits not in the archived index at the initial audit:** 16; additional 2026-12-25 documentation-only commits are enumerated below.
+- **Unique archived commits plus the initial post-snapshot main index:** 2,756; this count excludes subsequent documentation commits and later side-branch-only commits.
 - **Archive bundle SHA-256:** `5c3a16a8a8d6751cea8a029b4d6d060fbb7935968824eb461eaaaef3a23bfc47`.
 
 This ledger includes repository code, kernel source commits, source imports, patches, scripts, build configuration, CI workflows, AnyKernel installers, release automation, documentation, tests, branch snapshots, and archival work. It does not confuse a commit's presence with a successful build or device boot.
 
 The archived TSV index was generated with `git log --all` and contains the commit SHA, parent SHA(s), authored and committed timestamps, author, and subject. The 2026-12-20 bundle preserves the actual Git objects, trees, blobs, parents, branch refs, and tags for that snapshot.
+
+## Latest successful kernel build — 2026-12-25
+
+- Workflow run [51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325), run #22, branch `test/meys-v9.2-cpu-software`, head commit `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`.
+- Conclusion: `success`; Clang 24 / LLD 24 / ThinLTO; compile, AnyKernel3 packaging and artifact upload all passed.
+- Flashable artifact [17859822303](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17859822303), `MEYS.V9.2-AnyKernel3.zip`, 16,030,913 bytes. Inner ZIP SHA-256: `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`.
+- Diagnostic artifact ID `17860271303` contains generated `.config` and `Image.gz-dtb`.
+- Config assertions in this branch include `CONFIG_ARM64_LSE_ATOMICS=y`, `CONFIG_DEFAULT_CFQ=y`, `CONFIG_MQ_IOSCHED_DEADLINE=y`, `CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y`, `CONFIG_LTO_CLANG=y`, `CONFIG_THINLTO=y`; WALT, HMP, HMP_PLUS and VSMT are asserted disabled for this experiment.
+- **Evidence boundary:** CI compile/package success is verified. No boot confirmation for this exact commit/run is recorded. The earlier user-confirmed boot of commit `164230d863b926a826efee162f9d80ee0286ee99` is a separate build and must not be generalized to this one.
+
+## Main branch documentation refresh — 2026-12-25
+
+These are documentation-only commits on `main`, not kernel source merges or kernel builds:
+- [`99292d6`](https://github.com/mmm13921/fleur-overclock/commit/99292d6b4e17ac27210f7148e65f3dc9e30b66e9) root README refresh.
+- [`0953fc6`](https://github.com/mmm13921/fleur-overclock/commit/0953fc65baf3643a95c6b41baf59a9b33ed62286) current-state refresh.
+- [`f59acd7`](https://github.com/mmm13921/fleur-overclock/commit/f59acd77091747cb390fc9f2cc21544296223fc0) build-baseline refresh.
+- [`358cdd6`](https://github.com/mmm13921/fleur-overclock/commit/358cdd609313a890947cfeb607fdaba4e5cfcae1) history refresh.
+- [`dddda9f`](https://github.com/mmm13921/fleur-overclock/commit/dddda9f3a4af46914eec60599a8a89555561189e) repository map refresh.
+- [`66fad53`](https://github.com/mmm13921/fleur-overclock/commit/66fad539b4fe9e1e4b7b258a3fe9f5c64452d740) docs index refresh.
+- [`b6e80ec`](https://github.com/mmm13921/fleur-overclock/commit/b6e80ec925782cbb0ceb0a8a85037c9ca559e3fa) root README link correction.
+- [`6f604d7`](https://github.com/mmm13921/fleur-overclock/commit/6f604d796f04a095de2ea7a060484c36191dee29) current-state links to the refresh commit set.
+
+The full Git history archive under `commits/` remains a snapshot dated 2026-12-20. The current live branch heads and the newer build evidence are documented separately; do not describe the old bundle as containing post-snapshot commits.
+
+---
 
 ## Work areas across the repository
 
