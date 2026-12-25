@@ -1730,10 +1730,10 @@ extern const u32		sched_prio_to_wmult[40];
 #define ENQUEUE_REPLENISH	0x20
 #ifdef CONFIG_SMP
 #define ENQUEUE_MIGRATED	0x40
-#define ENQUEUE_INITIAL		0x80
 #else
 #define ENQUEUE_MIGRATED	0x00
 #endif
+#define ENQUEUE_INITIAL		0x80
 
 #define RETRY_TASK		((void *)-1UL)
 
