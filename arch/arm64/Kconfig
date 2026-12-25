@@ -496,6 +496,38 @@ config ARM64_ERRATUM_1024718
 
 	  If unsure, say Y.
 
+config ARM64_ERRATUM_2441007
+	bool "Cortex-A55: 2441007: TLBI completion may not guarantee completion of affected memory accesses"
+	select ARM64_WORKAROUND_REPEAT_TLBI
+	help
+	  This option enables the broadcast TLB invalidation workaround for
+	  Cortex-A55 erratum 2441007. The workaround is selected at runtime
+	  only on matching Cortex-A55 CPUs.
+
+	  If unsure, say N.
+
+config ARM64_ERRATUM_1286807
+	bool "Cortex-A76: 1286807: TLBI may violate read-after-read ordering"
+	select ARM64_WORKAROUND_REPEAT_TLBI
+	help
+	  This option enables the broadcast TLB invalidation workaround for
+	  Cortex-A76 erratum 1286807 (r0p0 through r3p0). The workaround is
+	  selected at runtime only on matching Cortex-A76 CPUs.
+
+	  If unsure, say N.
+
+config ARM64_ERRATUM_4118414
+	bool "Cortex-A76: 4193800: broadcast TLBI may not complete affected memory accesses"
+	default y
+	select ARM64_WORKAROUND_REPEAT_TLBI
+	help
+	  This option enables the workaround for Cortex-A76 erratum 4193800,
+	  also known as CVE-2025-10263. On affected cores, some memory accesses
+	  may not be completed by broadcast TLB invalidation. Runtime matching
+	  is restricted to Cortex-A76 CPUs.
+
+	  If unsure, say Y.
+
 config ARM64_ERRATUM_1463225
 	bool "Cortex-A76: Software Step might prevent interrupt recognition"
 	default y
@@ -655,9 +687,13 @@ config QCOM_FALKOR_ERRATUM_1003
 	  is unchanged. Work around the erratum by invalidating the walk cache
 	  entries for the trampoline before entering the kernel proper.
 
+config ARM64_WORKAROUND_REPEAT_TLBI
+	bool
+
 config QCOM_FALKOR_ERRATUM_1009
 	bool "Falkor E1009: Prematurely complete a DSB after a TLBI"
 	default y
+	select ARM64_WORKAROUND_REPEAT_TLBI
 	help
 	  On Falkor v1, the CPU may prematurely complete a DSB following a
 	  TLBI xxIS invalidate maintenance operation. Repeat the TLBI operation
