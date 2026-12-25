@@ -72,6 +72,19 @@ Workflow assertions include LSE atomics, CFQ legacy default, MQ deadline, SUGOV_
 
 The branch contains a very large Linux 6.18 kernel tree. A recursive Git tree response is marked truncated by GitHub; its full per-path diff must be reconstructed from branch commits/subtrees rather than inferred from the partial tree. Do not count upstream Linux source imports as user-authored MEYS changes. Keep this line isolated from the 4.19 V9.2 source unless a specific backport is audited and requested.
 
+## Exact file-level change counts for the isolated V9.2 experiments
+
+The following counts are from the branch comparisons previously recorded against the V9.2 CPU-effective baseline commit `164230d863b926a826efee162f9d80ee0286ee99`; they are not counts against the first-build commit.
+
+| Experiment branch | Changed paths | Additions | Deletions | Files |
+|---|---:|---:|---:|---|
+| `MEYS-V9.2` scheduler/Kconfig | 2 | 19 | 71 | `arch/arm64/configs/fleur_defconfig` (+6); `block/Kconfig.iosched` (+13/-71) |
+| `test/meys-v9.2-arm64-backports` | 6 | 93 | 3 | workflow (+1/-1), `arch/arm64/Kconfig` (+36), defconfig (+4), `tlbflush.h` (+2/-2), `cpu_errata.c` (+21), errata documentation (+29) |
+| `test/meys-v9.2-cpu-effective` | 1 | 16 | 1 | `arch/arm64/lib/clear_page.S` |
+| `test/meys-v9.2-cpu-software` | 3 | 23 | 2 | workflow (+4/-1), defconfig (+3), `clear_page.S` (+16/-1) |
+
+The CPU-software branch's latest successful Actions run is [51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325). The exact ZIP is linked from the run artifact. The build is not boot-confirmed.
+
 ## Audit completeness rules
 
 1. The main branch's 418 files and 92 directories are listed exhaustively at the audited tree SHA.
