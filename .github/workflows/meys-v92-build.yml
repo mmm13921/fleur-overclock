@@ -1,5 +1,5 @@
 name: MEYS V9.2 Build
-run-name: MEYS V9.2 build
+run-name: MEYS V9.2 CPU-effective experiment
 
 on:
   push:
