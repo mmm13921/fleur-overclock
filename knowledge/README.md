@@ -6,6 +6,11 @@
 
 Before changing kernel source or triggering a build, read [`preflight.md`](preflight.md). Every source patch must be committed and followed by an experimental GitHub Actions build. Keep source audit, patch application, compile, AnyKernel packaging, artifact upload, device boot and runtime validation separate.
 
+## Repository-wide history
+
+- [Complete repository change ledger](../ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md): first-build-to-current main history, archived all-branch commit graph, live branch tips and audit boundaries.
+- [Git history archive](../commits/README.md): 2026-12-20 bundle, 171-branch manifest, commit index and 2026-12-25 live branch-head inventory.
+
 ## Core references
 
 | Document | Scope |
