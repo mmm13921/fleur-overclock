@@ -20,7 +20,7 @@ The consolidated technical overview, change log, build configuration and indepen
 
 ## Repository-wide path audit — 2026-12-25
 
-The current `main` tree was indexed folder-by-folder and file-by-file. The inventory snapshot is anchored at commit `be648212136a9012e08333b05014f36ed5d5a13e`; it lists **93 directories and 422 files**, excluding only the two self-referential manifest files themselves:
+The `main` tree was indexed folder-by-folder and file-by-file. The latest V9.2 documentation inventory snapshot is anchored at commit `a24f3c314be2c2d52ce29068074f88ac902a5ce9`; it lists **94 directories and 426 files**, excluding only the two self-referential manifest files themselves:
 - [Audit index](https://github.com/mmm13921/fleur-overclock/tree/main/repository-audit)
 - [Every directory and its files](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/directory-inventory.md)
 - [Every file path, byte size and Git blob SHA](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/main-file-index.tsv)
