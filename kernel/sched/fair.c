@@ -665,6 +665,7 @@ static void __enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	}
 
 	rb_link_node(&se->run_node, parent, link);
+	/* Update subtree minima after the new node is linked into the tree. */
 	min_deadline_cb_propagate(parent, NULL);
 	rb_insert_augmented_cached(&se->run_node,
 				   &cfs_rq->tasks_timeline, leftmost,
