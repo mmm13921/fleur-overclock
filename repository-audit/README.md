@@ -33,3 +33,10 @@ This audit is anchored to the live repository state inspected on **2026-12-25**.
 - GitHub's compare endpoint caps the changed-file list at 300 files per comparison. Therefore any comparison that returns exactly 300 files is capped and cannot be called a complete file-diff inventory. The main branch comparison from the first builder commit returned 300 entries, so the remaining per-file history still needs individual commit-path extraction.
 - Kernel-source branches contain tens of thousands of upstream files. Imported upstream files must be distinguished from changes authored for MEYS; they must not be described as user-authored MEYS changes just because they exist in the branch tree.
 - No kernel source branch is merged by this audit. Historical archives remain untouched.
+
+
+## Per-file change statistics
+
+- [Main changed-file statistics](main-change-stats.md)
+- [Raw changed-file TSV](main-changed-files.tsv)
+
