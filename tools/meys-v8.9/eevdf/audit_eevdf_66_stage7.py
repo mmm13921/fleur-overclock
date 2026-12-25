@@ -13,6 +13,7 @@ paths = {
     "sched": root / "kernel/sched/sched.h",
     "sysctl": root / "kernel/sysctl.c",
     "sysctl_h": root / "include/linux/sched/sysctl.h",
+    "core": root / "kernel/sched/core.c",
 }
 missing = [str(p) for p in paths.values() if not p.is_file()]
 if missing:
@@ -54,6 +55,7 @@ preempt = body(fair, "static void check_preempt_wakeup(")
 update_deadline = body(fair, "static void update_deadline(")
 update_curr = body(fair, "static void update_curr(")
 enqueue = body(fair, "enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)")
+fork = body(fair, "static void task_fork_fair(")
 dequeue = body(fair, "dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)")
 migrate = body(fair, "static void migrate_task_rq_fair(")
 
@@ -70,7 +72,8 @@ check("core.single_entity_fastpath_or_fallback", "pick_eevdf" in pick_wrap and "
 check("core.pick_path_uses_eevdf", "return pick_eevdf(cfs_rq);" in choose)
 check("core.virtual_deadline_update", "update_deadline(cfs_rq, curr)" in update_curr and "se->deadline" in update_deadline)
 check("core.runtime_accounting", "sum_exec_runtime" in update_curr and "vruntime" in update_curr)
-check("core.lag_enqueue_dequeue", "place_entity(cfs_rq, se, 0)" in enqueue and "update_entity_lag(cfs_rq, se)" in dequeue)
+check("core.lag_enqueue_dequeue", "place_entity(cfs_rq, se, flags & ENQUEUE_INITIAL)" in enqueue and "update_entity_lag(cfs_rq, se)" in dequeue)
+check("core.initial_slice_flag", "#define ENQUEUE_INITIAL" in s["sched"] and "ENQUEUE_NOCLOCK | ENQUEUE_INITIAL" in body(s["core"], "void wake_up_new_task(") and "place_entity(cfs_rq, se, 1)" in fork and "vslice /= 2" in body(fair, "place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int initial)"))
 check("core.reweight_and_nice", "reweight_entity(" in fair and "update_load_set" in fair)
 check("core.wakeup_preemption", "pick_eevdf(cfs_rq) == pse" in preempt and "resched_curr(rq)" in preempt)
 check("core.sched_base_slice", "sysctl_sched_base_slice = 750000" in fair and "se->slice = sysctl_sched_base_slice" in fair and "sched_base_slice_handler" in fair)
