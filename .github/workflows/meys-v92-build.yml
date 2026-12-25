@@ -3,7 +3,7 @@ run-name: MEYS V9.2 build
 
 on:
   push:
-    branches: [MEYS-V9.2]
+    branches: [MEYS-V9.2, 'test/meys-v9.2-cpu-effective']
     paths:
       - '**'
       - '.github/workflows/meys-v92-build.yml'

@@ -167,6 +167,9 @@ L(copy_long):
 	b.ls	L(copy64_from_end)
 
 L(loop64):
+	/* Prefetch the next cache lines during the current 64-byte copy. */
+	prfm	pldl1keep, [src, #192]
+	prfm	pstl1keep, [dst, #192]
 	stp	A_l, A_h, [dst, 16]
 	ldp	A_l, A_h, [src, 16]
 	stp	B_l, B_h, [dst, 32]
@@ -213,6 +216,9 @@ L(copy_long_backwards):
 	b.ls	L(copy64_from_start)
 
 L(loop64_backwards):
+	/* Prefetch upcoming lines in the backwards-copy direction. */
+	prfm	pldl1keep, [srcend, #-192]
+	prfm	pstl1keep, [dstend, #-192]
 	stp	A_l, A_h, [dstend, -16]
 	ldp	A_l, A_h, [srcend, -16]
 	stp	B_l, B_h, [dstend, -32]
