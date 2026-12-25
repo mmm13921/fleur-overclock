@@ -85,7 +85,7 @@ The following branch heads were live when checked. “Ahead” and “behind” 
 
 | Branch | Current head | Ahead | Behind |
 |---|---|---:|---:|
-| `main` | `9002ca2933449b7c46f6e02e6fdf0a6ab9bab1b1` | — | — |
+| `main` | [live main branch](https://github.com/mmm13921/fleur-overclock/tree/main) | — | — |
 | `MEYS-6.18` | `7a07713a066ffdfdff2235a4cc1acbd2d33890cb` | 165 | 15 |
 | `MEYS-V9.0` | `ed68edda7029e1139325965581e3828fd7e2f612` | 143 | 15 |
 | `MEYS-V9.1` | `61befcfa5aa9f289ce2675a1fa2a87d5a90e19b6` | 226 | 15 |
@@ -3036,9 +3036,19 @@ Each short SHA links to the full commit page. The parent column is abbreviated f
 - [`b5a5a0e0cb237f0fc5baa1a95397142925be62d6`](https://github.com/mmm13921/fleur-overclock/commit/b5a5a0e0cb237f0fc5baa1a95397142925be62d6) | main post-archive | ci: add automatic MEYS V9.0 stable release workflow
 - [`6b68350e46ef000104da200d1a968b10521fda9b`](https://github.com/mmm13921/fleur-overclock/commit/6b68350e46ef000104da200d1a968b10521fda9b) | main post-archive | Archive complete commit history for all branches
 
-## Current side-branch deltas
+## Current live branch tips and post-archive scope
 
-The current side branches have additional commits beyond the 2026-12-20 archive snapshot. The exact branch-specific commits are being appended in the following section; repeated commits shared by multiple branches should be represented once by SHA and may be referenced by more than one branch.
+The point-in-time heads checked on 2026-12-25 are recorded in [`commits/current-branch-heads.tsv`](../commits/current-branch-heads.tsv). They include:
+- `MEYS-6.18`: `7a07713a066ffdfdff2235a4cc1acbd2d33890cb`
+- `MEYS-V9.0`: `ed68edda7029e1139325965581e3828fd7e2f612`
+- `MEYS-V9.1`: `61befcfa5aa9f289ce2675a1fa2a87d5a90e19b6`
+- `MEYS-V9.2`: `12e691034b8181a18268455bb13788c92c611387`
+- `test/meys-v9.2-arm64-backports`: `dd336e89370a879b668b63fabd517bf625c8b69c`
+- `test/meys-v9.2-cpu-effective`: `456bd30ef372b39b22a7b88b3f8cd3b9cf858002`
+- `test/meys-v9.2-cpu-software`: `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`; successful run [51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325).
+
+The archived Git bundle and TSV commit index cover the 2026-12-20 snapshot (171 branch refs, 2,740 unique commits). The live-head file records the current tip of each branch checked after that snapshot. **The post-2026-12-20 commit graph for every side branch has not yet been exhaustively re-indexed into the archived TSV/bundle.** Therefore this ledger is complete for the preserved archive snapshot and main-branch history index described above, and records the newer live tips/build evidence, but it must not be represented as a full post-snapshot commit-by-commit dump of every divergent side branch. The current successful build and main documentation refresh commits are explicitly listed above.
+
 
 ## Durable Git archive files
 
