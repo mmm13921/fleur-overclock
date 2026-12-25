@@ -5,8 +5,8 @@
 - MEYS V9.2 CPU software experiment: [Actions run 51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325), branch `test/meys-v9.2-cpu-software`, commit `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`.
 - Compile and AnyKernel3 packaging succeeded with Clang 24 / LLD 24 / ThinLTO.
 - Artifact [17859822303](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17859822303) contains `MEYS.V9.2-AnyKernel3.zip`; SHA-256 `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`.
-- This is CI/package evidence only; exact run/commit has no device boot confirmation yet.
-- Previous V9.2 CPU-effective build commit `164230d863b926a826efee162f9d80ee0286ee99` remains a separate user boot-confirmed point.
+- The user subsequently confirmed that this exact run/commit booted successfully on Redmi Note 11S (`fleur`) on 2026-12-25; it is now the working V9.2 baseline.
+- Previous V9.2 CPU-effective build commit `164230d863b926a826efee162f9d80ee0286ee99` remains an earlier historical boot-confirmed point.
 
 ## Repository-wide change inventory
 
