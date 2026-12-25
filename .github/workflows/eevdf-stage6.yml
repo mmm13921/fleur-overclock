@@ -1,5 +1,4 @@
 name: MEYS V9.1 - EEVDF Stage 6
-# Stage 6 Android compatibility validation build
 run-name: MEYS V9.1 - EEVDF Stage 6
 
 on:
@@ -11,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: meys-v91-eevdf-s6-build-${{ github.ref }}
+  group: meys-v91-eevdf-s5-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -200,132 +199,7 @@ jobs:
           grep -q 'sysctl_sched_base_slice' kernel/sched/fair.c
           grep -q 'sched_base_slice_handler' kernel/sysctl.c
           grep -q 'capacity_margin' kernel/sched/fair.c
-          grep -q 'update_load_avg' kernel/sched/fair.c
-          grep -q 'attach_entity_load_avg' kernel/sched/fair.c
-          grep -q 'SCHED_IDLE' kernel/sched/fair.c
-          grep -q 'SCHED_BATCH' kernel/sched/fair.c
-          grep -q 'cpuset_can_attach' kernel/cgroup/cpuset.c
-          grep -q 'binder_proc' drivers/android/binder.c
-          grep -q '^CONFIG_CPUSETS=y
-
-      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          export PATH="/usr/lib/llvm-24/bin:$PATH"
-          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
-            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
-          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
-
-      - name: Package flashable AnyKernel3 from MEYS V8.8 base
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          AK3="$RUNNER_TEMP/ak3-v88"
-          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip"
-          curl -fL --retry 3 --retry-delay 2 \
-            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
-            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
-          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
-          mkdir -p "$AK3"
-          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
-          test -s "$AK3/anykernel.sh"
-          test -s "$AK3/tools/ak3-core.sh"
-          test -s "$AK3/Image.gz-dtb"
-          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
-          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
-          python3 - "$AK3/anykernel.sh" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-          path = Path(sys.argv[1])
-          lines = path.read_text().splitlines()
-          for index, line in enumerate(lines):
-              if line.startswith("kernel.string="):
-                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S6"
-              elif line.startswith('ui_print "MEYS V'):
-                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S6"'
-              elif line.startswith("# AnyKernel3 installer for MEYS V"):
-                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 6."
-          source = "\n".join(lines) + "\n"
-          required = (
-              "kernel.string=MEYS V9.1 EEVDF S6",
-              "device.name1=fleur",
-              ". tools/ak3-core.sh;",
-              "dump_boot;",
-              "write_boot;",
-          )
-          for item in required:
-              if item not in source:
-                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
-          path.write_text(source)
-          PY
-          cat > "$AK3/README.md" <<'EOF'
-          # MEYS V9.1 EEVDF Stage 6 — fleur
-          
-          - Base: Fleux V16
-          - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
-          - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
-          - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
-          - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
-          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
-          
-          Install from a compatible custom recovery. Keep a known-good boot image available.
-          EOF
-          sh -n "$AK3/anykernel.sh"
-          sh -n "$AK3/tools/ak3-core.sh"
-          test -x "$AK3/META-INF/com/google/android/update-binary"
-          test -x "$AK3/anykernel.sh"
-          test -x "$AK3/tools/ak3-core.sh"
-          cat > "$AK3/build-manifest.txt" <<EOF
-          kernel=MEYS V9.1 EEVDF Stage 6
-          device=fleur
-          base=Fleux V16
-          base_repository=daliboss/fleux-kernel
-          base_commit=08061135a0660f91b915d65a079421ecb1422b53
-          source_repository=mmm13921/fleur-overclock
-          source_branch=$GITHUB_REF_NAME
-          source_commit=$GITHUB_SHA
-          compiler=Clang 24
-          linker=LLD 24
-          lto=ThinLTO
-          image=Image.gz-dtb
-          installer_base=MEYS V8.8 stable AnyKernel3
-          EOF
-          (
-            cd "$AK3"
-            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
-          )
-          unzip -tq "$ZIP"
-          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
-            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
-          done
-          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
-          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
-          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
-          sha256sum "$ZIP"
-
-      - name: Upload flashable MEYS V9.1 EEVDF Stage 6 AnyKernel3 ZIP
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: MEYS V9.1 EEVDF Stage 6 - fleur AnyKernel3
-          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip
-          if-no-files-found: error
-
-      - name: Upload read-only audit and kernel image
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: meys-v9-committed-source-build
-          path: |
-            ${{ runner.temp }}/meys-reports/*
-            ${{ runner.temp }}/out/.config
-            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
-          if-no-files-found: warn
- "$RUNNER_TEMP/out/.config"
+          # Android scheduler and resource-accounting compatibility audit.
           grep -q '^CONFIG_CGROUPS=y
 
       - name: Build Image.gz-dtb with Clang 24 and ThinLTO
@@ -686,7 +560,7 @@ jobs:
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
  "$RUNNER_TEMP/out/.config"
-          ! grep -q '^CONFIG_PSI=y
+          grep -q '^CONFIG_CPUSETS=y
 
       - name: Build Image.gz-dtb with Clang 24 and ThinLTO
         shell: bash
@@ -806,7 +680,735 @@ jobs:
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
  "$RUNNER_TEMP/out/.config"
-          test ! -e kernel/sched/psi.c
+          grep -q '^CONFIG_BLK_CGROUP=y
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S6"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S6"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 6."
+          source = "\n".join(lines) + "\n"
+          required = (
+              "kernel.string=MEYS V9.1 EEVDF S6",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.1 EEVDF Stage 6 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
+          - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
+          - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
+          - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.1 EEVDF Stage 6
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.1 EEVDF Stage 6 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.1 EEVDF Stage 6 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_PSI=y
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S6"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S6"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 6."
+          source = "\n".join(lines) + "\n"
+          required = (
+              "kernel.string=MEYS V9.1 EEVDF S6",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.1 EEVDF Stage 6 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
+          - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
+          - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
+          - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.1 EEVDF Stage 6
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.1 EEVDF Stage 6 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.1 EEVDF Stage 6 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          ! grep -q '^CONFIG_PSI_DEFAULT_DISABLED=y
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S6"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S6"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 6."
+          source = "\n".join(lines) + "\n"
+          required = (
+              "kernel.string=MEYS V9.1 EEVDF S6",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.1 EEVDF Stage 6 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
+          - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
+          - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
+          - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.1 EEVDF Stage 6
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.1 EEVDF Stage 6 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.1 EEVDF Stage 6 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q 'obj-.*CONFIG_PSI.*psi.o' kernel/sched/Makefile
+          grep -q 'psi_task_change' kernel/sched/psi.c
+          grep -q 'psi_cgroup_alloc' kernel/sched/psi.c
+          grep -q 'cpuset_can_attach' kernel/cgroup/cpuset.c
+          grep -q 'binder_proc' drivers/android/binder.c
+          grep -q 'SCHED_IDLE' kernel/sched/fair.c
+          grep -q 'SCHED_BATCH' kernel/sched/fair.c
+          grep -q '^CONFIG_HOTPLUG_CPU=y
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S6"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S6"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 6."
+          source = "\n".join(lines) + "\n"
+          required = (
+              "kernel.string=MEYS V9.1 EEVDF S6",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.1 EEVDF Stage 6 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
+          - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
+          - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
+          - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.1 EEVDF Stage 6
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.1 EEVDF Stage 6 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.1 EEVDF Stage 6 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_NO_HZ_COMMON=y
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S6"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S6"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 6."
+          source = "\n".join(lines) + "\n"
+          required = (
+              "kernel.string=MEYS V9.1 EEVDF S6",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.1 EEVDF Stage 6 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
+          - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
+          - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
+          - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.1 EEVDF Stage 6
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.1 EEVDF Stage 6 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.1 EEVDF Stage 6 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q '^CONFIG_NO_HZ_IDLE=y
+
+      - name: Build Image.gz-dtb with Clang 24 and ThinLTO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="/usr/lib/llvm-24/bin:$PATH"
+          make O="$RUNNER_TEMP/out" ARCH=arm64 -j2 Image.gz-dtb \
+            CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            KBUILD_BUILD_USER=MEYS KBUILD_BUILD_HOST=GitHubActions
+          test -s "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Package flashable AnyKernel3 from MEYS V8.8 base
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          AK3="$RUNNER_TEMP/ak3-v88"
+          ZIP="$RUNNER_TEMP/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
+            -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          unzip -tq "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
+          mkdir -p "$AK3"
+          unzip -q "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip" -d "$AK3"
+          test -s "$AK3/anykernel.sh"
+          test -s "$AK3/tools/ak3-core.sh"
+          test -s "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$RUNNER_TEMP/out/.config" "$AK3/kernel.config"
+          python3 - "$AK3/anykernel.sh" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("kernel.string="):
+                  lines[index] = "kernel.string=MEYS V9.1 EEVDF S6"
+              elif line.startswith('ui_print "MEYS V'):
+                  lines[index] = 'ui_print "MEYS V9.1 EEVDF S6"'
+              elif line.startswith("# AnyKernel3 installer for MEYS V"):
+                  lines[index] = "# AnyKernel3 installer for MEYS V9.1 EEVDF Stage 6."
+          source = "\n".join(lines) + "\n"
+          required = (
+              "kernel.string=MEYS V9.1 EEVDF S6",
+              "device.name1=fleur",
+              ". tools/ak3-core.sh;",
+              "dump_boot;",
+              "write_boot;",
+          )
+          for item in required:
+              if item not in source:
+                  raise SystemExit(f"AnyKernel3 installer validation failed: {item}")
+          path.write_text(source)
+          PY
+          cat > "$AK3/README.md" <<'EOF'
+          # MEYS V9.1 EEVDF Stage 6 — fleur
+          
+          - Base: Fleux V16
+          - Scheduler: Linux 6.6 EEVDF virtual-time eligibility, deadlines, augmented earliest-deadline selection and wakeup preemption
+          - SMP: CONFIG_SMP + CONFIG_SCHED_MC, eight CPUs, MT6781 6+2 cpu-map and asymmetric capacities (427/1024)
+          - Migration: preserve EEVDF lag and recalculate placement/deadline on the destination runqueue
+          - EEVDF request length: sched_base_slice, unsigned 32-bit range 0..4000000000 ns
+          - Device: Redmi Note 11S 4G / POCO M4 Pro 4G (fleur)
+          
+          Install from a compatible custom recovery. Keep a known-good boot image available.
+          EOF
+          sh -n "$AK3/anykernel.sh"
+          sh -n "$AK3/tools/ak3-core.sh"
+          test -x "$AK3/META-INF/com/google/android/update-binary"
+          test -x "$AK3/anykernel.sh"
+          test -x "$AK3/tools/ak3-core.sh"
+          cat > "$AK3/build-manifest.txt" <<EOF
+          kernel=MEYS V9.1 EEVDF Stage 6
+          device=fleur
+          base=Fleux V16
+          base_repository=daliboss/fleux-kernel
+          base_commit=08061135a0660f91b915d65a079421ecb1422b53
+          source_repository=mmm13921/fleur-overclock
+          source_branch=$GITHUB_REF_NAME
+          source_commit=$GITHUB_SHA
+          compiler=Clang 24
+          linker=LLD 24
+          lto=ThinLTO
+          image=Image.gz-dtb
+          installer_base=MEYS V8.8 stable AnyKernel3
+          EOF
+          (
+            cd "$AK3"
+            zip -r9 "$ZIP" META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh
+          )
+          unzip -tq "$ZIP"
+          for entry in META-INF tools LICENSE anykernel.sh Image.gz-dtb README.md kernel.config build-manifest.txt walt_runtime_check.sh modem_runtime_check.sh; do
+            unzip -Z1 "$ZIP" | grep -Eq "^$entry(/|$)"
+          done
+          unzip -Z1 "$ZIP" | grep -Fxq 'tools/ak3-core.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'anykernel.sh'
+          unzip -Z1 "$ZIP" | grep -Fxq 'Image.gz-dtb'
+          sha256sum "$ZIP"
+
+      - name: Upload flashable MEYS V9.1 EEVDF Stage 6 AnyKernel3 ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MEYS V9.1 EEVDF Stage 6 - fleur AnyKernel3
+          path: ${{ runner.temp }}/MEYS.V9.1-EEVDF-S6-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Upload read-only audit and kernel image
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: meys-v9-committed-source-build
+          path: |
+            ${{ runner.temp }}/meys-reports/*
+            ${{ runner.temp }}/out/.config
+            ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: warn
+ "$RUNNER_TEMP/out/.config"
+          grep -q 'psi_task_change' kernel/sched/core.c
+          echo "Stage 6 Android compatibility audit: PASS"
           git diff --check
 
       - name: Build Image.gz-dtb with Clang 24 and ThinLTO
