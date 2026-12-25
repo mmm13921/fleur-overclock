@@ -1,3 +1,23 @@
+# Project history update — 2026-12-25
+
+## Latest confirmed build milestone
+
+- MEYS V9.2 CPU software experiment: [Actions run 51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325), branch `test/meys-v9.2-cpu-software`, commit `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`.
+- Compile and AnyKernel3 packaging succeeded with Clang 24 / LLD 24 / ThinLTO.
+- Artifact [17859822303](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17859822303) contains `MEYS.V9.2-AnyKernel3.zip`; SHA-256 `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`.
+- This is CI/package evidence only; exact run/commit has no device boot confirmation yet.
+- Previous V9.2 CPU-effective build commit `164230d863b926a826efee162f9d80ee0286ee99` remains a separate user boot-confirmed point.
+
+## Repository-wide change inventory
+
+The complete history index and archived Git bundle are linked from the [full change ledger](../ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md). The archived graph snapshot dated 2026-12-20 contains 171 branch refs and 2,740 unique commits. The main branch subsequently gained documentation and workflow commits; the current live branch heads are listed in [current-state.md](current-state.md). The archive snapshot must not be described as containing commits created after 2026-12-20.
+
+## Branch distinction
+
+`MEYS-V9.2`, `test/meys-v9.2-cpu-effective`, `test/meys-v9.2-cpu-software`, and `test/meys-v9.2-arm64-backports` are separate lines. The latest CPU-software run does not automatically include the separate scheduler Kconfig redesign or ARM64 errata branch. A green build on one branch is not evidence that the others build or boot.
+
+---
+
 # تاریخچهٔ جامع پروژه
 
 این فایل نمای کلی مسیر پروژه از کارهای اولیه تا شاخه‌های فعلی است. جزئیات هر حوزه در فایل مستقل آمده است.
