@@ -41,3 +41,10 @@ Build and runtime claims are labeled by their evidence level; CI success is not 
 - [BPF implementation archive](../BPF/README.md): kernel-side scope, patcher snapshot, successful V7.9 run and Android userspace boundary.
 - [BPF technical notes](../BPF/android-ebpf.md): kernel options, runtime limitations and ROM-side requirements.
 - [V8.0 build workflow](../.github/workflows/build-meys-v8.0.yml): fresh MEYS V8.0 compile based on the successful BPF-enabled commit.
+
+
+## Repository-wide audit
+
+- [Audit index](../repository-audit/README.md)
+- [Every folder and file](../repository-audit/directory-inventory.md)
+- [Branch-by-branch technical deltas](../repository-audit/branch-deltas.md)
