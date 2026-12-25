@@ -90,7 +90,7 @@ check("buddy.last_cleared_on_dequeue", "cfs_rq->last = NULL" in clear_last and "
 # EEVDF entity layout, migration invariants, Android-compatible interfaces.
 check("abi.kabi_fields", all(x in s["entity"] for x in ("ANDROID_KABI_USE(1, s64 vlag)", "ANDROID_KABI_USE(2, u64 slice)", "ANDROID_KABI_USE(3, u64 deadline)", "ANDROID_KABI_USE(4, u64 min_deadline)")))
 check("migration.preserves_relative_vtime", "se->vruntime -= min_vruntime;" in migrate and "se->deadline -= min_vruntime;" in migrate)
-check("migration.destination_placement", "place_entity(cfs_rq, se, 0)" in enqueue)
+check("migration.destination_placement", "place_entity(cfs_rq, se, flags & ENQUEUE_INITIAL)" in enqueue)
 check("features.parity_and_placement", all(x in s["features"] for x in ("SCHED_FEAT(PLACE_LAG, true)", "SCHED_FEAT(PLACE_DEADLINE_INITIAL, true)", "SCHED_FEAT(RUN_TO_PARITY, true)")))
 
 for name, ok in checks:
