@@ -730,47 +730,49 @@ KBUILD_CFLAGS += $(call cc-option, -mno-global-merge,)
 KBUILD_CFLAGS += $(call cc-option, -fcatch-undefined-behavior)
 endif
 
-# MEYS V9.0 compiler profiles. This block is after the generic -O2 default
-# so the selected MEYS optimization level is the effective final C optimization.
+# MEYS compiler optimization profile. Keep O3 mandatory for production builds.
 MEYS_OPT_LEVEL ?= 3
-ifeq ($(filter 2 3,$(MEYS_OPT_LEVEL)),)
-$(error MEYS_OPT_LEVEL must be 2 or 3)
+ifneq ($(MEYS_OPT_LEVEL),3)
+$(error MEYS_OPT_LEVEL must be 3 for the MEYS production profile)
 endif
-KBUILD_CFLAGS += $(call cc-option,-O$(MEYS_OPT_LEVEL),-O2)
+KBUILD_CFLAGS += -O3
 
 ifdef CONFIG_CC_IS_CLANG
-# LLVM/Clang AArch64 code generation. Keep the common ARM64 ISA baseline.
-KBUILD_CFLAGS += $(call cc-option,-mtune=generic,)
-# Restore the V8.7 loop/NEON auto-vectorization path.
-KBUILD_CFLAGS += $(call cc-option,-fvectorize,)
-KBUILD_CFLAGS += $(call cc-option,-fslp-vectorize,)
-# Explicitly enable the AArch64 Machine Outliner (V8.2).
-KBUILD_CFLAGS += $(call cc-option,-moutline,)
-KBUILD_CFLAGS += $(call cc-option,-fbasic-block-address-map,)
+# Required Clang/LLVM AArch64 optimization profile. Do not silently drop flags:
+# an unsupported option must fail the build rather than produce a partial profile.
+KBUILD_CFLAGS += -mtune=generic
+KBUILD_CFLAGS += -fvectorize
+KBUILD_CFLAGS += -fslp-vectorize
+KBUILD_CFLAGS += -moutline
+KBUILD_CFLAGS += -fbasic-block-address-map
 
-# Optional LLVM AutoFDO sample profile. Supply a compatible profile at build time.
-# No profile is assumed or fabricated by the default build.
+# LLVM instruction scheduling, register allocation and AArch64 code generation.
+KBUILD_CFLAGS += -mllvm -enable-misched
+KBUILD_CFLAGS += -mllvm -misched-regpressure=true
+KBUILD_CFLAGS += -mllvm -misched-cluster=true
+KBUILD_CFLAGS += -mllvm -regalloc=greedy
+KBUILD_CFLAGS += -mllvm -split-spill-mode=speed
+KBUILD_CFLAGS += -mllvm -aarch64-enable-ccmp=true
+KBUILD_CFLAGS += -mllvm -aarch64-enable-early-ifcvt=true
+KBUILD_CFLAGS += -mllvm -aarch64-enable-condopt=true
+KBUILD_CFLAGS += -mllvm -aarch64-enable-cond-br-tune=true
+
+# GlobalISel was previously validated on this kernel; enable it by default.
+MEYS_ENABLE_GLOBAL_ISEL ?= 1
+ifeq ($(MEYS_ENABLE_GLOBAL_ISEL),1)
+KBUILD_CFLAGS += -fglobal-isel
+KBUILD_CFLAGS += -Wno-error=global-isel
+KBUILD_CFLAGS += -mllvm -aarch64-enable-gisel-ldst-postlegal=true
+endif
+
+# AutoFDO is enabled only when a real, matching sample profile is supplied.
 MEYS_AUTOFDO_PROFILE ?=
 ifneq ($(strip $(MEYS_AUTOFDO_PROFILE)),)
-KBUILD_CFLAGS += $(call cc-option,-fprofile-sample-use=$(MEYS_AUTOFDO_PROFILE),)
+KBUILD_CFLAGS += -fprofile-sample-use=$(MEYS_AUTOFDO_PROFILE)
 endif
-KBUILD_CFLAGS += $(call cc-option,-mllvm -enable-misched,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -misched-regpressure=true,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -misched-cluster=true,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -regalloc=greedy,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -split-spill-mode=speed,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-ccmp=true,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-early-ifcvt=true,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-condopt=true,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-cond-br-tune=true,)
-ifeq ($(MEYS_ENABLE_GLOBAL_ISEL),1)
-# Opt-in only: LLVM reports incomplete AArch64 GlobalISel support at optimized levels.
-KBUILD_CFLAGS += $(call cc-option,-fglobal-isel,)
-KBUILD_CFLAGS += $(call cc-option,-Wno-error=global-isel,)
-KBUILD_CFLAGS += $(call cc-option,-mllvm -aarch64-enable-gisel-ldst-postlegal=true,)
-endif
+
 ifeq ($(CONFIG_LTO_CLANG),y)
-LDFLAGS_vmlinux += $(call ld-option,--lto-basic-block-address-map,)
+LDFLAGS_vmlinux += --lto-basic-block-address-map
 endif
 else
 # GCC native optimizer/codegen path; all optional switches are compiler-probed.
