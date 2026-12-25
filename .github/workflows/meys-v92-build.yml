@@ -1,5 +1,5 @@
-name: MEYS V9.2 Build
-run-name: MEYS V9.2 build with ARM64 TLBI errata
+name: MEYS V9.2
+run-name: MEYS V9.2
 
 on:
   push:
@@ -84,7 +84,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           AK3="$RUNNER_TEMP/ak3"
-          ZIP="$RUNNER_TEMP/MEYS.V9.2-AnyKernel3.zip"
+          ZIP="$RUNNER_TEMP/MEYS.V9.2.zip"
           curl -fL --retry 3 --retry-delay 2 \
             "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
             -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
@@ -142,30 +142,30 @@ jobs:
       - name: Upload flashable kernel ZIP
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: MEYS V9.2 - fleur AnyKernel3
+          name: MEYS V9.2
           path: |
-            ${{ runner.temp }}/MEYS.V9.2-AnyKernel3.zip
-            ${{ runner.temp }}/MEYS.V9.2-AnyKernel3.zip.sha256
+            ${{ runner.temp }}/MEYS.V9.2.zip
+            ${{ runner.temp }}/MEYS.V9.2.zip.sha256
           if-no-files-found: error
 
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: MEYS V9.2 build diagnostics
+          name: MEYS V9.2 diagnostics
           path: |
             ${{ runner.temp }}/out/.config
             ${{ runner.temp }}/out/arch/arm64/boot/Image.gz-dtb
           if-no-files-found: warn
 
-      - name: Publish stable GitHub Release
+      - name: Publish MEYS V9.2 Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           TAG="meys-v9.2-stable"
-          ZIP="$RUNNER_TEMP/MEYS.V9.2-AnyKernel3.zip"
+          ZIP="$RUNNER_TEMP/MEYS.V9.2.zip"
           SHA="$ZIP.sha256"
           test -s "$ZIP"
           test -s "$SHA"
@@ -173,7 +173,7 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "MEYS V9.2" \
             --latest \
-            --notes "## MEYS V9.2 Stable
+            --notes "## MEYS V9.2
 
           - Device: Redmi Note 11S 4G (fleur), MediaTek MT6781.
           - Built from source with Clang 24, LLD 24 and ThinLTO.
