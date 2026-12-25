@@ -4258,13 +4258,21 @@ enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 	enqueue_runnable_load_avg(cfs_rq, se);
 	account_entity_enqueue(cfs_rq, se);
 
-	if (flags & ENQUEUE_WAKEUP)
+	/*
+	 * Re-place every non-current entity against the destination cfs_rq.
+	 *
+	 * In SMP load balancing a migrated entity carries a normalized
+	 * vruntime/deadline from its source runqueue.  EEVDF fairness is
+	 * expressed relative to each cfs_rq's virtual time, so retaining the
+	 * old absolute placement on the destination can distort eligibility
+	 * and virtual-deadline ordering.  place_entity() preserves the saved
+	 * virtual lag (se->vlag) while rebuilding the destination deadline.
+	 *
+	 * Match Linux 6.6: all non-current enqueues, not only wakeups, must
+	 * pass through EEVDF placement.
+	 */
+	if (!curr)
 		place_entity(cfs_rq, se, 0);
-	else if (unlikely(!se->deadline)) {
-		/* Initialize never-placed group entities before tree insertion. */
-		se->slice = sysctl_sched_base_slice;
-		se->deadline = se->vruntime + calc_delta_fair(se->slice, se);
-	}
 	/* Entity has migrated, no longer consider this task hot */
 	if (flags & ENQUEUE_MIGRATED)
 		se->exec_start = 0;
