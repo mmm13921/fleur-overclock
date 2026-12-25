@@ -1,3 +1,31 @@
+# Build baseline update — 2026-12-25
+
+## Latest successful MEYS V9.2 build (experimental; not boot-confirmed)
+
+- Actions run: [51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325), workflow run #22, completed `success`.
+- Branch: `test/meys-v9.2-cpu-software`.
+- Commit: `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`.
+- Toolchain: Clang 24 / LLD 24 / ThinLTO.
+- Verified build config: LSE atomics, default CFQ, MQ deadline, SUGOV_EXT, 8 CPUs, ThinLTO. Workflow also explicitly checks WALT, HMP, HMP_PLUS and VSMT are disabled in this isolated experiment.
+- AnyKernel3 ZIP artifact: [artifact 17859822303](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17859822303); 16,030,913 bytes.
+- Inner file: `MEYS.V9.2-AnyKernel3.zip`; SHA-256: `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`.
+- Diagnostic artifact: [17860271303](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17860271303), containing generated `.config` and `Image.gz-dtb`.
+- Packaging script ran shell syntax checks, installer executable checks, ZIP integrity checks and SHA-256 generation; the AnyKernel3 artifact upload completed.
+- **No device boot confirmation for this exact run/commit is recorded.** Do not promote it to stable or replace the boot-confirmed V9.2 reference until the user tests and confirms it.
+
+## Boot-confirmed V9.2 reference (separate build)
+
+- User-confirmed boot baseline: MEYS V9.2 CPU-effective, branch `test/meys-v9.2-cpu-effective`, commit `164230d863b926a826efee162f9d80ee0286ee99`.
+- This confirmation applies only to that exact source/build, not automatically to later commits or the CPU-software experiment.
+
+## Current main documentation state
+
+- Main HEAD at this update: `d261662e2e9cb0d9568cf8e9d126ab3ec0759cf1`.
+- Full repository history ledger: [MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md](../ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md).
+- All-branch Git archive snapshot (2026-12-20): 171 branch refs, 2,740 unique commits; current branch tips and later changes are tracked separately in current-state.
+
+---
+
 # Build baseline update — 2026-12-07
 
 ## MEYS V7.9 / V8.0 BPF status — 2026-12-07
