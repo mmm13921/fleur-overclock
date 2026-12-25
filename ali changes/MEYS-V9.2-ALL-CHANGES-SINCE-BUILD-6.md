@@ -3,6 +3,21 @@
 **Repository:** https://github.com/mmm13921/fleur-overclock  
 **Coverage:** all preserved Git history from the repository's initial commit, the first kernel build, all 171 archived branch refs, and the current live branches checked on 2026-12-25. This supersedes the earlier V9.2-only inventory.
 
+## Latest V9.2 boot-confirmed baseline — 2026-12-25
+
+The user confirmed that the latest MEYS V9.2 CPU-software build boots successfully on Redmi Note 11S (`fleur`). This supersedes the earlier CPU-effective commit as the working baseline.
+
+- Branch: `test/meys-v9.2-cpu-software`
+- Commit: `d425e53f2998d3fc83bba5f05a060a5d5831ba5f`
+- Actions run: [51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325)
+- AnyKernel3 artifact: [17859822303](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17859822303)
+- ZIP SHA-256: `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`
+- Working rule: all subsequent V9.2 source changes start from this exact commit unless the user selects another baseline.
+
+The consolidated technical overview, change log, build configuration and independent experiment status are maintained in [`MEYS-V9.2/`](https://github.com/mmm13921/fleur-overclock/tree/main/MEYS-V9.2).
+
+---
+
 ## Repository-wide path audit — 2026-12-25
 
 The current `main` tree was indexed folder-by-folder and file-by-file. The inventory snapshot is anchored at commit `be648212136a9012e08333b05014f36ed5d5a13e`; it lists **93 directories and 422 files**, excluding only the two self-referential manifest files themselves:
