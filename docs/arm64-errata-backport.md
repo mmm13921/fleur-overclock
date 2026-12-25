@@ -27,3 +27,5 @@ Validation required:
 - benchmark TLB-heavy workloads and game frame pacing against the boot-confirmed V9.2 baseline.
 
 The fleur_defconfig explicitly enables all three options.
+
+MIDR matching note: Cortex-A55 erratum 2441007 is restricted to r0p0 through r2p0, matching Arm's published affected-revision list. Cortex-A76 erratum 1286807 is restricted to r0p0 through r3p0; erratum 4193800 is matched on Cortex-A76 as specified by the upstream CVE-2025-10263 mitigation.
