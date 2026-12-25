@@ -171,7 +171,7 @@ jobs:
           test -s "$SHA"
           gh release create "$TAG" "$ZIP" "$SHA" \
             --target "$GITHUB_SHA" \
-            --title "MEYS V9.2 Stable" \
+            --title "MEYS V9.2" \
             --latest \
             --notes "## MEYS V9.2 Stable
 
