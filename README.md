@@ -2,9 +2,17 @@
 
 Custom Fleux-based kernel project for MediaTek MT6781 / Helio G96.
 
+## Latest verified build
+
+- MEYS V9.2 CPU-software experiment: [successful Actions run #22](https://github.com/${repo}/actions/runs/51814186325); branch `test/meys-v9.2-cpu-software`; commit `${commit}`.
+- Flashable AnyKernel3 artifact: [run artifact 17859822303](https://github.com/${repo}/actions/runs/51814186325/artifacts/17859822303); SHA-256 `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`.
+- This is a successful compile/package, not yet a device-boot confirmation. Keep the prior user-confirmed boot baseline distinct.
+
 ## Project documentation
 
 - [Current project state](knowledge/current-state.md)
+- [Complete repository change ledger](ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md)
+- [Full Git history archive and commit index](commits/README.md)
 - [Knowledge index](knowledge/README.md)
 - [Build baselines](knowledge/build-baselines.md)
 - [Build history](knowledge/history.md)
