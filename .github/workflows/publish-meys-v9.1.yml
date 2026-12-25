@@ -1,0 +1,90 @@
+name: Publish MEYS V9.1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-meys-v9.1.yml"
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-meys-v9.1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate the exact successful Stage 7 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gh run view 51752652025 --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,name > "$RUNNER_TEMP/build.json"
+          python3 - "$RUNNER_TEMP/build.json" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          assert d["conclusion"] == "success", d
+          assert d["headBranch"] == "eevdf/stage-7-optimization-validation", d
+          assert d["headSha"] == "1ae8ebd54325f1f48334164da37fe51ae3dae768", d
+          assert d["name"] == "MEYS V9.1 - EEVDF Stage 7", d
+          print("Validated exact source build:", d["headSha"])
+          PY
+
+      - name: Download the existing flashable AnyKernel3 artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          gh run download 51752652025 --repo "$GITHUB_REPOSITORY" \
+            --name "MEYS V9.1 EEVDF Stage 7 - fleur AnyKernel3" \
+            --dir "$RUNNER_TEMP/release-assets"
+          mapfile -t zips < <(find "$RUNNER_TEMP/release-assets" -type f -name '*.zip')
+          [[ "${#zips[@]}" -eq 1 ]] || { echo "Expected exactly one AnyKernel3 ZIP"; exit 1; }
+          unzip -tq "${zips[0]}"
+          cp "${zips[0]}" "$RUNNER_TEMP/release-assets/MEYS.V9.1-AnyKernel3.zip"
+          cd "$RUNNER_TEMP/release-assets"
+          sha256sum MEYS.V9.1-AnyKernel3.zip > MEYS.V9.1-AnyKernel3.zip.sha256
+          cat MEYS.V9.1-AnyKernel3.zip.sha256
+
+      - name: Prepare release notes
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          # MEYS V9.1
+
+          Xiaomi Redmi Note 11S 4G (fleur / MT6781).
+
+          - Publishes the existing MEYS V9.1 EEVDF Stage 7 build without rebuilding or modifying the kernel.
+          - Flashable AnyKernel3 ZIP validated before publication.
+
+          Build: GitHub Actions run 51752652025.
+          Source commit: `1ae8ebd54325f1f48334164da37fe51ae3dae768`.
+          EOF
+
+      - name: Publish stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          TAG="meys-v9.1"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to overwrite it."
+            exit 1
+          fi
+          gh release create "$TAG" \
+            "$RUNNER_TEMP/release-assets/MEYS.V9.1-AnyKernel3.zip" \
+            "$RUNNER_TEMP/release-assets/MEYS.V9.1-AnyKernel3.zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 1ae8ebd54325f1f48334164da37fe51ae3dae768 \
+            --title "MEYS V9.1" \
+            --latest \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json name,tagName,url
