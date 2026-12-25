@@ -20,6 +20,8 @@ This map covers every directory currently present on `main`. Every directory has
 | `research/android13-mediaprovider/` | Android 13 MediaProvider/FUSE Project-ID bridge research |
 | `scripts/` | Canonical build, patch, audit, packaging and runtime-check scripts |
 | `branch-dump/` | Historical branch-tip inventory; not a live branch pointer |
+| `ali changes/` | Repository-wide chronological change ledger, from first build to current refs |
+| `commits/` | Archived all-branch Git bundle, branch manifest, and deduplicated commit index |
 
 ## Scheduler and performance archives
 
