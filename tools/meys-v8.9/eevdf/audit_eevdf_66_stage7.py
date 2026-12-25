@@ -43,6 +43,7 @@ def check(name, ok):
     checks.append((name, bool(ok)))
 
 pick = body(fair, "static struct sched_entity *__pick_eevdf")
+enqueue_tree = body(fair, "static void __enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)")
 elig = body(fair, "int entity_eligible(")
 pick_wrap = body(fair, "static struct sched_entity *pick_eevdf(")
 choose = body(fair, "pick_next_entity(struct cfs_rq *cfs_rq")
@@ -61,6 +62,7 @@ check("core.avg_vruntime", "avg_vruntime" in s["sched"] and "avg_vruntime_add(cf
 check("core.eligibility_math", "avg_vruntime" in elig and "entity_eligible" in elig)
 check("core.deadline_ordering", "entity_before" in pick and "min_deadline" in pick and "vruntime_eligible" in pick)
 check("core.augmented_rbtree", "rb_insert_augmented_cached(" in fair and "rb_erase_augmented_cached(" in fair and "min_deadline" in fair)
+check("core.augmentation_insert_order", enqueue_tree.find("rb_link_node(") < enqueue_tree.find("min_deadline_cb_propagate(parent, NULL)") < enqueue_tree.find("rb_insert_augmented_cached("))
 check("core.single_entity_fastpath_or_fallback", "pick_eevdf" in pick_wrap and "__pick_first_entity" in pick_wrap)
 check("core.pick_path_uses_eevdf", "return pick_eevdf(cfs_rq);" in choose)
 check("core.virtual_deadline_update", "update_deadline(cfs_rq, curr)" in update_curr and "se->deadline" in update_deadline)
