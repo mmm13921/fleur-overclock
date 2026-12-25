@@ -1,6 +1,6 @@
 # CURRENT PROJECT STATE — 2026-12-25 (latest verified update)
 
-## Latest CI build — MEYS V9.2 CPU software experiment
+## Current boot-confirmed baseline — MEYS V9.2 CPU software
 
 - **Status:** GitHub Actions run completed successfully; build, kernel compile, AnyKernel3 packaging and artifact upload all passed.
 - **Run:** [51814186325](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325) — workflow run #22, “MEYS V9.2 CPU-effective experiment”.
@@ -9,8 +9,8 @@
 - **Verified configuration assertions:** `CONFIG_ARM64_LSE_ATOMICS=y`, `CONFIG_DEFAULT_CFQ=y`, `CONFIG_MQ_IOSCHED_DEADLINE=y`, `CONFIG_CPU_FREQ_GOV_SUGOV_EXT=y`, `CONFIG_NR_CPUS=8`, `CONFIG_LTO_CLANG=y`, `CONFIG_THINLTO=y`. The same workflow asserts WALT, HMP, HMP_PLUS and VSMT are disabled in this experiment. This is branch-specific experimental config, not a promotion of these choices to the stable baseline.
 - **Flashable artifact:** [MEYS V9.2 - fleur AnyKernel3](https://github.com/mmm13921/fleur-overclock/actions/runs/51814186325/artifacts/17859822303), artifact ID `17859822303`, 16,030,913 bytes. The exact inner ZIP is `MEYS.V9.2-AnyKernel3.zip`; SHA-256 `5d2755dfe6f17713d6635df1e20389213290d3dbe561cd90b255e3608d93ebf5`. ZIP integrity and checksum were independently verified after downloading the artifact.
 - **Diagnostics artifact:** ID `17860271303`; includes generated `.config` and `Image.gz-dtb`.
-- **Device status:** compile/package success is established. This run has not been reported as boot-tested; do not mark it as a new boot-confirmed baseline or stable release.
-- **Prior V9.2 boot-confirmed reference:** CPU-effective baseline commit `164230d863b926a826efee162f9d80ee0286ee99` on `test/meys-v9.2-cpu-effective`, as previously confirmed by the user. Do not conflate that boot confirmation with the newer CPU-software branch build.
+- **Device status:** user explicitly confirmed that this exact build boots successfully on Redmi Note 11S (`fleur`) on 2026-12-25. Treat this exact commit as the current boot-confirmed V9.2 baseline.
+- **Previous V9.2 reference:** `164230d863b926a826efee162f9d80ee0286ee99` on `test/meys-v9.2-cpu-effective` remains a historical boot-confirmed point; it is superseded as the working baseline by the newer boot-confirmed CPU-software commit.
 
 ## Main branch documentation refresh — 2026-12-25
 
@@ -38,7 +38,7 @@ The full first-build-to-current-history ledger is at [ali changes/MEYS-V9.2-ALL-
 | `MEYS-V9.2` | `12e691034b8181a18268455bb13788c92c611387` | Separate V9.2 scheduler Kconfig/I/O scheduler experiment; not the CPU-software branch. |
 | `test/meys-v9.2-arm64-backports` | `dd336e89370a879b668b63fabd517bf625c8b69c` | Isolated ARM64 errata experiment; no boot confirmation recorded. |
 | `test/meys-v9.2-cpu-effective` | `456bd30ef372b39b22a7b88b3f8cd3b9cf858002` | CPU-effective line with DC ZVA fallback; newer boot status must be tied to the exact build/commit. |
-| `test/meys-v9.2-cpu-software` | `d425e53f2998d3fc83bba5f05a060a5d5831ba5f` | Latest successful run #22; compile/package verified, boot not yet confirmed. |
+| `test/meys-v9.2-cpu-software` | `d425e53f2998d3fc83bba5f05a060a5d5831ba5f` | Current V9.2 working baseline; run #22 compiled, packaged and user-confirmed boot. |
 
 The branch refs are independent. Do not merge branch experiments into `main` or into one another solely because they share the V9.2 label. The full commit graph snapshot is archived in [commits/](../commits/README.md), while [the complete change ledger](../ali%20changes/MEYS-V9.2-ALL-CHANGES-SINCE-BUILD-6.md) records the first-build-to-current-history scope and its audit boundaries.
 
@@ -164,7 +164,7 @@ The accepted build exposes:
   cat /proc/sys/kernel/sched_capacity_margin
   ```
 - Run 46319173094 audit record: `result=PASS`, `sysctl=/proc/sys/kernel/sched_capacity_margin`, `backing_variable=capacity_margin`, `boot_default=1280`, `range=0..4096`, `scale=1024`, `runtime_read=READ_ONCE`, `schedutil_capacity_frequency_reads=0`, `hmp_guard=independent;HMP_CAPACITY_MARGIN=1280`.
-- The user has confirmed boot. Whether all runtime writes and each margin value have been tested on-device is not yet explicitly confirmed.
+- The user has confirmed the exact V9.2 CPU-software build boots. This does not imply long-duration stability or every runtime feature has been individually validated.
 
 ## 5. Scheduler sysctl ABI and limits — root cause knowledge
 
