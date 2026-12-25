@@ -3,6 +3,20 @@
 **Repository:** https://github.com/mmm13921/fleur-overclock  
 **Coverage:** all preserved Git history from the repository's initial commit, the first kernel build, all 171 archived branch refs, and the current live branches checked on 2026-12-25. This supersedes the earlier V9.2-only inventory.
 
+## Repository-wide path audit — 2026-12-25
+
+The current `main` tree was indexed folder-by-folder and file-by-file. The inventory snapshot is anchored at commit `be648212136a9012e08333b05014f36ed5d5a13e`; it lists **93 directories and 422 files**, excluding only the two self-referential manifest files themselves:
+- [Audit index](https://github.com/mmm13921/fleur-overclock/tree/main/repository-audit)
+- [Every directory and its files](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/directory-inventory.md)
+- [Every file path, byte size and Git blob SHA](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/main-file-index.tsv)
+- [Main changed-file statistics since the first kernel-builder commit](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/main-change-stats.md)
+- [Raw changed-file statistics](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/main-changed-files.tsv)
+- [Branch-by-branch technical audit](https://github.com/mmm13921/fleur-overclock/blob/main/repository-audit/branch-deltas.md)
+
+This inventory covers every path in the recorded main-tree snapshot. It does not claim that every kernel-source file in the separate 6.18 branch is a MEYS-authored change; imported upstream source must be separated from custom patches. The main compare API returned 300 changed-file records (its cap), so unreturned paths are not assigned invented diff counts. Per-file Git history extraction for those remaining paths is a separate audit task.
+
+---
+
 ## Scope and evidence
 
 - **Initial repository commit:** `2ea675ab9cebf053d8cdb9b39230bef55d5878c4`.
