@@ -37,6 +37,11 @@ These are documentation-only commits on `main`, not kernel source merges or kern
 - [`66fad53`](https://github.com/mmm13921/fleur-overclock/commit/66fad539b4fe9e1e4b7b258a3fe9f5c64452d740) docs index refresh.
 - [`b6e80ec`](https://github.com/mmm13921/fleur-overclock/commit/b6e80ec925782cbb0ceb0a8a85037c9ca559e3fa) root README link correction.
 - [`6f604d7`](https://github.com/mmm13921/fleur-overclock/commit/6f604d796f04a095de2ea7a060484c36191dee29) current-state links to the refresh commit set.
+- [`bfda8cf`](https://github.com/mmm13921/fleur-overclock/commit/bfda8cf0a7403ca291193b90a627e74622a73456) — current live branch-head inventory file.
+- [`fda3a2e`](https://github.com/mmm13921/fleur-overclock/commit/fda3a2e1bac560ed11bc0baae0562a8a31c32dbb) — archive README updated with live-head and latest-build pointers.
+- [`30dc50b`](https://github.com/mmm13921/fleur-overclock/commit/30dc50b048a9707ddcf5d74246dde72ae3840d70) — ledger updated with current branch tips and post-archive scope boundary.
+- [`6caf033`](https://github.com/mmm13921/fleur-overclock/commit/6caf03395788e5843a1b7d402888ff18fae1abf2) — knowledge index linked to the full repository history.
+
 
 The full Git history archive under `commits/` remains a snapshot dated 2026-12-20. The current live branch heads and the newer build evidence are documented separately; do not describe the old bundle as containing post-snapshot commits.
 
