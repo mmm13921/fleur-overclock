@@ -148,7 +148,7 @@ PY
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 export ARCH=arm64
 export SUBARCH=arm64
-export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-fleux-builder}"
+export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-meys-builder}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-reproducible-runner}"
 
 make -C "$SRC_DIR" O="$OUT_DIR" fleur_defconfig \
