@@ -21,7 +21,7 @@
 
 - نام کوتاه و ساده مانند `meys-patched` ترجیح داده شده.
 - release notes کوتاه باشند.
-- بخش credits باید بگوید Based on Fleux و لینک upstream را نگه دارد: https://github.com/daliboss/Fleux
+- هویت نمایشی و نام بسته باید MEYS و `meysamd51` باشد. منشأ فنی سورس و اعلان‌های قانونی فقط در سند provenance و محل‌های لازم برای رعایت مجوز حفظ شوند؛ از نسبت‌دادن کد دیگران به MEYS خودداری شود.
 - «CI build passed» با «روی دستگاه بوت شد» فرق دارد. release نباید وضعیت تست نشده را stable/boot-tested جلوه دهد.
 
 ## منابع
