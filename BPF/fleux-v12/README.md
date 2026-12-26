@@ -1,6 +1,6 @@
-# Fleux V12 BPF integration kit
+# MEYS BPF integration kit
 
-This directory contains a standalone BPF hand-off package for the Fleux V12 / Linux 4.19.325 ARM64 source line.
+This directory contains the MEYS-maintained BPF hand-off package for the V12 / Linux 4.19.325 ARM64 kernel source line.
 
 ## Base reference
 
@@ -15,7 +15,7 @@ This directory contains a standalone BPF hand-off package for the Fleux V12 / Li
 
 ## Scope
 
-Fleux V12 already contains the Linux 4.19 BPF core implementation. This package does **not** transplant a newer BPF core. It enables the existing 4.19 BPF facilities and carries the small stream-parser source compatibility adjustment used by the MEYS integration.
+The pinned upstream V12 source already contains the Linux 4.19 BPF core implementation. This package does **not** transplant a newer BPF core. It enables the existing 4.19 BPF facilities and carries the small stream-parser source compatibility adjustment used by the MEYS integration.
 
 The config fragment covers BPF syscall, cgroup BPF, ARM64 JIT, perf/kprobe/BPF events, stream parser, traffic classifier/action, UDP diagnostics, and unprivileged-BPF default-off. BPFILTER remains disabled.
 
@@ -23,7 +23,7 @@ Android userspace components are not included: `bpfloader`, BPF ELF objects, bpf
 
 ## Usage
 
-Copy this directory to a location accessible from the clean Fleux V12 source tree, create the kernel output directory and its initial `.config`, then run:
+Copy this directory to a location accessible from the clean V12 kernel source tree, create the kernel output directory and its initial `.config`, then run:
 
 ```sh
 /path/to/fleux-v12/apply-and-check.sh /path/to/fleux-v12/source /path/to/kernel-output
