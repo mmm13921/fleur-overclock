@@ -4,6 +4,7 @@ This directory contains the MEYS-maintained BPF hand-off package for the V12 / L
 
 ## Base reference
 
+- Upstream source repository: https://gitlab.com/daliboss/fleux
 - Source revision recorded by the MEYS V12 build pipeline: `6f0f7bc23999e9d16a61cff0e22d39a2c3cbe4d9`
 - Existing BPF integration record: [source commit](https://github.com/mmm13921/fleur-overclock/commit/67e2b37ae73fb5ead84d37d1899e92124d22c2c8)
 
@@ -33,6 +34,6 @@ The helper is deliberately guarded. It skips the patch if the initialized declar
 
 ## Validation status
 
-The config and patch package have been committed to this repository. The patch has **not** been checked against a freshly fetched copy of the exact Fleux V12 source revision, and this package has not been independently compiled from a clean V12 checkout. The recipient must run the helper, inspect the final `.config`, compile, and test Android BPF runtime on the target ROM before treating it as validated.
+The config and patch package have been committed to this repository. The patch has **not** been checked against a freshly fetched copy of the exact pinned upstream V12 source revision, and this package has not been independently compiled from a clean V12 checkout. The recipient must run the helper, inspect the final `.config`, compile, and test Android BPF runtime on the target ROM before treating it as validated.
 
 This directory is intentionally isolated from MEYS scheduler, EEVDF, filesystem, GPU, modem, and other unrelated changes.
