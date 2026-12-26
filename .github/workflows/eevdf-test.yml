@@ -194,8 +194,8 @@ jobs:
         with:
           name: MEYS V9.3 EEVDF Test
           path: |
-            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip
-            ${{ runner.temp }}/MEYS.V9.3-ARM-Software-Test.zip.sha256
+            ${{ runner.temp }}/MEYS.V9.3-EEVDF-Test.zip
+            ${{ runner.temp }}/MEYS.V9.3-EEVDF-Test.zip.sha256
           if-no-files-found: error
 
       - name: Upload build diagnostics
