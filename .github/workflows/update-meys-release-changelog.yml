@@ -1,0 +1,80 @@
+name: Update MEYS Release Changelog
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Exact release tag (for example: meys-v9.2-stable)"
+        required: true
+        type: string
+      release_notes:
+        description: "Complete replacement changelog (Markdown)"
+        required: true
+        type: string
+      confirm_update:
+        description: "I confirm replacing this release's full description"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: meys-release-changelog-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  update-release:
+    name: Update release description
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate request
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+          CONFIRM_UPDATE: ${{ inputs.confirm_update }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$CONFIRM_UPDATE" != "true" ]]; then
+            echo "::error::Confirmation is required. No release was changed."
+            exit 1
+          fi
+
+          if [[ ! "$RELEASE_TAG" =~ ^meys-v(6|7|8|9)([.-]|$) ]]; then
+            echo "::error::Tag is outside the MEYS V6–V9 release naming range."
+            exit 1
+          fi
+
+          if [[ -z "${RELEASE_NOTES//[[:space:]]/}" ]]; then
+            echo "::error::Release notes cannot be empty."
+            exit 1
+          fi
+
+          printf '%s' "$RELEASE_NOTES" > "$RUNNER_TEMP/release-notes.md"
+          echo "Validated release tag: $RELEASE_TAG"
+          echo "Prepared replacement notes: $(wc -c < "$RUNNER_TEMP/release-notes.md") bytes"
+
+      - name: Update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release edit "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      - name: Verify updated description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,body --jq '.tagName + "\n" + .body' \
+            > "$RUNNER_TEMP/readback.txt"
+          diff -u "$RUNNER_TEMP/release-notes.md" <(sed '1d' "$RUNNER_TEMP/readback.txt")
+          echo "Release description updated and read-back verified."
