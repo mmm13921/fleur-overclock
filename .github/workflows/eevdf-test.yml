@@ -6,7 +6,7 @@ on:
     branches: [eevdf-test]
     paths:
       - '**'
-      - '.github/workflows/meys-eevdf-test.yml'
+      - '.github/workflows/eevdf-test.yml'
   workflow_dispatch:
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
 
           fair = Path("kernel/sched/fair.c").read_text()
           start = fair.index("static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,")
-          end = fair.index("\\nvoid reweight_task(", start)
+          end = fair.index("\nvoid reweight_task(", start)
           reweight = fair[start:end]
 
           required = (
@@ -58,9 +58,9 @@ jobs:
               "static void meys_reweight_eevdf(",
               "meys_entity_lag(avruntime, se)",
               "avruntime = avg_vruntime(cfs_rq);",
-              "if (!curr)\\n\\t\\t\\t__dequeue_entity(cfs_rq, se);",
+              "if (!curr)\n\t\t\t__dequeue_entity(cfs_rq, se);",
               "se->deadline = avruntime + vslice;",
-              "if (!curr)\\n\\t\\t\\t__enqueue_entity(cfs_rq, se);",
+              "if (!curr)\n\t\t\t__enqueue_entity(cfs_rq, se);",
               "update_min_vruntime(cfs_rq);",
               "se->vlag = clamp(se->vlag, -limit, limit);",
           )
@@ -132,7 +132,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           AK3="$RUNNER_TEMP/ak3"
-          ZIP="$RUNNER_TEMP/MEYS.V9.3-ARM-Software-Test.zip"
+          ZIP="$RUNNER_TEMP/MEYS.V9.3-EEVDF-Test.zip"
           curl -fL --retry 3 --retry-delay 2 \
             "https://github.com/mmm13921/fleur-overclock/releases/download/meys-v8.8-stable/MEYS.V8.8-AnyKernel3.zip" \
             -o "$RUNNER_TEMP/MEYS.V8.8-AnyKernel3.zip"
