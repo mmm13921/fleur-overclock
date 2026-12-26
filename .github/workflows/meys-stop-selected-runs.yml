@@ -1,0 +1,32 @@
+name: MEYS Stop Selected Actions Runs
+run-name: Stop selected MEYS Actions runs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel reviewed queued and running builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          RUN_IDS=(
+            52001547968
+            47899782964
+            52001543605
+            52001534574
+            52001530157
+          )
+          for run_id in "${RUN_IDS[@]}"; do
+            echo "Cancelling run $run_id"
+            gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" || true
+          done
+          echo "Cancellation requests submitted."
