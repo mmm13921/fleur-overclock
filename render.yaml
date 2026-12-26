@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: fleux-kernel-builder
+    name: meys-kernel-builder
     runtime: docker
     plan: free
     region: frankfurt
