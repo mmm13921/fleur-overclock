@@ -8,7 +8,7 @@ This map covers every directory currently present on `main`. Every directory has
 |---|---|
 | `.github/workflows/` | GitHub Actions build, audit, packaging and release workflows |
 | `BPF/` | Android BPF kernel integration notes and patcher |
-| `BPF/fleux-v12/` | Fleux V12 BPF hand-off patch/config kit |
+| `BPF/fleux-v12/` | MEYS-maintained BPF hand-off package for the pinned upstream V12 source |
 | `RAM-OC/` | LPDDR4X / DRAM overclock research; no RAM OC is enabled by these notes |
 | `VSMT/` | Proposed software virtual-SMT scheduler design; not yet implemented |
 | `virtual-core/` | Virtual CPU display/accounting experiment, separate from VSMT |
