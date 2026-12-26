@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$#" -ne 2 ]; then
-    echo "Usage: $0 <fleux-v12-source> <kernel-output-dir>" >&2
+    echo "Usage: $0 <kernel-source> <kernel-output-dir>" >&2
     exit 2
 fi
 
@@ -53,4 +53,4 @@ grep -Fxq '# CONFIG_BPFILTER is not set' "$OUT/.config" || {
     exit 1
 }
 
-echo "Fleux V12 Android BPF source/config preparation: PASS"
+echo "MEYS V12 Android BPF source/config preparation: PASS"
