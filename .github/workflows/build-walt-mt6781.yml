@@ -1,4 +1,4 @@
-name: Build 62 — Fleux V12 MT6781 Full WALT
+name: MEYS Build 62 — MT6781 Full WALT
 run-name: MEYS Build 62 Full WALT + Governor — ${{ github.run_number }}
 on:
   push:
