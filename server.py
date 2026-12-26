@@ -27,7 +27,7 @@ ALLOWED_SOURCE_FILES = {
 }
 
 REF_RE = re.compile(r"^[A-Za-z0-9._/-]{1,128}$")
-mcp = FastMCP("Fleux Kernel Builder")
+mcp = FastMCP("MEYS Kernel Builder")
 
 
 def _require_github_token() -> str:
@@ -65,7 +65,7 @@ async def _gitlab_raw(path: str, ref: str = SOURCE_DEFAULT_REF) -> str:
 
 @mcp.tool
 def project_info() -> dict[str, Any]:
-    """Return the pinned Fleux source, target device and build output contract."""
+    """Return the pinned upstream kernel source, target device and MEYS build output contract."""
     return {
         "builder_repository": REPOSITORY,
         "source_repository": "https://gitlab.com/daliboss/fleux",
@@ -81,7 +81,7 @@ def project_info() -> dict[str, Any]:
 
 @mcp.tool
 async def read_kernel_source_file(path: str, ref: str = SOURCE_DEFAULT_REF) -> str:
-    """Read one allowlisted file from the public Fleux GitLab source repository."""
+    """Read one allowlisted file from the pinned upstream kernel source repository."""
     return await _gitlab_raw(path, ref)
 
 
