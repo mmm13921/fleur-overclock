@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: Fleux upstream branch or tag
+        description: Upstream kernel source branch or tag
         required: true
         default: lineage-24.0
         type: string
