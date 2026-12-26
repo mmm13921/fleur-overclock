@@ -56,6 +56,7 @@ jobs:
           required = (
               "static s64 meys_entity_lag(",
               "static void meys_reweight_eevdf(",
+              "static s64 meys_scale_signed(",
               "meys_entity_lag(avruntime, se)",
               "avruntime = avg_vruntime(cfs_rq);",
               "if (!curr)\n\t\t\t__dequeue_entity(cfs_rq, se);",
@@ -67,6 +68,8 @@ jobs:
           for item in required:
               if item not in fair:
                   raise SystemExit("Missing EEVDF integration invariant: " + repr(item))
+          if "div_s64(*vlag * old_weight, weight)" in fair or "div_s64(*vslice * old_weight, weight)" in fair or "div_s64(se->vlag * old_weight, weight)" in fair:
+              raise SystemExit("Signed EEVDF scaling still uses an unsigned weight product")
           if "meys_reweight_eevdf(se, avruntime, old_weight, weight," not in reweight:
               raise SystemExit("Reweight path is not connected to the MEYS EEVDF helper")
           print("MEYS EEVDF reweight source audit: PASS")
