@@ -16,7 +16,7 @@ A source audit passing does not mean that the kernel has compiled or booted. The
 ## Design direction
 
 - Keep the kernel device-specific and preserve the MT6781 hardware stack.
-- Use the Fleux EAS implementation as the scheduler baseline while removing HMP, Hybrid, VSMT, and WALT paths as requested.
+- Use the existing EAS implementation as the scheduler baseline while removing HMP, Hybrid, VSMT, and WALT paths as requested.
 - Keep CPU capacity and scheduler tunables functional rather than exposing placeholder sysfs values.
 - Preserve the existing GPU, display, touch, storage, modem, and power-management integration unless a change is explicitly required and validated.
 - Support separate Clang/LLVM and GCC AArch64 build paths; LLVM-only flags are isolated from GCC.
