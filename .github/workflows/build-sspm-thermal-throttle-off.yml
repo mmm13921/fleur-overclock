@@ -1,5 +1,5 @@
-name: Fleux LVTS Diagnostic + SSPM Throttle OFF (test)
-run-name: Fleux LVTS diagnostic + SSPM throttle-off test (${{ github.event_name }})
+name: MEYS LVTS Diagnostic + SSPM Throttle OFF (test)
+run-name: MEYS LVTS diagnostic + SSPM throttle-off test (${{ github.event_name }})
 
 on:
   push:
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: Fleux source branch or tag
+        description: Upstream kernel source branch or tag
         required: true
         default: v5
         type: string
@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: fleux-sspm-thermal-throttle-off-${{ github.ref }}
+  group: meys-sspm-thermal-throttle-off-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -91,12 +91,12 @@ jobs:
           cp artifacts/sspm-thermal-throttle-off.patch "$AK_DIR/sspm-thermal-throttle-off.patch"
           (
             cd "$AK_DIR"
-            zip -r9 "$GITHUB_WORKSPACE/artifacts/Fleux-LVTS-Diagnostic-SSPM-Throttle-Off-Test-AnyKernel3.zip" \
+            zip -r9 "$GITHUB_WORKSPACE/artifacts/MEYS-LVTS-Diagnostic-SSPM-Throttle-Off-Test-AnyKernel3.zip" \
               META-INF tools LICENSE anykernel.sh Image.gz dtb.img \
               SSPM-THERMAL-THROTTLE-OFF-TEST.txt kernel.config build-manifest.txt \
               sspm-thermal-throttle-off.patch
           )
-          ZIP="$GITHUB_WORKSPACE/artifacts/Fleux-SSPM-Thermal-Throttle-Off-Test-AnyKernel3.zip"
+          ZIP="$GITHUB_WORKSPACE/artifacts/MEYS-SSPM-Thermal-Throttle-Off-Test-AnyKernel3.zip"
           unzip -t "$ZIP"
           unzip -l "$ZIP" | grep -E 'META-INF/com/google/android/update-binary|tools/ak3-core.sh|anykernel.sh|Image.gz|dtb.img|SSPM-THERMAL|build-manifest.txt|sspm-thermal-throttle-off.patch'
           sha256sum "$ZIP" | tee "$GITHUB_WORKSPACE/artifacts/LVTS-SSPM-TEST-SHA256.txt"
