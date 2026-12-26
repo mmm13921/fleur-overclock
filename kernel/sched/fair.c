@@ -3052,6 +3052,27 @@ dequeue_load_avg(struct cfs_rq *cfs_rq, struct sched_entity *se) { }
 #endif
 
 /*
+ * Scale a signed virtual-time value without converting a negative value
+ * to unsigned during the weight multiplication. Splitting quotient and
+ * remainder keeps the remainder product bounded by the scheduler weights.
+ */
+static s64 meys_scale_signed(s64 value, unsigned long old_weight,
+			     unsigned long weight)
+{
+	s64 divisor, quotient, remainder;
+
+	if (WARN_ON_ONCE(!weight || weight > S64_MAX || old_weight > S64_MAX))
+		return value;
+
+	divisor = (s64)weight;
+	quotient = div_s64(value, divisor);
+	remainder = value % divisor;
+
+	return quotient * (s64)old_weight +
+		div_s64(remainder * (s64)old_weight, divisor);
+}
+
+/*
  * MEYS EEVDF weight-change integration.
  * Rebase virtual lag and request deadline around the pre-change weighted
  * average, then reinsert non-current entities into the augmented tree.
@@ -3060,11 +3081,11 @@ static void meys_reweight_eevdf(struct sched_entity *se, u64 avruntime,
 				unsigned long old_weight, unsigned long weight,
 				s64 *vlag, s64 *vslice)
 {
-	*vlag = meys_entity_lag(avruntime, se);
-	*vlag = div_s64(*vlag * old_weight, weight);
+	*vlag = meys_scale_signed(meys_entity_lag(avruntime, se),
+				  old_weight, weight);
 
-	*vslice = (s64)(se->deadline - avruntime);
-	*vslice = div_s64(*vslice * old_weight, weight);
+	*vslice = meys_scale_signed((s64)(se->deadline - avruntime),
+				    old_weight, weight);
 }
 
 static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
@@ -3094,7 +3115,7 @@ static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 
 	if (!se->on_rq) {
 		/* Preserve sleeping entities' virtual lag across reweighting. */
-		se->vlag = div_s64(se->vlag * old_weight, weight);
+		se->vlag = meys_scale_signed(se->vlag, old_weight, weight);
 	} else {
 		meys_reweight_eevdf(se, avruntime, old_weight, weight,
 				    &vlag, &vslice);
