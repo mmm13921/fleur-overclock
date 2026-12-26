@@ -20,7 +20,7 @@ bash "$WORKSPACE/scripts/apply_gpu1100.sh" "$SRC_DIR"
 git -C "$SRC_DIR" diff --check
 export PATH="$TOOLCHAIN_DIR/bin:$PATH"
 export ARCH=arm64 SUBARCH=arm64
-export KBUILD_BUILD_USER=fleux-gpu-builder
+export KBUILD_BUILD_USER=meys-gpu-builder
 export KBUILD_BUILD_HOST=reproducible-runner
 make -C "$SRC_DIR" O="$OUT_DIR" fleur_defconfig CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1
 bash "$WORKSPACE/scripts/configure_cgroup_v2.sh" "$SRC_DIR" "$OUT_DIR"
