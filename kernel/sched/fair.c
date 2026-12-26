@@ -838,17 +838,26 @@ static inline u64 calc_delta_fair(u64 delta, struct sched_entity *se)
 }
 
 /*
- * Track the entity's virtual lag while it is runnable. Bound the value
- * to twice its fair slice (at least one tick), matching Linux 6.6 EEVDF.
+ * MEYS EEVDF lag accounting.
+ * Maintainer: meysamd51
+ *
+ * Keep the bounded virtual-lag calculation in one place so runnable
+ * updates and weight changes use the same fairness limit.
  */
+static s64 meys_entity_lag(u64 avruntime, struct sched_entity *se)
+{
+	s64 vlag, limit;
+
+	vlag = (s64)(avruntime - se->vruntime);
+	limit = calc_delta_fair(max_t(u64, 2 * se->slice, TICK_NSEC), se);
+
+	return clamp(vlag, -limit, limit);
+}
+
 static void update_entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
-	s64 lag, limit;
-
 	SCHED_WARN_ON(!se->on_rq);
-	lag = (s64)(avg_vruntime(cfs_rq) - se->vruntime);
-	limit = calc_delta_fair(max_t(u64, 2 * se->slice, TICK_NSEC), se);
-	se->vlag = clamp(lag, -limit, limit);
+	se->vlag = meys_entity_lag(avg_vruntime(cfs_rq), se);
 }
 
 #include "pelt.h"
@@ -3042,37 +3051,71 @@ static inline void
 dequeue_load_avg(struct cfs_rq *cfs_rq, struct sched_entity *se) { }
 #endif
 
+/*
+ * MEYS EEVDF weight-change integration.
+ * Rebase virtual lag and request deadline around the pre-change weighted
+ * average, then reinsert non-current entities into the augmented tree.
+ */
+static void meys_reweight_eevdf(struct sched_entity *se, u64 avruntime,
+				unsigned long old_weight, unsigned long weight,
+				s64 *vlag, s64 *vslice)
+{
+	*vlag = meys_entity_lag(avruntime, se);
+	*vlag = div_s64(*vlag * old_weight, weight);
+
+	*vslice = (s64)(se->deadline - avruntime);
+	*vslice = div_s64(*vslice * old_weight, weight);
+}
+
 static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 			    unsigned long weight, unsigned long runnable)
 {
 	unsigned long old_weight = se->load.weight;
+	bool curr = cfs_rq->curr == se;
+	u64 avruntime = 0;
+	s64 vlag = 0, vslice = 0, limit;
 
 	if (se->on_rq) {
-		/* Commit execution and remove the old weight from virtual time. */
-		if (cfs_rq->curr == se)
-			update_curr(cfs_rq);
-		else
-			avg_vruntime_sub(cfs_rq, se);
+		/* Commit execution before taking the stable weighted average. */
+		update_curr(cfs_rq);
+		avruntime = avg_vruntime(cfs_rq);
+
+		/*
+		 * A non-current entity must leave the augmented vruntime tree
+		 * before its vruntime and request deadline are adjusted.
+		 */
+		if (!curr)
+			__dequeue_entity(cfs_rq, se);
+
 		account_entity_dequeue(cfs_rq, se);
 		dequeue_runnable_load_avg(cfs_rq, se);
 	}
 	dequeue_load_avg(cfs_rq, se);
 
 	if (!se->on_rq) {
-		/* Preserve virtual lag when the entity's weight changes. */
+		/* Preserve sleeping entities' virtual lag across reweighting. */
 		se->vlag = div_s64(se->vlag * old_weight, weight);
 	} else {
-		s64 deadline = se->deadline - se->vruntime;
-
-		/* Weight changes alter the virtual duration of a request. */
-		deadline = div_s64(deadline * old_weight, weight);
-		se->deadline = se->vruntime + deadline;
-		if (se != cfs_rq->curr)
-			min_deadline_cb_propagate(&se->run_node, NULL);
+		meys_reweight_eevdf(se, avruntime, old_weight, weight,
+				    &vlag, &vslice);
 	}
 
 	se->runnable_weight = runnable;
 	update_load_set(&se->load, weight);
+
+	/*
+	 * Bound the rescaled lag using the new weight. This also protects
+	 * sleeping entities whose saved vlag is consumed on their next enqueue.
+	 */
+	limit = calc_delta_fair(max_t(u64, 2 * se->slice, TICK_NSEC), se);
+	if (se->on_rq) {
+		vlag = clamp(vlag, -limit, limit);
+		if (avruntime != se->vruntime)
+			se->vruntime = avruntime - vlag;
+		se->deadline = avruntime + vslice;
+	} else {
+		se->vlag = clamp(se->vlag, -limit, limit);
+	}
 
 #ifdef CONFIG_SMP
 	do {
@@ -3088,9 +3131,12 @@ static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 	if (se->on_rq) {
 		account_entity_enqueue(cfs_rq, se);
 		enqueue_runnable_load_avg(cfs_rq, se);
-		/* The current entity is accounted separately by avg_vruntime(). */
-		if (cfs_rq->curr != se)
-			avg_vruntime_add(cfs_rq, se);
+
+		if (!curr)
+			__enqueue_entity(cfs_rq, se);
+
+		/* Re-evaluate the monotonic runqueue minimum after tree reinsert. */
+		update_min_vruntime(cfs_rq);
 	}
 }
 
@@ -3285,6 +3331,10 @@ static void update_cfs_group(struct sched_entity *se)
 	shares   = calc_group_shares(gcfs_rq);
 	runnable = calc_group_runnable(gcfs_rq, shares);
 #endif
+
+	if (likely(se->load.weight == shares &&
+		  se->runnable_weight == runnable))
+		return;
 
 	reweight_entity(cfs_rq_of(se), se, shares, runnable);
 }
